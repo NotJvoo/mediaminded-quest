@@ -653,9 +653,22 @@ function endRun(won, killer) {
     ${!won && R.bossLeft ? `<div class="hpbar" style="max-width:420px;margin:0 auto 10px" role="img" aria-label="Boss health ${R.bossLeft}%"><i style="width:${R.bossLeft}%;background:linear-gradient(#d0442c,#7a1a10)"></i><span>${R.bossLeft}% left</span></div>` : ''}
     <p>Fights won: <b>${R.won}</b> · Gold found: <b>${R.gold}g</b></p>
     ${tips.length ? `<ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
-    <p style="color:#cdb68a;font-size:15px">Prototype: gold and progress aren’t saved yet. In the full game, gold goes to your hero${won ? ', the boss drops gear, and the next zone opens' : ''}.</p>
-    <div class="opts" style="max-width:420px;margin:16px auto 0"><button class="btn" type="button" data-again>Run it again</button><button class="btn dark" type="button" data-setup>Change hero or level</button></div></div>`;
+    <p id="bank" style="color:#cdb68a;font-size:15px">${won ? 'Banking your gold…' : 'Gold is only kept when you defeat Vorrak, so this run’s gold is lost. Beat him to bank it.'}</p>
+    <div class="opts" style="max-width:420px;margin:16px auto 0"><button class="btn" type="button" data-again>Run it again</button><button class="btn dark" type="button" data-setup>Back to start</button></div></div>`;
   view.querySelector('[data-again]').focus();
+  if (won) bankGold();
+}
+// A boss win banks the run's gold to the player's real gold. The server caps it and spaces out payouts.
+async function bankGold() {
+  const el = document.getElementById('bank'), say = (t, c) => { if (el) { el.innerHTML = t; if (c) el.style.color = c; } };
+  if (!ME || !ME.token || R.name !== ME.name || /[?&](sim|boss)/.test(location.search)) return say('Test run: gold isn’t saved.');
+  try {
+    const r = await fetch(API + '/me/expedition', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ME.token }, body: JSON.stringify({ won: true, gold: R.gold }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return say(esc(d.error || 'Couldn’t save your gold. Check your connection.'), '#ff8a70');
+    say(`<b>+${d.gold} gold</b> added to your hero!`, '#f3cf6e');
+    try { if (window.parent !== window) window.parent.postMessage('mmq-refresh', location.origin); } catch (e) {}
+  } catch (e) { say('Couldn’t save your gold. Check your connection.', '#ff8a70'); }
 }
 
 // ---------- setup ----------
@@ -663,7 +676,7 @@ async function loadMe() {
   let token = ''; try { token = JSON.parse(localStorage.getItem('mmq-token') || '""'); } catch (e) {}
   if (!token) return null;
   try { const r = await fetch(API + '/state', { headers: { authorization: 'Bearer ' + token } }); if (!r.ok) return null; const s = await r.json();
-    const me = s.players.find(p => p.id === s.me.id) || s.me; return { name: s.me.name, cls: s.me.class, L: lvlOf(me.xp || 0), picks: s.picks.filter(p => p.player_id === s.me.id && p.class === s.me.class) }; }
+    const me = s.players.find(p => p.id === s.me.id) || s.me; return { token, name: s.me.name, cls: s.me.class, L: lvlOf(me.xp || 0), picks: s.picks.filter(p => p.player_id === s.me.id && p.class === s.me.class) }; }
   catch (e) { return null; }
 }
 function defaultPicks(cls, real) { const o = {}; TIERS.forEach(t => { const r = real && real.find(p => p.tier === t); o[t] = r ? r.key : Object.keys(AB).find(k => AB[k][0] === cls && AB[k][1] === t); }); return o; }
@@ -680,7 +693,7 @@ function showSetup() {
     if (!k) return `<div class="exslot off"><b>Level ${t} ability</b><span>Not chosen yet. Pick it in your Skill Tree.</span></div>`;
     return `<div class="exslot"><b>${esc(AB[k][2])}</b><span>${KIND_TXT[AB[k][5]]} · Level ${t}</span></div>`; };
   view.innerHTML = `<h1 class="h1">The Backlog Bog</h1>
-    <p class="sub">Pick a path through five stops, fight with your hero’s abilities, collect gold, and take on <b>Vorrak, the Burnout Demon</b>. A run takes about 3 to 5 minutes.</p>
+    <p class="sub">Pick a path through five stops, fight with your hero’s abilities, collect gold, and take on <b>Vorrak, the Burnout Demon</b>. Beat him to bank the gold you found to your hero. A run takes about 3 to 5 minutes.</p>
     <div class="panel" style="display:grid;gap:14px">
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="pk"><span class="ai" style="--c:${C.c};width:54px;height:54px"><svg viewBox="0 0 64 64" style="width:34px;height:34px;fill:#fff"><path d="${C.s}"/></svg></span></span>
         <div><div class="cz" style="font-size:22px;color:var(--gold2)">${esc(setup.name)}</div><div style="color:#cdb68a">Level ${setup.L} ${C.n} · ${C.role}</div></div></div>

@@ -871,6 +871,7 @@ document.addEventListener('click', async e => {
   if (d.active) { const p = pById(d.active); try { await api('PUT', '/admin/players/' + p.id, { active: !p.active }); await load(); } catch (err) { toast(err.message, true); } return; }
 });
 addEventListener('hashchange', () => { picking = false; render(); scrollTo(0, 0); });
+addEventListener('message', e => { if (e.origin === location.origin && e.data === 'mmq-refresh') load(true); });   // the Expedition tab banked gold
 let tick = 0;
 setInterval(() => { tick++; if (TOKEN && (document.visibilityState === 'visible' || tick % 3 === 0)) load(true); }, 20000);
 setInterval(() => { let due = false; document.querySelectorAll('[data-until]').forEach(el => { const ms = new Date(el.dataset.until) - nowS(); el.textContent = dur(ms); el.classList.toggle('low', ms < 3600000); if (ms <= 0) due = true; }); if (due && TOKEN) load(true); }, 15000);

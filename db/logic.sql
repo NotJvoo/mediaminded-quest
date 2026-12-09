@@ -167,6 +167,21 @@ begin
     raise exception '[403] Only the Guildmaster can change PINs';
   end if;
 
+  -- ---------- Expedition: bank the run's gold, only when the boss is beaten ----------
+  -- The game runs in the browser, so the server caps each payout (200 gold) and allows one paid win per 2 minutes.
+  if p_method = 'POST' and p_path = '/me/expedition' then
+    if coalesce(b->>'won', '') <> 'true' then raise exception '[400] Gold is only saved when you defeat the boss'; end if;
+    v_gold := quest.toint(b->>'gold', 0, 200, 0);
+    if exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition:%' and created_at > now() - interval '2 minutes') then
+      raise exception '[429] You just banked an Expedition win. Try again in a couple of minutes';
+    end if;
+    if v_gold > 0 then
+      insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, v_gold, 'Expedition: defeated Vorrak, the Burnout Demon');
+      insert into quest.events(kind, player_id, text) values ('expedition', me.id, me.name || ' defeated Vorrak and banked ' || v_gold || ' gold!');
+    end if;
+    return jsonb_build_object('ok', true, 'gold', v_gold);
+  end if;
+
   -- ---------- level rewards: claim once each, after reaching the level ----------
   m := regexp_match(p_path, '^/rewards/([a-z0-9_-]+)/claim$');
   if p_method = 'POST' and m is not null then
