@@ -61,6 +61,9 @@ select jsonb_build_object(
   'events', coalesce((
      select jsonb_agg(to_jsonb(e) order by e.created_at desc)
      from (select id, kind, text, created_at, player_id, quest_id from quest.events order by created_at desc limit 60) e), '[]'::jsonb),
+  'abilities', coalesce((select jsonb_agg(to_jsonb(a) order by a.class, a.tier, a.sort) from quest.abilities a), '[]'::jsonb),
+  'picks', coalesce((select jsonb_agg(jsonb_build_object('player_id', pa.player_id, 'class', pa.class, 'tier', pa.tier, 'key', pa.ability_key))
+                     from quest.player_abilities pa), '[]'::jsonb),
   'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active), '[]'::jsonb),
   'reward_claims', coalesce((select jsonb_agg(to_jsonb(c) order by c.claimed_at desc) from quest.reward_claims c
                              where me.role = 'admin' or c.player_id = me.id), '[]'::jsonb),
@@ -138,6 +141,24 @@ begin
       update quest.players set class = b->>'class' where id = me.id;
       insert into quest.events(kind, player_id, text) values ('class', me.id, me.name || ' became a ' || initcap(b->>'class'));
     end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  -- ---------- skill tree: one ability per tier for your current class; permanent ----------
+  if p_method = 'POST' and p_path = '/me/abilities' then
+    if me.class is null then raise exception '[400] Pick a class first'; end if;
+    select tier, name into i, v_name from quest.abilities where key = coalesce(b->>'key', '') and class = me.class;
+    if v_name is null then raise exception '[400] That ability is not in the % skill tree', initcap(me.class); end if;
+    if quest.level((select sum(amount) from quest.xp_log where player_id = me.id)) < i then
+      raise exception '[403] Reach level % to learn this ability', i;
+    end if;
+    if exists (select 1 from quest.abilities a where a.class = me.class and a.tier < i
+                and not exists (select 1 from quest.player_abilities pa where pa.player_id = me.id and pa.class = me.class and pa.tier = a.tier)) then
+      raise exception '[400] Learn your earlier abilities first';
+    end if;
+    insert into quest.player_abilities(player_id, class, tier, ability_key) values (me.id, me.class, i, b->>'key') on conflict do nothing;
+    if not found then raise exception '[400] You already chose your level % ability', i; end if;
+    insert into quest.events(kind, player_id, text) values ('ability', me.id, me.name || ' learned ' || v_name || '!');
     return jsonb_build_object('ok', true);
   end if;
 
