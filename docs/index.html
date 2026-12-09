@@ -340,6 +340,7 @@ const abMini = p => { const ks = picksOf(p).sort((a, b) => a.tier - b.tier).map(
 const LOCK = '<svg class="lockico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></svg>';
 const myClaim = r => S.reward_claims.find(c => c.reward_key === r.key && c.player_id === S.me.id);
 const rewardReady = r => !isAdmin() && lvl(meP().xp) >= r.level && !myClaim(r);
+let heroTab = 'skills';
 let S = null, selQ = null, boardMode = 'all', gtab = 'turnins', editQ = null, picking = false, pickSel = null, ovOpen = false;
 let sound = ls.get('mmq-sound', true);
 const app = document.getElementById('app');
@@ -611,9 +612,12 @@ function viewHero() {
      <p style="margin:4px 0 0;color:#e8d6ad;font-style:italic">${esc(C?.d || '')}</p>
      <button class="btn dark" type="button" data-pick>Change class</button>
    </section><section>
-     ${skillTree(p)}
-     <h2 style="font-size:24px;color:var(--gold2);margin-bottom:12px">Achievements</h2>
-     <div class="ach">${ACH.map(x => { const on = x.t(p, rank); return `<div class="ac ${on ? '' : 'off'}"><div class="ico">${esc(x.ic)}</div><div><b>${esc(x.n)}</b><span>${esc(x.d)}</span></div></div>`; }).join('')}</div>
+     ${(() => { const earned = ACH.filter(x => x.t(p, rank)).length, ready = readyTiers().length;
+       const ht = (k, l, extra) => `<button type="button" role="tab" id="htab-${k}" aria-controls="hpanel" aria-selected="${heroTab === k}" class="${heroTab === k ? 'on' : ''}" data-htab="${k}">${l}${extra}</button>`;
+       return `<div class="gtabs" role="tablist" aria-label="Hero">${ht('skills', 'Skill Tree', ready ? ` <span class="badge">${ready}</span>` : '')}${ht('ach', 'Achievements', ` <span style="font:600 13px Alegreya,serif;opacity:.8">${earned}/${ACH.length}</span>`)}</div>
+       <div id="hpanel" role="tabpanel" aria-labelledby="htab-${heroTab}">${heroTab === 'ach'
+         ? `<div class="ach">${ACH.map(x => { const on = x.t(p, rank); return `<div class="ac ${on ? '' : 'off'}"><div class="ico">${esc(x.ic)}</div><div><b>${esc(x.n)}</b><span>${esc(x.d)}</span></div></div>`; }).join('')}</div>`
+         : skillTree(p) || '<p class="empty">Pick a class to start your skill tree.</p>'}</div>`; })()}
      <h2 style="font-size:24px;color:var(--gold2);margin:26px 0 12px">Change your PIN</h2>
      <form class="form dark-in" id="pinform"><label class="field"><span>Current PIN</span><input type="password" inputmode="numeric" autocomplete="current-password" name="old" id="pin-old" required></label>
        <label class="field"><span>New PIN</span><input type="password" inputmode="numeric" autocomplete="new-password" name="pin" id="pin-new" required></label>
@@ -636,8 +640,7 @@ function skillTree(p) {
       : locked ? `<p class="tnote">${LOCK} Unlocks at level ${t} (${fmt(need(t) - p.xp)} XP to go)</p>` : `<p class="tnote">Learn your level ${tiers[i - 1]} ability first.</p>`;
     const nextLocked = i < tiers.length - 1 && L < tiers[i + 1];
     return `<div class="tier ${locked ? 'locked' : ''} ${nextLocked ? 'next-locked' : ''}"><div class="tlv">LV<b>${t}</b></div><div class="opts">${opts}</div>${note}</div>`; }).join('');
-  return `<h2 style="font-size:24px;color:var(--gold2);margin-bottom:6px">${esc(C.n)} skill tree</h2>
-    <p style="margin:0 0 16px;color:#cdb68a">Pick one ability per tier. A new tier opens as you level up.</p><div class="tree">${rows}</div>`;
+  return `<p style="margin:0 0 16px;color:#cdb68a"><b style="color:var(--gold2)">${esc(C.n)}</b> · Pick one ability per tier. A new tier opens as you level up.</p><div class="tree">${rows}</div>`;
 }
 function viewRewards() {
   const adm = isAdmin(), p = meP(), L = lvl(p.xp);
@@ -829,6 +832,7 @@ document.addEventListener('click', async e => {
   if (d.extend) { try { await api('POST', `/admin/quests/${d.extend}/extend`); toast('Timer reset'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.q) { selQ = +d.q; render(); if (innerWidth < 900) document.querySelector('.qd')?.scrollIntoView({ behavior: 'smooth' }); return; }
   if (d.board) { boardMode = d.board; render(); return; }
+  if (d.htab) { heroTab = d.htab; render(); document.querySelector(`[data-htab="${d.htab}"]`)?.focus(); return; }
   if (d.gtab) { gtab = d.gtab; editQ = null; render(); return; }
   if (d.goq) { selQ = +d.goq; if (location.hash === '#quests' || !location.hash) render(); else location.hash = '#quests'; return; }
   if (d.cls) { pickSel = d.cls; renderPick(); document.querySelector(`[data-cls="${d.cls}"]`)?.focus(); return; }
