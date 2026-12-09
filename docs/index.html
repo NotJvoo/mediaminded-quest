@@ -146,7 +146,7 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .feed{display:grid;gap:0;max-height:640px;overflow:auto}
 .ev{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14;font-size:15px}
 .ev .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--gold)}
-.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.reward,.ev .dot.delivered{background:#ff9d00}.ev .dot.ability{background:#c79bff}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
+.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.reward,.ev .dot.delivered{background:#ff9d00}.ev .dot.ability{background:#c79bff}.ev .dot.assign{background:#7fd65a}.ev .dot.update,.ev .dot.extend{background:var(--yel)}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
 .ev time{display:block;font-size:13px;color:#a08a64}
 /* hero */
 .hero{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;align-items:start}
@@ -456,8 +456,8 @@ function notify() {
         alertNote(e.kind === 'new' ? 'New quest posted' : 'Quest available!', q.title + (e.kind === 'expired' && e.player_id === S.me.id ? ': your claim ran out, so it went back on the board.' : ' is up for grabs. Claim it before someone else does.'), q);
       } else if (e.kind === 'expired' && e.player_id === S.me.id) {
         alertNote('Your claim ran out', (q ? q.title : 'A quest') + ' went back on the board.', q);
-      } else if (['reject', 'extend', 'release', 'delivered'].includes(e.kind) && e.player_id === S.me.id) {
-        alertNote({ reject: 'Sent back', extend: 'More time granted', release: 'Claim removed', delivered: 'Reward delivered!' }[e.kind], e.text, q);
+      } else if (['reject', 'extend', 'release', 'delivered', 'assign', 'update'].includes(e.kind) && e.player_id === S.me.id) {
+        alertNote({ reject: 'Sent back', extend: 'More time granted', release: 'Claim removed', delivered: 'Reward delivered!', assign: 'Quest assigned to you', update: 'Your quest was updated' }[e.kind], e.text, q);
       }
     }
   }
@@ -592,6 +592,7 @@ function questDetail(q) {
     : `<span class="state">Reserved for ${esc(allowed.map(p => p.name).join(', '))}</span>`;
   else if (mine) foot = `<div class="claimbox">${timer(q)}${prog}</div><div class="claimbox"><button class="link" type="button" data-drop="${q.id}">Drop quest</button><button class="btn" data-turnin="${q.id}" type="button" ${done < n ? 'disabled' : ''}>Complete Quest</button></div>`;
   else foot = `<div class="claimbox"><span class="state">Claimed by ${esc(who?.name || 'someone')} ${rel(q.claimed_at)} ·</span>${timer(q)}${prog}</div>${adm ? `<div class="claimbox"><button class="btn sm dark" type="button" data-extend="${q.id}">Reset to ${q.claim_hours}h</button><button class="btn sm red" type="button" data-release="${q.id}">Free it up</button></div>` : ''}`;
+  if (adm) foot += `<div class="claimbox"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit or assign quest</button></div>`;
   const paras = t => t.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
   return `<article class="parch qd" aria-live="polite">
     <div class="head"><span class="mk ${s.cls}" aria-hidden="true">${s.mk}</span><h2>${esc(q.title)}</h2>
@@ -782,6 +783,9 @@ function questEditor() {
     ${f('reward_title', 'Title reward (optional)', q.reward_title)}${f('reward_item', 'Item reward (optional)', q.reward_item)}
     <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${S.quests.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
     <div class="field"><span>Options</span><label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest</label><label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
+    ${(() => { const busy = q.status === 'submitted' || q.status === 'complete';
+      return `<label class="field wide"><span>Assigned to ${busy ? '(turned in, put it back on the board to reassign)' : '(starts their timer, or leave it up for grabs)'}</span><select name="assign" id="qe-assign" ${busy ? 'disabled' : ''}>
+        <option value="">Nobody, up for grabs</option>${S.players.filter(p => p.active && p.role !== 'admin').map(p => `<option value="${p.id}" ${q.claimed_by === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`; })()}
     <fieldset class="wide" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px"><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can)</legend>
       <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
     <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? 'Post quest' : 'Save changes'}</button><button class="btn dark" type="button" data-editq="">Cancel</button>
@@ -823,8 +827,15 @@ document.addEventListener('submit', async e => {
     if (f.id === 'questform') {
       const fd = new FormData(f);
       const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null };
-      if (editQ === 'new') await api('POST', '/admin/quests', body); else await api('PUT', '/admin/quests/' + editQ, body);
-      toast(editQ === 'new' ? 'Quest posted' : 'Quest saved'); editQ = null; await load();
+      const was = editQ === 'new' ? null : S.quests.find(x => x.id === editQ), to = fd.has('assign') ? fd.get('assign') : null;
+      delete body.assign;
+      const id = editQ === 'new' ? (await api('POST', '/admin/quests', body)).id : (await api('PUT', '/admin/quests/' + editQ, body), editQ);
+      let extra = '';
+      if (to !== null && to !== (was?.claimed_by || '')) {
+        if (to) { await api('POST', `/admin/quests/${id}/assign`, { player_id: to }); extra = ` and assigned to ${pById(to)?.name || 'the hero'}`; }
+        else if (was?.claimed_by) { await api('POST', `/admin/quests/${id}/release`); extra = ' and put up for grabs'; }
+      }
+      toast((editQ === 'new' ? 'Quest posted' : 'Quest saved') + extra); editQ = null; await load();
     }
   } catch (err) {
     if (f.id === 'login') document.getElementById('lg-err').textContent = err.message; else toast(err.message, true);
@@ -884,7 +895,8 @@ document.addEventListener('click', async e => {
       <label class="field" style="margin-top:12px"><span>Message to the hero (optional)</span><textarea name="feedback" id="rv-feedback" maxlength="2000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Later</button><button class="btn red" type="submit" value="reject">Send back</button><button class="btn" type="submit" value="approve">Approve and pay out</button></div>`,
       async (fd, which) => { await api('POST', `/admin/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the hero'); }); return; }
-  if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; render(); scrollTo(0, 0); return; }
+  if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; gtab = 'quests';
+    if (location.hash !== '#guild') { location.hash = '#guild'; return; } render(); scrollTo(0, 0); return; }
   if ('delq' in d) { if (t.dataset.armed) { try { await api('DELETE', '/admin/quests/' + editQ); editQ = null; toast('Quest deleted'); await load(); } catch (err) { toast(err.message, true); } }
     else { t.dataset.armed = 1; t.textContent = 'Click again to delete for good'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Delete quest'; } }, 3500); } return; }
   if (d.reopen) { try { await api('POST', `/admin/quests/${d.reopen}/reopen`); toast('Quest is back on the board'); await load(); } catch (err) { toast(err.message, true); } return; }

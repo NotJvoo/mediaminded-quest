@@ -261,13 +261,35 @@ begin
   -- ---------- Guildmaster only below ----------
   if p_path like '/admin/%' and me.role <> 'admin' then raise exception '[403] Guildmaster only'; end if;
 
-  m := regexp_match(p_path, '^/admin/quests/(\d+)/(review|reopen|release|extend)$');
+  m := regexp_match(p_path, '^/admin/quests/(\d+)/(review|reopen|release|extend|assign)$');
   if p_method = 'POST' and m is not null then
     qid := m[1]::int;
     select * into k from quest.quests where id = qid for update;
     if k.id is null then raise exception '[404] Quest not found'; end if;
     insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
     select * into s from quest.quest_state where quest_id = qid for update;
+    -- Hand the quest straight to a hero: it counts as their claim and starts their timer. Whoever had it loses it.
+    if m[2] = 'assign' then
+      if s.status in ('submitted', 'complete') then raise exception '[400] This quest is already turned in. Put it back on the board first'; end if;
+      if not k.active then raise exception '[400] Make the quest visible to players first'; end if;
+      if k.prereq_id is not null and coalesce((select status from quest.quest_state where quest_id = k.prereq_id), '') <> 'complete' then
+        raise exception '[400] This quest is still locked behind an earlier quest';
+      end if;
+      select * into p from quest.players where id::text = coalesce(b->>'player_id', '') and active;
+      if p.id is null then raise exception '[404] Choose a hero from the guild'; end if;
+      if p.role = 'admin' then raise exception '[400] The Guildmaster hands out quests; heroes take them'; end if;
+      if s.claimed_by = p.id then raise exception '[400] % already has this quest', p.name; end if;
+      if s.claimed_by is not null then
+        insert into quest.events(kind, player_id, quest_id, text)
+          values ('release', s.claimed_by, qid, 'The Guildmaster moved ' || k.title || ' from ' || coalesce((select name from quest.players where id = s.claimed_by), 'its hero') || ' to ' || p.name);
+      end if;
+      update quest.quest_state set claimed_by = p.id, claimed_at = now(), claim_expires_at = now() + make_interval(hours => k.claim_hours),
+        status = 'active', checked = '[]', note = '', feedback = '', submitted_by = null, submitted_at = null, reviewed_at = null, updated_at = now()
+      where quest_id = qid;
+      insert into quest.events(kind, player_id, quest_id, text)
+        values ('assign', p.id, qid, 'The Guildmaster assigned ' || k.title || ' to ' || p.name || ' (' || k.claim_hours || 'h to finish)');
+      return jsonb_build_object('ok', true);
+    end if;
     if m[2] in ('reopen', 'release') then
       if m[2] = 'release' and (s.claimed_by is null or s.status = 'complete') then raise exception '[400] Nobody is working on this quest right now'; end if;
       update quest.quest_state set status = 'active', claimed_by = null, claimed_at = null, claim_expires_at = null, checked = '[]',
@@ -339,6 +361,8 @@ begin
       insert into quest.quest_state(quest_id) values (qid);
       insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
     else
+      select * into k from quest.quests where id = qid for update;   -- the quest as it was, to spot reward and time changes
+      if k.id is null then raise exception '[404] Quest not found'; end if;
       update quest.quests set title = left(trim(b->>'title'), 200),
         giver = coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
         flavor = left(coalesce(b->>'flavor', ''), 4000), objectives = objs, notes = left(coalesce(b->>'notes', ''), 4000),
@@ -353,6 +377,19 @@ begin
       update quest.quest_state set checked = (
         select jsonb_agg(to_jsonb(coalesce((checked->>g)::boolean, false)) order by g) from generate_series(0, n - 1) g)
       where quest_id = qid;
+      -- New time limit applies to a hero already working it: their deadline moves (at least an hour left).
+      i := quest.toint(b->>'claim_hours', 1, 168, 6);
+      if i <> k.claim_hours then
+        update quest.quest_state set claim_expires_at = greatest(coalesce(case when status = 'rejected' then reviewed_at end, claimed_at) + make_interval(hours => i), now() + interval '1 hour')
+         where quest_id = qid and claimed_by is not null and status in ('active', 'rejected');
+      end if;
+      v_amt := quest.toint(b->>'xp', 0, 1000000, 1000); v_gold := quest.toint(b->>'gold', 0, 100000, 0);
+      if v_amt <> k.xp or v_gold <> k.gold or i <> k.claim_hours then
+        insert into quest.events(kind, player_id, quest_id, text)
+          values ('update', (select claimed_by from quest.quest_state where quest_id = qid), qid,
+                  'The Guildmaster updated ' || left(trim(b->>'title'), 200) || ': ' || to_char(v_amt, 'FM999,999,999') || ' XP'
+                  || case when v_gold > 0 then ' and ' || v_gold || ' gold' else '' end || ', ' || i || 'h to finish');
+      end if;
     end if;
     delete from quest.quest_party where quest_id = qid;
     insert into quest.quest_party(quest_id, player_id)
