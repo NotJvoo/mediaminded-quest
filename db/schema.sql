@@ -92,3 +92,26 @@ alter table quest.quests      add column if not exists claim_hours int not null 
 alter table quest.quest_state add column if not exists claimed_by uuid references quest.players(id) on delete set null;
 alter table quest.quest_state add column if not exists claimed_at timestamptz;
 alter table quest.quest_state add column if not exists claim_expires_at timestamptz;
+
+-- Level rewards (added 2026-12-09): each hero can claim each reward once after reaching its level.
+create table if not exists quest.rewards (
+  key    text primary key,
+  level  int  not null check (level between 1 and 60),
+  title  text not null,
+  detail text not null default '',
+  icon   text not null default '!',
+  active boolean not null default true
+);
+insert into quest.rewards(key, level, title, detail, icon) values
+  ('lunch',    10, 'Free Lunch',         'Lunch on the guild, up to $20.',            '$20'),
+  ('dinner',   20, 'Free Team Dinner',   'Dinner for the team, up to $100.',          '$100'),
+  ('activity', 30, 'Free Team Activity', 'A team activity of your choice, up to $200.', '$200')
+on conflict (key) do update set level = excluded.level, title = excluded.title, detail = excluded.detail, icon = excluded.icon;
+
+create table if not exists quest.reward_claims (
+  player_id    uuid not null references quest.players(id) on delete cascade,
+  reward_key   text not null references quest.rewards(key) on delete cascade,
+  claimed_at   timestamptz not null default now(),
+  delivered_at timestamptz,
+  primary key (player_id, reward_key)
+);

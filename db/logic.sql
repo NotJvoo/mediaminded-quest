@@ -19,6 +19,11 @@ begin
   return crypt(pin, gen_salt('bf', 8));
 end $f$;
 
+-- Same curve as the site: total XP to reach level L = 500(L-1) + 125(L-1)(L-2), capped at 60.
+create or replace function quest.level(xp bigint) returns int language sql immutable as $f$
+  select coalesce(max(l), 1) from generate_series(1, 60) l where coalesce(xp, 0) >= 500 * (l - 1) + 125 * (l - 1) * (l - 2)
+$f$;
+
 create or replace function quest.pub(p quest.players) returns jsonb language sql stable as $f$
   select jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class, 'title', coalesce(p.title,''))
 $f$;
@@ -56,6 +61,9 @@ select jsonb_build_object(
   'events', coalesce((
      select jsonb_agg(to_jsonb(e) order by e.created_at desc)
      from (select id, kind, text, created_at, player_id, quest_id from quest.events order by created_at desc limit 60) e), '[]'::jsonb),
+  'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active), '[]'::jsonb),
+  'reward_claims', coalesce((select jsonb_agg(to_jsonb(c) order by c.claimed_at desc) from quest.reward_claims c
+                             where me.role = 'admin' or c.player_id = me.id), '[]'::jsonb),
   'now', now())
 $f$;
 
@@ -136,6 +144,21 @@ begin
   if p_method = 'POST' and p_path = '/me/pin' then
     if crypt(coalesce(b->>'old', ''), me.pin_hash) <> me.pin_hash then raise exception '[400] Your current PIN is wrong'; end if;
     update quest.players set pin_hash = quest.pin_hash(b->>'pin', me.role = 'admin') where id = me.id;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  -- ---------- level rewards: claim once each, after reaching the level ----------
+  m := regexp_match(p_path, '^/rewards/([a-z0-9_-]+)/claim$');
+  if p_method = 'POST' and m is not null then
+    if me.role = 'admin' then raise exception '[400] Rewards are for the heroes'; end if;
+    select level, title, detail into v_amt, v_name, v_reason from quest.rewards where key = m[1] and active;
+    if v_name is null then raise exception '[404] Reward not found'; end if;
+    if quest.level((select sum(amount) from quest.xp_log where player_id = me.id)) < v_amt then
+      raise exception '[403] Reach level % to claim this reward', v_amt;
+    end if;
+    insert into quest.reward_claims(player_id, reward_key) values (me.id, m[1]) on conflict do nothing;
+    if not found then raise exception '[400] You already claimed this reward'; end if;
+    insert into quest.events(kind, player_id, text) values ('reward', me.id, me.name || ' claimed a reward: ' || v_name || '!');
     return jsonb_build_object('ok', true);
   end if;
 
@@ -332,6 +355,19 @@ begin
     where id = p.id;
     if coalesce(b->>'pin', '') <> '' or (b->>'active')::boolean is false then
       delete from quest.sessions where player_id = p.id and player_id <> me.id;
+    end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_method = 'POST' and p_path = '/admin/rewards/deliver' then
+    update quest.reward_claims set delivered_at = case when coalesce((b->>'undo')::boolean, false) then null else now() end
+     where player_id::text = coalesce(b->>'player_id', '') and reward_key = coalesce(b->>'reward_key', '')
+    returning reward_key into v_reason;
+    if v_reason is null then raise exception '[404] Reward claim not found'; end if;
+    if not coalesce((b->>'undo')::boolean, false) then
+      insert into quest.events(kind, player_id, text)
+        select 'delivered', pl.id, 'The Guildmaster delivered ' || pl.name || '''s ' || r.title
+          from quest.players pl, quest.rewards r where pl.id::text = b->>'player_id' and r.key = v_reason;
     end if;
     return jsonb_build_object('ok', true);
   end if;

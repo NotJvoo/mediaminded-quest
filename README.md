@@ -22,6 +22,8 @@ Name + PIN. PINs are bcrypt-hashed in the database; 5 wrong tries lock a name fo
 - A claim lasts the quest's `claim_hours` (default 6). If it isn't turned in by then, the claim expires: objectives reset, the quest goes back up for grabs, and an `expired` event pops an alert for everyone who can claim it. Expiry runs at the start of every signed-in API call (`quest.expire_claims()`), so no scheduler is needed.
 - Heroes can drop a claim. The Guildmaster can reset a claim's timer or free the quest (Guild Hall → Claims).
 - Turn-ins wait for the Guildmaster and pause the timer. Approving pays the quest's XP, gold and title to the claimer; sending it back gives the claimer a fresh window.
+- Rewards: `quest.rewards` holds the level rewards (Free Lunch up to $20 at level 10, Team Dinner up to $100 at 20, Team Activity up to $200 at 30). Each hero can claim each one once after reaching its level (checked server-side with `quest.level()`); the Guildmaster marks claims delivered in Guild Hall → Rewards. To change or add a reward, edit the insert at the end of `db/schema.sql` and run it.
+- Shop: placeholder tab, shown locked ("Locked till Lvl 10") for everyone.
 - Alerts: the page polls every 20s (every 60s in a background tab) and shows a pop-up for new chronicle events; with the header's Alerts button allowed, it also sends desktop notifications.
 - A quest can require an earlier quest; it stays locked until that one is complete.
 - Levels: reaching level L takes `500(L-1) + 125(L-1)(L-2)` total XP (level 2 at 500, 3 at 1,250, 4 at 2,250, 5 at 3,500, ...).

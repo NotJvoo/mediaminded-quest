@@ -137,7 +137,7 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .feed{display:grid;gap:0;max-height:640px;overflow:auto}
 .ev{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14;font-size:15px}
 .ev .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--gold)}
-.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
+.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.reward,.ev .dot.delivered{background:#ff9d00}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
 .ev time{display:block;font-size:13px;color:#a08a64}
 /* hero */
 .hero{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;align-items:start}
@@ -210,6 +210,29 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .claimbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .bell{background:none;border:1px solid #806240;border-radius:6px;min-height:44px;padding:0 10px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--gold2);font:600 14px Alegreya,serif}
 .bell svg{width:20px;height:20px;fill:var(--gold2)}
+.rwds{display:grid;gap:16px}
+.rw{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px 22px;align-items:center;padding:18px 20px;border-radius:12px;background:linear-gradient(#2e1d11,#20140b);border:2px solid #5c4027;position:relative}
+.rw.ready{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2),0 0 28px #ffb30033}
+.rw.locked{opacity:.75}
+.rw .gem{width:84px;height:84px;border-radius:14px;display:grid;place-items:center;font:800 22px Cinzel,serif;color:#2a1405;background:radial-gradient(circle at 35% 30%,#fff3c0,#f3cf6e 45%,#a77a20);border:3px solid #000;box-shadow:0 0 0 2px var(--gold2),0 4px 14px #000a}
+.rw.locked .gem{filter:grayscale(1) brightness(.7)}
+.rw .lvreq{font:800 13px Cinzel,serif;color:var(--gold2);letter-spacing:.04em}
+.rw h2{font-size:clamp(22px,3vw,28px);color:var(--yel);text-shadow:0 2px 0 #000;margin:2px 0 4px}
+.rw p{margin:0;color:#e8d6ad}
+.rw .bar{max-width:320px}
+.rw .side{display:grid;gap:6px;justify-items:end;text-align:right}
+.rw .done{font:700 15px Cinzel,serif;color:#7fd65a}
+.rw .wait{font:700 15px Cinzel,serif;color:var(--gold2)}
+.lockico{display:inline-block;width:14px;height:14px;vertical-align:-2px;fill:currentColor}
+nav.tabs a.lockt{position:relative;color:#a08a64}
+nav.tabs a.lockt .tip{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);background:#140c06;border:2px solid var(--gold);color:var(--gold2);font:700 13px Cinzel,serif;padding:6px 10px;border-radius:6px;white-space:nowrap;box-shadow:0 6px 18px #000a;opacity:0;pointer-events:none;transition:opacity .15s;z-index:30}
+nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
+.vault{display:grid;place-items:center;text-align:center;gap:14px;padding:clamp(30px,7vw,80px) 16px;border-radius:14px;background:radial-gradient(ellipse at 50% 30%,#3a2414,#1b120b 70%);border:2px solid #5c4027}
+.biglock{position:relative;width:min(220px,50vw);cursor:help}
+.biglock svg{width:100%;filter:drop-shadow(0 8px 24px #000) drop-shadow(0 0 30px #ffb30033)}
+.biglock .tip{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:#140c06;border:2px solid var(--gold);color:var(--yel);font:800 18px Cinzel,serif;padding:8px 16px;border-radius:8px;white-space:nowrap;opacity:0;transition:opacity .15s;pointer-events:none}
+.biglock:hover .tip,.biglock:focus .tip{opacity:1}
+@media(max-width:600px){.rw{grid-template-columns:auto minmax(0,1fr)}.rw .side{grid-column:1/-1;justify-items:start;text-align:left}.rw .gem{width:64px;height:64px;font-size:17px}}
 @keyframes slidein{from{transform:translateX(40px);opacity:0}}
 @keyframes fade{from{opacity:0}}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
@@ -264,6 +287,9 @@ const working = q => q.claimed_by && ['active', 'rejected'].includes(q.status);
 const eligible = q => !q.party.length || q.party.includes(S.me.id);
 const upForGrabs = q => q.active && !q.locked && !q.claimed_by && q.status !== 'complete';
 const claimableByMe = q => !isAdmin() && upForGrabs(q) && eligible(q);
+const LOCK = '<svg class="lockico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a5 5 0 0 0-5 5v3H5v12h14V10h-2V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3z"/></svg>';
+const myClaim = r => S.reward_claims.find(c => c.reward_key === r.key && c.player_id === S.me.id);
+const rewardReady = r => !isAdmin() && lvl(meP().xp) >= r.level && !myClaim(r);
 let S = null, selQ = null, boardMode = 'all', gtab = 'turnins', editQ = null, picking = false, pickSel = null, ovOpen = false;
 let sound = ls.get('mmq-sound', true);
 const app = document.getElementById('app');
@@ -327,7 +353,8 @@ function celebrate(prev) {
   ls.set(key, { q: mine.map(q => q.id), l: L });
   const show = (i) => {
     if (i < fresh.length) return overlay(questDoneHtml(fresh[i]), () => show(i + 1), true);
-    if (up) overlay(`<div class="lvlring">${L}</div><h2>Level up!</h2><p class="what">You reached level ${L}</p><p style="color:#e0cca0">${esc(CLASSES[me.class]?.n || 'Hero')} ${esc(me.name)} grows stronger.</p><button class="btn" data-close>Onward</button>`, null, true);
+    const nr = S.rewards.filter(r => r.level > (seen.l || 1) && r.level <= L && !myClaim(r));
+    if (up) overlay(`<div class="lvlring">${L}</div><h2>Level up!</h2><p class="what">You reached level ${L}</p><p style="color:#e0cca0">${esc(CLASSES[me.class]?.n || 'Hero')} ${esc(me.name)} grows stronger.</p>${nr.length ? `<div class="gains">${nr.map(r => `<div class="item"><div class="ico co">${esc(r.icon)}</div><span>Reward unlocked: ${esc(r.title)}</span></div>`).join('')}</div><a class="btn" href="#rewards" data-close>See rewards</a>` : '<button class="btn" data-close>Onward</button>'}`, null, true);
   };
   show(0);
 }
@@ -340,13 +367,13 @@ function notify() {
     for (const e of fresh) {
       const q = S.quests.find(x => x.id === e.quest_id);
       if (isAdmin()) {
-        if (['claim', 'submit', 'expired', 'drop'].includes(e.kind)) alertNote({ claim: 'Quest claimed', submit: 'Quest turned in', expired: 'Claim ran out', drop: 'Quest dropped' }[e.kind], e.text, q);
+        if (['claim', 'submit', 'expired', 'drop', 'reward'].includes(e.kind)) alertNote({ claim: 'Quest claimed', submit: 'Quest turned in', expired: 'Claim ran out', drop: 'Quest dropped', reward: 'Reward claimed' }[e.kind], e.text + (e.kind === 'reward' ? ' Mark it delivered in the Guild Hall once it is set up.' : ''), q);
       } else if (['expired', 'drop', 'release', 'unlock', 'new'].includes(e.kind) && q && claimableByMe(q)) {
         alertNote(e.kind === 'new' ? 'New quest posted' : 'Quest available!', q.title + (e.kind === 'expired' && e.player_id === S.me.id ? ': your claim ran out, so it went back on the board.' : ' is up for grabs. Claim it before someone else does.'), q);
       } else if (e.kind === 'expired' && e.player_id === S.me.id) {
         alertNote('Your claim ran out', (q ? q.title : 'A quest') + ' went back on the board.', q);
-      } else if (['reject', 'extend', 'release'].includes(e.kind) && e.player_id === S.me.id) {
-        alertNote({ reject: 'Sent back', extend: 'More time granted', release: 'Claim removed' }[e.kind], e.text, q);
+      } else if (['reject', 'extend', 'release', 'delivered'].includes(e.kind) && e.player_id === S.me.id) {
+        alertNote({ reject: 'Sent back', extend: 'More time granted', release: 'Claim removed', delivered: 'Reward delivered!' }[e.kind], e.text, q);
       }
     }
   }
@@ -407,21 +434,22 @@ function render() {
   if (!S) { app.innerHTML = '<div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div>'; return; }
   if (!S.me.class || picking) return renderPick();
   let v = (location.hash || '#quests').slice(1);
-  if (!['quests', 'board', 'hero', 'guild'].includes(v) || (v === 'guild' && !isAdmin())) v = 'quests';
-  const pending = S.quests.filter(q => q.status === 'submitted').length;
+  if (!['quests', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || (v === 'guild' && !isAdmin())) v = 'quests';
+  const pending = S.quests.filter(q => q.status === 'submitted').length + S.reward_claims.filter(c => !c.delivered_at).length * (isAdmin() ? 1 : 0);
+  const rwReady = S.rewards.filter(rewardReady).length;
   const mineReady = S.quests.filter(q => claimableByMe(q) || (q.claimed_by === S.me.id && working(q))).length;
   const canAlert = 'Notification' in window && Notification.permission === 'default';
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('board', 'Leaderboard')}${tab('hero', 'Hero')}${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('board', 'Leaderboard')}${tab('hero', 'Hero')}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="lockt ${v === 'shop' ? 'on' : ''}" aria-label="Shop, locked till level 10">${LOCK}Shop<span class="tip" aria-hidden="true">Locked till Lvl 10</span></a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
     </div></header><main class="wrap" id="main"></main>`;
   refreshTop();
   const m = document.getElementById('main');
-  m.innerHTML = v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'guild' ? viewGuild() : viewQuests();
+  m.innerHTML = v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'rewards' ? viewRewards() : v === 'shop' ? viewShop() : v === 'guild' ? viewGuild() : viewQuests();
   requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
 }
 function refreshTop() {
@@ -541,6 +569,36 @@ function viewHero() {
    </section></div>`;
 }
 
+function viewRewards() {
+  const adm = isAdmin(), p = meP(), L = lvl(p.xp);
+  const cards = S.rewards.map(r => {
+    const c = myClaim(r), ok = L >= r.level, pct = Math.min(100, Math.round(p.xp / need(r.level) * 100));
+    const takers = S.reward_claims.filter(x => x.reward_key === r.key);
+    let side;
+    if (adm) side = `<span class="wait">${takers.length} claimed</span>${takers.filter(x => !x.delivered_at).length ? `<span style="color:#cdb68a">${takers.filter(x => !x.delivered_at).length} to deliver</span>` : ''}`;
+    else if (c && c.delivered_at) side = `<span class="done">✓ Delivered</span><span style="color:#cdb68a;font-size:14px">${rel(c.delivered_at)}</span>`;
+    else if (c) side = `<span class="wait">Claimed</span><span style="color:#cdb68a;font-size:14px">The Guildmaster is arranging it</span>`;
+    else if (ok) side = `<button class="btn" type="button" data-reward="${esc(r.key)}">Claim reward</button>`;
+    else side = `<span class="wait">${LOCK} Locked</span><span style="color:#cdb68a;font-size:14px">${fmt(need(r.level) - p.xp)} XP to go</span>`;
+    return `<div class="rw ${!adm && ok && !c ? 'ready' : ''} ${!adm && !ok ? 'locked' : ''}"><div class="gem">${esc(r.icon)}</div>
+      <div><div class="lvreq">LEVEL ${r.level} REWARD</div><h2>${esc(r.title)}</h2><p>${esc(r.detail)}</p>
+        ${!adm && !c ? `<div class="bar" title="${fmt(p.xp)} / ${fmt(need(r.level))} XP"><i data-w="${pct}%"></i></div>` : ''}</div>
+      <div class="side">${side}</div></div>`; }).join('');
+  return `<h1 class="h1">Rewards</h1><p class="sub">${adm ? 'Heroes unlock these by leveling up and can claim each one once. You get a pop-up when one is claimed; mark it delivered from the Guild Hall.' : `You are level ${L}. Each reward unlocks at its level and can be claimed once. Claim it and the Guildmaster will set it up.`}</p>
+    <div class="rwds">${cards || '<p class="empty">No rewards yet.</p>'}</div>`;
+}
+function viewShop() {
+  return `<h1 class="h1">Shop</h1><p class="sub">Spend your gold on loot from the guild vault.</p>
+    <div class="vault"><div class="biglock" tabindex="0" aria-label="Locked till level 10"><span class="tip">Locked till Lvl 10</span>
+      <svg viewBox="0 0 200 230" aria-hidden="true"><defs><linearGradient id="lb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe48a"/><stop offset=".55" stop-color="#d6a640"/><stop offset="1" stop-color="#7a5414"/></linearGradient>
+        <linearGradient id="ls" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6b6b6b"/><stop offset=".5" stop-color="#e6e6e6"/><stop offset="1" stop-color="#5a5a5a"/></linearGradient></defs>
+        <path d="M52 100V66a48 48 0 0 1 96 0v34h-22V66a26 26 0 0 0-52 0v34z" fill="url(#ls)" stroke="#000" stroke-width="5"/>
+        <rect x="22" y="96" width="156" height="124" rx="18" fill="url(#lb)" stroke="#000" stroke-width="6"/>
+        <rect x="32" y="106" width="136" height="104" rx="12" fill="none" stroke="#fff3c0" stroke-opacity=".5" stroke-width="3"/>
+        <circle cx="100" cy="148" r="16" fill="#2a1405"/><path d="M92 156h16l5 34H87z" fill="#2a1405"/></svg></div>
+      <h2 class="cz" style="font-size:clamp(24px,4vw,34px);color:var(--gold2)">The vault is sealed</h2>
+      <p style="margin:0;color:#e0cca0;max-width:46ch">Locked till Lvl 10. Keep questing and stacking gold.</p></div>`;
+}
 function renderPick() {
   const first = !S.me.class; pickSel = pickSel || S.me.class;
   app.innerHTML = `<main class="wrap" style="padding-top:32px"><h1 class="h1">${first ? 'Choose your class' : 'Change your class'}</h1>
@@ -553,8 +611,17 @@ function renderPick() {
 function viewGuild() {
   const pend = S.quests.filter(q => q.status === 'submitted');
   const claimed = S.quests.filter(q => q.claimed_by && q.status !== 'complete');
-  const tabs = [['turnins', 'Turn-ins', pend.length], ['claims', 'Claims'], ['quests', 'Quests'], ['players', 'Players'], ['bonus', 'Bonus XP']];
+  const owed = S.reward_claims.filter(c => !c.delivered_at);
+  const tabs = [['turnins', 'Turn-ins', pend.length], ['claims', 'Claims'], ['rewardsgh', 'Rewards', owed.length], ['quests', 'Quests'], ['players', 'Players'], ['bonus', 'Bonus XP']];
   let body = '';
+  if (gtab === 'rewardsgh') {
+    const rw = k => S.rewards.find(r => r.key === k) || { title: k, level: '?' };
+    body = S.reward_claims.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Hero</th><th>Reward</th><th>Claimed</th><th>Status</th><th></th></tr></thead><tbody>${S.reward_claims.map(c => { const w = pById(c.player_id), r = rw(c.reward_key);
+        return `<tr><td><span class="pm">${w ? por(w, 30) : ''}${esc(w?.name || 'unknown')}</span></td><td><b>${esc(r.title)}</b> <span style="color:#bfa77c">(Lv ${r.level})</span></td><td style="white-space:nowrap">${rel(c.claimed_at)}</td>
+          <td>${c.delivered_at ? `<span style="color:#7fd65a">Delivered ${rel(c.delivered_at)}</span>` : '<span class="tag" style="border-color:var(--gold2);color:var(--gold2)">To deliver</span>'}</td>
+          <td style="white-space:nowrap">${c.delivered_at ? `<button class="link" type="button" data-deliver="${c.player_id}|${esc(c.reward_key)}" data-undo="1">Undo</button>` : `<button class="btn sm" type="button" data-deliver="${c.player_id}|${esc(c.reward_key)}">Mark delivered</button>`}</td></tr>`; }).join('')}</tbody></table></div>`
+      : '<p class="empty">No rewards claimed yet. Heroes unlock them at levels 10, 20 and 30.</p>';
+  }
   if (gtab === 'claims') {
     const open = S.quests.filter(q => upForGrabs(q));
     const hist = S.events.filter(e => ['claim', 'drop', 'release', 'expired', 'extend', 'submit'].includes(e.kind));
@@ -588,7 +655,7 @@ function viewGuild() {
       <label class="field"><span>Gold</span><input type="number" name="gold" id="bx-gold" step="1" value="0"></label>
       <label class="field wide"><span>Reason (shows in the chronicle)</span><input type="text" name="reason" id="bx-reason" maxlength="200" placeholder="Closed a huge deal"></label>
       <div><button class="btn" type="submit">Award</button></div></form>`;
-  return `<h1 class="h1">Guild Hall</h1><p class="sub">Approve turn-ins, watch who has claimed what, post quests, manage the roster and hand out bonus XP.</p>
+  return `<h1 class="h1">Guild Hall</h1><p class="sub">Approve turn-ins, watch who has claimed what, deliver rewards, post quests, manage the roster and hand out bonus XP.</p>
     <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
 }
 function questEditor() {
@@ -680,6 +747,11 @@ document.addEventListener('click', async e => {
     try { await api('POST', `/quests/${d.drop}/drop`); toast('Quest dropped. It is back on the board.'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.release) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = 'Click again to free it'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Free it up'; } }, 3500); return; }
     try { await api('POST', `/admin/quests/${d.release}/release`); toast('Quest freed. It is up for grabs.'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.reward) { const r = S.rewards.find(x => x.key === d.reward);
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">Claim ${esc(r.title)}?</h2><p>${esc(r.detail)} You can claim this reward once. The Guildmaster gets notified and sets it up.</p>
+      <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Not yet</button><button class="btn" type="submit">Claim it</button></div>`,
+      async () => { await api('POST', `/rewards/${r.key}/claim`); overlay(`<h2>Reward claimed!</h2><p class="what">${esc(r.title)}</p><p style="color:#e0cca0">The Guildmaster has been notified and will set it up.</p><button class="btn" data-close>Huzzah</button>`, null, true); }); return; }
+  if (d.deliver) { const [pid, key] = d.deliver.split('|'); try { await api('POST', '/admin/rewards/deliver', { player_id: pid, reward_key: key, undo: !!d.undo }); toast(d.undo ? 'Marked as not delivered' : 'Marked delivered'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.extend) { try { await api('POST', `/admin/quests/${d.extend}/extend`); toast('Timer reset'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.q) { selQ = +d.q; render(); if (innerWidth < 900) document.querySelector('.qd')?.scrollIntoView({ behavior: 'smooth' }); return; }
   if (d.board) { boardMode = d.board; render(); return; }
