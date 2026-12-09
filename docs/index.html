@@ -41,6 +41,14 @@ textarea{min-height:90px;resize:vertical}
 /* portrait */
 .por{position:relative;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 70%,#fff),var(--c) 45%,color-mix(in srgb,var(--c) 45%,#000));border:3px solid #000;box-shadow:0 0 0 2px var(--gold),0 3px 8px #000a}
 .por svg{width:62%;height:62%;fill:#fff;filter:drop-shadow(0 2px 0 #0008)}
+/* animated hero sprite (idle strip from expedition/art) */
+.hspr{position:relative;flex:none}
+.hspr i{position:absolute;background-repeat:no-repeat;image-rendering:pixelated;animation:hspr var(--d) steps(var(--n)) infinite}
+@keyframes hspr{to{background-position:var(--to) 0}}
+.por .pin{position:absolute;inset:0;border-radius:50%;overflow:hidden}
+.por .pin .hspr{filter:drop-shadow(0 2px 0 #0008)}
+.herospr{display:flex;justify-content:center;align-items:flex-end;min-height:150px;margin:-4px 0 6px;filter:drop-shadow(0 6px 4px #000a)}
+@media(prefers-reduced-motion:reduce){.hspr i{animation:none}}
 .por .lv{position:absolute;bottom:-6px;right:-6px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:#140c06;border:2px solid var(--gold);color:var(--gold2);font:800 12px Cinzel,serif;display:grid;place-items:center}
 /* top bar */
 header.top{position:sticky;top:0;z-index:20;background:linear-gradient(#2b1b10f2,#1b120bf2);border-bottom:2px solid var(--gold);box-shadow:0 2px 0 #000,0 8px 24px #0008;backdrop-filter:blur(4px)}
@@ -376,8 +384,22 @@ function chime(big) {
 const meP = () => S.players.find(p => p.id === S.me.id) || { ...S.me, xp: 0, gold: 0, quests: 0, elites: 0, week: 0 };
 const pById = id => S.players.find(p => p.id === id);
 const isAdmin = () => S && S.me.role === 'admin';
-function por(p, size, showLv) {
+// idle sprite info per class: [frame w, frame h, frames, body box [x0, y0, x1, y1], face crop [centre x, centre y, size]]
+const HSPR = {"warrior":[189,58,8,[60,16,106,58],[79.5,25.7,23]],"paladin":[155,106,8,[5,61,65,105],[48.5,71.1,24]],"rogue":[209,111,8,[80,74,120,111],[100.0,82.4,20]],"priest":[136,90,8,[14,51,49,89],[30.5,60.4,20]],"druid":[195,65,12,[25,21,74,65],[50.5,31.1,24]],"shaman":[201,92,8,[43,53,86,92],[55.0,61.8,21]],"monk":[99,61,6,[5,22,30,57],[14.5,31.0,19]],"ranger":[64,45,10,[0,9,32,45],[21.0,17.4,20]],"mage":[186,136,6,[38,50,95,136],[56.5,72,38]],"warlock":[169,154,8,[34,37,91,141],[50,101,28]]};
+// Animated hero: the body box is scaled to h px tall; the whole frame is drawn so nothing gets cut off.
+function heroSpr(cls, h) {
+  const S = HSPR[cls]; if (!S) return '';
+  const [fw, fh, n, bb] = S, k = h / (bb[3] - bb[1]), r = v => Math.round(v * 100) / 100;
+  return `<div class="hspr" style="width:${r((bb[2] - bb[0]) * k)}px;height:${r(h)}px"><i style="left:${r(-bb[0] * k)}px;top:${r(-bb[1] * k)}px;width:${r(fw * k)}px;height:${r(fh * k)}px;background-image:url(expedition/art/hero_${cls}_idle.png);background-size:${r(fw * n * k)}px ${r(fh * k)}px;--n:${n};--d:${n / 8}s;--to:${r(-fw * n * k)}px"></i></div>`;
+}
+// Head-and-shoulders crop of the animated hero, for round portraits.
+function heroFace(cls, size) {
+  const [fw, fh, n, , [cx, cy, side]] = HSPR[cls], k = size / side, r = v => Math.round(v * 100) / 100;
+  return `<div class="hspr" style="width:${size}px;height:${size}px"><i style="left:${r(size / 2 - cx * k)}px;top:${r(size / 2 - cy * k)}px;width:${r(fw * k)}px;height:${r(fh * k)}px;background-image:url(expedition/art/hero_${cls}_idle.png);background-size:${r(fw * n * k)}px ${r(fh * k)}px;--n:${n};--d:${n / 8}s;--to:${r(-fw * n * k)}px"></i></div>`;
+}
+function por(p, size, showLv, sprite) {
   const c = CLASSES[p && p.class] || { c: '#7d6a52', s: '' };
+  if (sprite && HSPR[p && p.class]) return `<div class="por" style="--c:${c.c};width:${size}px;height:${size}px"><div class="pin">${heroFace(p.class, size)}</div>${showLv ? `<span class="lv">${lvl(p.xp||0)}</span>` : ''}</div>`;
   const glyph = c.s ? `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${c.s}"/></svg>` : `<span class="cz" style="font-size:${size*.42}px;color:#fff">${esc((p&&p.name||'?')[0])}</span>`;
   return `<div class="por" style="--c:${c.c};width:${size}px;height:${size}px">${glyph}${showLv ? `<span class="lv">${lvl(p.xp||0)}</span>` : ''}</div>`;
 }
@@ -516,7 +538,7 @@ function render() {
 function refreshTop() {
   const el = document.getElementById('mebar'); if (!el || !S) return;
   const p = meP(), L = lvl(p.xp), a = need(L), b = need(L + 1), pct = L >= 60 ? 100 : Math.round((p.xp - a) / (b - a) * 100);
-  el.innerHTML = `${por(p, 48, true)}<div class="meta2"><div class="nm">${esc(p.name)}</div><div class="tt">${esc(p.title || CLASSES[p.class]?.n || '')}</div>
+  el.innerHTML = `${por(p, 48, true, true)}<div class="meta2"><div class="nm">${esc(p.name)}</div><div class="tt">${esc(p.title || CLASSES[p.class]?.n || '')}</div>
     <div class="xpbar" title="${fmt(p.xp)} XP"><i data-w="${pct}%" style="width:${pct}%"></i></div><div class="xpt"><span>Lv ${L} · ${fmt(p.gold)}g</span><span>${L >= 60 ? 'Max' : fmt(b - p.xp) + ' to Lv ' + (L + 1)}</span></div></div>`;
 }
 
@@ -612,6 +634,7 @@ function viewHero() {
   const R = 92, circ = 2 * Math.PI * R;
   return `<h1 class="h1">${esc(p.name)}</h1><p class="sub">${esc(p.title ? p.title + ' · ' : '')}Level ${L} ${esc(C?.n || '')} · ${esc(C?.role || '')}</p>
    <div class="hero"><section class="panel sheet">
+     ${HSPR[p.class] ? `<div class="herospr">${heroSpr(p.class, 140)}</div>` : ''}
      <div class="ring"><svg class="arc" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" fill="none" stroke="#140c06" stroke-width="12"/><circle cx="100" cy="100" r="${R}" fill="none" stroke="#b77cff" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/></svg>${por(p, 156, false)}</div>
      <div class="cz" style="font-size:22px;color:var(--gold2)">Level ${L}</div>
      <div style="color:#cdb68a">${L >= 60 ? 'Max level' : fmt(b - p.xp) + ' XP to level ' + (L + 1)}</div>
