@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MediaMinded Quest</title>
+<meta name="description" content="The MediaMinded guild's quest board: pick a class, complete quests, earn XP and climb the leaderboard.">
+<meta name="theme-color" content="#1b120b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%232a1a0e' stroke='%23d6a640' stroke-width='5'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='40' font-weight='900' fill='%23ffd21f' font-family='Georgia'%3E!%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1b120b;--leather:#2b1b10;--leather2:#3a2414;--parch:#f0e2bf;--parch2:#e2cd9c;--ink:#33200f;--soft:#6b4a2b;--gold:#d6a640;--gold2:#f3cf6e;--yel:#ffd21f;--red:#9e2417;--green:#3f7a2a;--line:#b9955c;--epic:#b77cff;--rare:#5fa8ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);background-image:radial-gradient(ellipse at 50% -10%,#4a2e18 0,transparent 60%),repeating-linear-gradient(115deg,rgba(255,255,255,.012) 0 2px,transparent 2px 7px);color:var(--parch);font:17px/1.5 Alegreya,Georgia,serif;min-height:100vh;overflow-x:clip}
+h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;letter-spacing:-.01em;line-height:1.1;margin:0;text-wrap:balance}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--gold2)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+.hidden{display:none!important}
+/* buttons and inputs */
+.btn{font:700 16px Cinzel,serif;min-height:44px;padding:8px 20px;border-radius:6px;cursor:pointer;color:#2a1405;background:linear-gradient(#ffe48a,#d6a640 55%,#a77a20);border:2px solid #000;box-shadow:0 0 0 1px var(--gold2),0 3px 0 #000;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(2px);box-shadow:0 0 0 1px var(--gold2),0 1px 0 #000}
+.btn:disabled{cursor:not-allowed;filter:grayscale(.85) brightness(.75)}
+.btn.dark{background:linear-gradient(#4a2e18,#2a1a0e);color:var(--gold2)}
+.btn.red{background:linear-gradient(#d0533f,#8e2216);color:#fff3dc}
+.btn.sm{font-size:14px;min-height:36px;padding:4px 12px}
+.link{background:none;border:0;color:var(--gold2);cursor:pointer;text-decoration:underline;padding:6px 4px;min-height:36px}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.field{display:grid;gap:4px;font-size:15px}
+.field span{font-weight:600}
+input[type=text],input[type=password],input[type=number],input[type=url],textarea,select{width:100%;font-size:16px;padding:10px 12px;border-radius:6px;border:2px solid #6b4a2b;background:#fff8e6;color:var(--ink);min-height:44px}
+textarea{min-height:90px;resize:vertical}
+.dark-in input,.dark-in textarea,.dark-in select{background:#140c06;color:var(--parch);border-color:#806240}
+/* parchment panel */
+.parch{color:var(--ink);background:radial-gradient(ellipse at 20% 0,#fbf1d8,transparent 55%),linear-gradient(var(--parch),var(--parch2));border-radius:6px;box-shadow:0 0 0 3px #000,0 0 0 6px var(--gold),0 14px 40px #000c;padding:clamp(18px,3vw,32px)}
+.parch a{color:#7b2c10;font-weight:600}
+.panel{background:linear-gradient(#2e1d11,#20140b);border:2px solid var(--gold);border-radius:10px;box-shadow:inset 0 0 0 2px #000,0 10px 30px #0008;padding:16px}
+/* portrait */
+.por{position:relative;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 70%,#fff),var(--c) 45%,color-mix(in srgb,var(--c) 45%,#000));border:3px solid #000;box-shadow:0 0 0 2px var(--gold),0 3px 8px #000a}
+.por svg{width:62%;height:62%;fill:#fff;filter:drop-shadow(0 2px 0 #0008)}
+.por .lv{position:absolute;bottom:-6px;right:-6px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:#140c06;border:2px solid var(--gold);color:var(--gold2);font:800 12px Cinzel,serif;display:grid;place-items:center}
+/* top bar */
+header.top{position:sticky;top:0;z-index:20;background:linear-gradient(#2b1b10f2,#1b120bf2);border-bottom:2px solid var(--gold);box-shadow:0 2px 0 #000,0 8px 24px #0008;backdrop-filter:blur(4px)}
+.topin{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding-block:10px}
+.brand{font:800 22px Cinzel,serif;color:var(--gold2);text-shadow:0 2px 0 #000;text-decoration:none;white-space:nowrap}
+.brand b{color:var(--yel)}
+nav.tabs{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+nav.tabs a{font:700 15px Cinzel,serif;color:#e8d6ad;text-decoration:none;padding:9px 14px;border-radius:6px;border:1px solid transparent;min-height:44px;display:flex;align-items:center;gap:6px}
+nav.tabs a:hover{background:#ffffff0d}
+nav.tabs a.on{color:#2a1405;background:linear-gradient(#ffe48a,#d6a640);border-color:#000}
+.badge{background:var(--red);color:#fff;border-radius:10px;font:700 12px Alegreya,serif;padding:1px 7px}
+.me{display:flex;align-items:center;gap:12px}
+.me .nm{font:700 16px Cinzel,serif;color:var(--gold2);line-height:1.1}
+.me .tt{font-size:13px;color:#cdb68a}
+.xpbar{height:12px;border:2px solid #000;border-radius:3px;background:#140c06;box-shadow:0 0 0 1px var(--gold);overflow:hidden;min-width:140px}
+.xpbar i{display:block;height:100%;width:0;background:linear-gradient(#c79bff,#6a2fb0);transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.xpt{font-size:12px;color:#cdb68a;display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.snd{background:none;border:1px solid #806240;border-radius:6px;width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+.snd svg{width:22px;height:22px;fill:var(--gold2)}
+main{padding-block:24px 60px}
+.h1{font-size:clamp(30px,4.4vw,46px);font-weight:800;color:var(--gold2);text-shadow:0 2px 0 #000}
+.sub{color:#e0cca0;margin:6px 0 20px;max-width:64ch}
+/* quest log */
+.log{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+.qlist{display:grid;gap:14px;position:sticky;top:96px;max-height:calc(100vh - 120px);overflow:auto;padding:4px}
+.qgrp h3{font-size:14px;color:#cdb68a;margin:0 0 6px;font-family:Alegreya,serif;font-weight:700}
+.qi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid #5c4027;background:#24170d;cursor:pointer;color:var(--parch);min-height:52px}
+.qi:hover{border-color:var(--gold);background:#2f1e11}
+.qi.on{border-color:var(--gold2);background:#3a2414;box-shadow:0 0 0 1px var(--gold2),0 0 18px #ffb30033}
+.qi .t{font-weight:700;line-height:1.2}
+.qi .s{font-size:13px;color:#bfa77c}
+.mk{flex:none;width:34px;height:34px;display:grid;place-items:center;font:800 22px Cinzel,serif;border-radius:50%;background:#140c06;border:2px solid var(--gold);color:var(--yel);text-shadow:0 0 8px #ffb300}
+.mk.g{color:#9b9b9b;text-shadow:none}.mk.d{color:#7fd65a;text-shadow:none}.mk.l{color:#7d6a52;text-shadow:none;border-color:#6b5638}
+.qd{position:relative}
+.qd .head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.qd .mk{width:48px;height:48px;font-size:32px}
+.qd h2{font-size:clamp(26px,3.2vw,36px);color:#4a2a0f;flex:1 1 280px}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{font-size:14px;font-weight:600;padding:2px 10px;border-radius:20px;border:1px solid var(--soft);white-space:nowrap}
+.tag.elite{background:var(--red);color:#fbe7c0;border-color:#000}
+.meta{margin:8px 0 0;font-size:15px;color:var(--soft)}
+.qbody{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 36px;margin-top:16px}
+.flav{font-style:italic;font-size:18px;margin:0 0 6px}
+.qd h3{font-size:18px;color:#5a3412;margin:18px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.obj{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.obj label{display:flex;gap:12px;align-items:flex-start;padding:8px 10px;border-radius:6px;cursor:pointer;min-height:44px}
+.obj label:hover{background:#0000000d}
+.obj input{appearance:none;flex:none;width:26px;height:26px;margin:1px 0 0;border:2px solid #4a2a0f;border-radius:4px;background:#fff8e6;display:grid;place-items:center;cursor:pointer;transition:transform .15s}
+.obj input:checked{background:var(--green);border-color:#1f3d14;transform:scale(1.08)}
+.obj input:checked::after{content:"";width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.obj input:disabled{cursor:default}
+.obj input:checked+span{color:#5d7a4a;text-decoration:line-through;text-decoration-color:#5d7a4a88}
+.qd p{margin:0 0 10px}
+pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;border:2px solid #000;box-shadow:0 0 0 1px var(--gold);padding:14px;font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.code{position:relative}
+.code .btn{position:absolute;top:8px;right:8px}
+.code pre{padding-top:52px}
+.rew{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px}
+.item{display:flex;gap:10px;align-items:center;background:#2a1a0e;color:#f2e2bb;border:2px solid #000;box-shadow:0 0 0 1px var(--gold);border-radius:6px;padding:8px 10px;font-size:15px;line-height:1.25}
+.ico{flex:none;width:36px;height:36px;border-radius:5px;border:2px solid var(--gold);display:grid;place-items:center;font:800 14px Cinzel,serif;background:#140c06}
+.ep{color:var(--epic)}.co{color:var(--gold2)}.xp{color:#c79bff}
+.party{display:flex;gap:12px;flex-wrap:wrap}
+.pm{display:flex;align-items:center;gap:8px;font-weight:600}
+.foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;padding-top:14px;border-top:1px solid var(--line)}
+.state{font:600 16px Cinzel,serif;color:var(--soft)}
+.banner{border-radius:6px;padding:10px 14px;margin:12px 0 0;font-weight:600}
+.banner.r{background:#9e24171a;border:1px solid #9e2417;color:#7a1a10}
+.banner.g{background:#3f7a2a1a;border:1px solid #3f7a2a;color:#2b5a1c}
+.banner.y{background:#d6a6402a;border:1px solid #a77a20;color:#6b4a10}
+.prog{height:8px;border-radius:4px;background:#00000022;overflow:hidden;width:160px}
+.prog i{display:block;height:100%;background:var(--green)}
+/* leaderboard */
+.boardgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+.seg{display:inline-flex;border:2px solid var(--gold);border-radius:8px;overflow:hidden;margin-bottom:16px}
+.seg button{background:#24170d;border:0;padding:8px 16px;cursor:pointer;min-height:40px;font:700 14px Cinzel,serif;color:#e0cca0}
+.seg button.on{background:linear-gradient(#ffe48a,#d6a640);color:#2a1405}
+.podium{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;margin-bottom:18px}
+.pd{text-align:center;display:grid;justify-items:center;gap:6px}
+.pd .nm{font:700 16px Cinzel,serif;color:var(--gold2)}
+.pd .x{font-size:14px;color:#d9c49a;white-space:nowrap}
+.ped{width:100%;border-radius:8px 8px 0 0;border:2px solid var(--gold);border-bottom:0;display:grid;place-items:center;font:800 34px Cinzel,serif;color:#2a1405;background:linear-gradient(#ffe48a,#b4841f);box-shadow:inset 0 -12px 20px #0004}
+.ped.s2{background:linear-gradient(#f1f1f1,#9a9a9a)}.ped.s3{background:linear-gradient(#f0b37a,#9b5a23)}
+.rows{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:36px 48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:8px;background:#24170d;border:1px solid #5c4027}
+.row.me{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2)}
+.rk{font:800 20px Cinzel,serif;color:var(--gold2);text-align:center}
+.row .nm{font-weight:700}
+.row .tt{font-size:13px;color:#bfa77c}
+.bar{height:8px;border-radius:4px;background:#140c06;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#6a2fb0,#c79bff)}
+.row .pts{text-align:right;white-space:nowrap}
+.row .pts b{font:800 18px Cinzel,serif;color:#e3c6ff;display:block}
+.row .pts span{font-size:13px;color:#bfa77c}
+.feed{display:grid;gap:0;max-height:640px;overflow:auto}
+.ev{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14;font-size:15px}
+.ev .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--gold)}
+.ev .dot.complete{background:#c79bff}.ev .dot.reject{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}
+.ev time{display:block;font-size:13px;color:#a08a64}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;align-items:start}
+.sheet{text-align:center;display:grid;justify-items:center;gap:10px}
+.ring{position:relative;width:200px;height:200px}
+.ring svg.arc{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring .por{position:absolute;inset:22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:10px;width:100%}
+.stat{background:#140c06;border:1px solid #5c4027;border-radius:8px;padding:10px;text-align:center}
+.stat b{display:block;font:800 22px Cinzel,serif;color:var(--gold2);white-space:nowrap}
+.stat span{font-size:13px;color:#bfa77c}
+.ach{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.ac{display:flex;gap:12px;align-items:center;padding:10px;border-radius:8px;background:#24170d;border:1px solid #5c4027}
+.ac .ico{width:44px;height:44px;font-size:18px;color:var(--gold2)}
+.ac.off{opacity:.45;filter:grayscale(1)}
+.ac b{display:block;font-family:Cinzel,serif;font-size:15px;color:var(--gold2)}
+.ac span{font-size:14px;color:#cdb68a}
+/* class pick */
+.classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.cc{position:relative;text-align:left;cursor:pointer;border-radius:12px;padding:16px;background:linear-gradient(color-mix(in srgb,var(--c) 22%,#24170d),#1b120b);border:2px solid #5c4027;color:var(--parch);display:grid;gap:8px;justify-items:start;transition:transform .15s,border-color .15s,box-shadow .15s;min-height:200px}
+.cc:hover{transform:translateY(-3px);border-color:var(--c)}
+.cc.on{border-color:var(--gold2);box-shadow:0 0 0 2px var(--gold2),0 0 30px color-mix(in srgb,var(--c) 60%,transparent)}
+.cc .por{width:64px;height:64px}
+.cc b{font:800 20px Cinzel,serif;color:color-mix(in srgb,var(--c) 55%,#fff)}
+.cc .role{font-size:13px;font-weight:700;color:#cdb68a}
+.cc p{margin:0;font-size:15px;color:#e8d6ad}
+.pickbar{position:sticky;bottom:0;margin-top:18px;padding:14px 0;background:linear-gradient(transparent,var(--bg) 30%);display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+/* guild hall */
+.gtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+.gtabs button{font:700 15px Cinzel,serif;background:#24170d;border:1px solid #5c4027;color:#e0cca0;padding:8px 14px;border-radius:6px;cursor:pointer;min-height:44px}
+.gtabs button.on{background:linear-gradient(#ffe48a,#d6a640);color:#2a1405;border-color:#000}
+.cards{display:grid;gap:14px}
+.ti{display:grid;gap:8px}
+.ti .acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.form .wide{grid-column:1/-1}
+.chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.chk input{width:22px;height:22px;accent-color:var(--gold)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font-size:13px;color:#cdb68a;padding:6px 8px;border-bottom:1px solid #5c4027}
+.tbl td{padding:8px;border-bottom:1px solid #ffffff12;vertical-align:middle}
+.scroll{overflow-x:auto}
+.empty{color:#bfa77c;font-style:italic;padding:12px 0}
+/* login */
+.gate{min-height:100vh;display:grid;place-items:center;position:relative;overflow:hidden;padding:24px 16px}
+.gate>svg{position:absolute;inset:0;width:100%;height:100%}
+.gatecard{position:relative;width:min(420px,100%)}
+.gatecard h1{font-size:clamp(30px,6vw,44px);color:#4a2a0f;text-align:center}
+.gatecard p{text-align:center;margin:6px 0 18px;color:var(--soft)}
+.gatecard form{display:grid;gap:14px}
+.err{color:#9e2417;font-weight:700;min-height:1.4em;margin:0}
+/* overlays */
+.ov{position:fixed;inset:0;z-index:50;background:#0b0704d9;display:grid;place-items:center;padding:20px;animation:fade .25s}
+.ov .box{width:min(560px,100%);text-align:center;position:relative}
+.celeb h2{font:800 clamp(34px,7vw,58px) Cinzel,serif;color:var(--yel);text-shadow:0 0 6px #000,0 0 26px #ff9d00,0 3px 0 #000;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+.celeb .what{font:700 22px Cinzel,serif;color:var(--gold2);margin:10px 0}
+.celeb .gains{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:16px 0 22px}
+.lvlring{width:170px;height:170px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;font:800 64px Cinzel,serif;color:#2a1405;background:radial-gradient(circle at 35% 30%,#fff3c0,#f3cf6e 40%,#a77a20);border:4px solid #000;box-shadow:0 0 0 4px var(--gold2),0 0 60px #ffb300aa;animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+.spark{position:absolute;left:50%;top:40%;width:8px;height:8px;border-radius:2px;background:var(--c);animation:burst 1.3s ease-out forwards;pointer-events:none}
+.modal .box{text-align:left}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#140c06;border:2px solid var(--gold);color:var(--parch);padding:10px 18px;border-radius:8px;box-shadow:0 8px 30px #000;max-width:calc(100% - 32px);animation:fade .2s}
+.toast.bad{border-color:#e0533f}
+@keyframes fade{from{opacity:0}}
+@keyframes pop{from{transform:scale(.4);opacity:0}}
+@keyframes burst{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
+@media(max-width:900px){.log,.boardgrid,.hero{grid-template-columns:minmax(0,1fr)}.qlist{position:static;max-height:none}.qbody{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.me .meta2{display:none}nav.tabs{order:3;width:100%}nav.tabs a{padding:8px 10px;font-size:14px}.row{grid-template-columns:28px 40px minmax(0,1fr) auto;gap:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div></div>
+<script>
+{
+const API = 'https://br-delicate-truth-be1xby56-api.compute.c-9.us-east-2.aws.neon.tech';
+const CLASSES = {
+  warrior:{n:'Warrior',role:'Tank',c:'#c0392b',d:'Takes the hardest calls head-on and never gives ground.',s:'M30 4h4l2 34h-8zM18 38h28v5H18zM29 43h6v12h-6zM27 55h10v5H27z'},
+  paladin:{n:'Paladin',role:'Bruiser',c:'#e0a92a',d:'Protects the customer, smites the bugs, keeps the oath.',s:'M14 8h36v18H14zM29 26h6v32h-6zM10 12h4v10h-4zM50 12h4v10h-4z'},
+  mage:{n:'Mage',role:'Ranged Assassin',c:'#3fb4e6',d:'Bends systems and settings to their will from afar.',s:'M32 4c8 12 16 18 16 30a16 16 0 0 1-32 0c0-6 3-10 6-13 0 6 3 9 6 10-2-9 1-18 4-27z'},
+  rogue:{n:'Rogue',role:'Melee Assassin',c:'#3aa864',d:'Slips into the logs and finds what everyone missed.',s:'M12 8l6-2 22 34-4 4zM52 8l-6-2-22 34 4 4zM12 50l8-8 4 4-8 8zM52 50l-8-8-4 4 8 8z'},
+  ranger:{n:'Ranger',role:'Ranged Assassin',c:'#8aa833',d:'Tracks every lead across the wilds and never loses the trail.',s:'M18 4c20 8 20 48 0 56l-2-3c16-8 16-42 0-50zM18 7v50h2V7zM12 31h40l-6-5v3H12zm34 2v3l6-5'},
+  priest:{n:'Priest',role:'Healer',c:'#d9d2bf',d:'Heals broken calls and bruised customers alike.',s:'M32 18a14 14 0 1 1 0 28 14 14 0 0 1 0-28zM30 2h4v12h-4zM30 50h4v12h-4zM2 30h12v4H2zM50 30h12v4H50zM10 13l3-3 8 8-3 3zM43 46l3-3 8 8-3 3zM43 18l8-8 3 3-8 8zM10 51l8-8 3 3-8 8z'},
+  druid:{n:'Druid',role:'Healer',c:'#e07b2a',d:'Grows the pipeline from a single seed.',s:'M32 4C14 14 10 34 18 50l-6 8 3 2 6-8c16 6 32-6 34-26C56 14 46 6 32 4zM22 48C26 34 32 24 42 16c-6 10-12 20-17 33z'},
+  shaman:{n:'Shaman',role:'Support',c:'#2f6fe0',d:'Calls down lightning on stuck workflows.',s:'M38 2L14 36h14l-6 26 26-36H34z'},
+  warlock:{n:'Warlock',role:'Ranged Assassin',c:'#8e5bd1',d:'Makes dark pacts with APIs. Always gets results.',s:'M32 14C18 14 8 24 4 32c4 8 14 18 28 18s24-10 28-18c-4-8-14-18-28-18zm0 6a12 12 0 1 1 0 24 12 12 0 0 1 0-24zm0 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z'},
+  monk:{n:'Monk',role:'Bruiser',c:'#2fb59a',d:'Calm focus, one objective at a time.',s:'M32 6c6 8 8 18 0 30-8-12-6-22 0-30zM8 22c10 0 18 6 22 16-10 2-20-4-22-16zM56 22c-2 12-12 18-22 16 4-10 12-16 22-16zM10 44h44c-4 8-12 12-22 12S14 52 10 44z'},
+};
+const ACH = [
+  {k:'class',n:'Chosen Path',d:'Pick a class',ic:'I',t:(p)=>!!p.class},
+  {k:'q1',n:'First Steps',d:'Complete your first quest',ic:'1',t:p=>p.quests>=1},
+  {k:'q3',n:'Questing Party',d:'Complete 3 quests',ic:'3',t:p=>p.quests>=3},
+  {k:'q10',n:'Seasoned Adventurer',d:'Complete 10 quests',ic:'10',t:p=>p.quests>=10},
+  {k:'elite',n:'Elite Slayer',d:'Complete an elite quest',ic:'E',t:p=>p.elites>=1},
+  {k:'l5',n:'Rising Hero',d:'Reach level 5',ic:'5',t:p=>lvl(p.xp)>=5},
+  {k:'l10',n:'Legend of the Guild',d:'Reach level 10',ic:'X',t:p=>lvl(p.xp)>=10},
+  {k:'gold',n:'Treasure Hoard',d:'Collect 100 gold',ic:'G',t:p=>p.gold>=100},
+  {k:'top',n:'Top of the Board',d:'Rank #1 on the all-time board',ic:'#1',t:(p,r)=>r===1&&p.xp>0},
+];
+const need = L => 500*(L-1) + 125*(L-1)*(L-2);
+const lvl = xp => { let L = 1; while (L < 60 && xp >= need(L+1)) L++; return L; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n||0).toLocaleString('en-US');
+const ls = { get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}} };
+const rel = t => { const s = (Date.now() - new Date(t)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s/60)+'m ago'; if (s < 86400) return Math.floor(s/3600)+'h ago'; if (s < 604800) return Math.floor(s/86400)+'d ago'; return new Date(t).toLocaleDateString(); };
+
+let TOKEN = ls.get('mmq-token', '');
+let S = null, selQ = null, boardMode = 'all', gtab = 'turnins', editQ = null, picking = false, pickSel = null, ovOpen = false;
+let sound = ls.get('mmq-sound', true);
+const app = document.getElementById('app');
+
+async function api(method, path, body) {
+  const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(TOKEN ? { authorization: 'Bearer ' + TOKEN } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (r.status === 401 && path !== '/login') { signOut(); throw new Error(j.error || 'Please sign in again'); }
+  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  return j;
+}
+function toast(msg, bad) {
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; t.setAttribute('role', 'status');
+  document.body.appendChild(t); setTimeout(() => t.remove(), 3200);
+}
+function chime(big) {
+  if (!sound) return;
+  try {
+    const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)());
+    const notes = big ? [523, 659, 784, 1047, 1319] : [659, 988];
+    notes.forEach((f, i) => { const o = A.createOscillator(), g = A.createGain(); o.type = 'triangle'; o.frequency.value = f;
+      const t = A.currentTime + i * 0.11; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .02); g.gain.exponentialRampToValueAtTime(.001, t + .5);
+      o.connect(g).connect(A.destination); o.start(t); o.stop(t + .55); });
+  } catch (e) {}
+}
+const meP = () => S.players.find(p => p.id === S.me.id) || { ...S.me, xp: 0, gold: 0, quests: 0, elites: 0, week: 0 };
+const pById = id => S.players.find(p => p.id === id);
+const isAdmin = () => S && S.me.role === 'admin';
+function por(p, size, showLv) {
+  const c = CLASSES[p && p.class] || { c: '#7d6a52', s: '' };
+  const glyph = c.s ? `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${c.s}"/></svg>` : `<span class="cz" style="font-size:${size*.42}px;color:#fff">${esc((p&&p.name||'?')[0])}</span>`;
+  return `<div class="por" style="--c:${c.c};width:${size}px;height:${size}px">${glyph}${showLv ? `<span class="lv">${lvl(p.xp||0)}</span>` : ''}</div>`;
+}
+function ranks(mode) {
+  const key = mode === 'week' ? 'week' : 'xp';
+  return S.players.filter(p => p.active !== false && p.role !== 'admin').slice().sort((a, b) => b[key] - a[key] || b.quests - a.quests || a.name.localeCompare(b.name));
+}
+
+// ---------- data ----------
+async function load(quiet) {
+  if (!TOKEN) return render();
+  try {
+    const prev = S; S = await api('GET', '/state');
+    celebrate(prev);
+    if (quiet && (ovOpen || picking || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
+    render();
+  } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
+}
+function celebrate(prev) {
+  if (!S || !S.me) return;
+  const me = meP(), key = 'mmq-seen-' + S.me.id;
+  const seen = ls.get(key, null);
+  const mine = S.quests.filter(q => q.status === 'complete' && q.party.includes(S.me.id));
+  const L = lvl(me.xp);
+  if (!seen) { ls.set(key, { q: mine.map(q => q.id), l: L }); return; }
+  const fresh = mine.filter(q => !seen.q.includes(q.id));
+  const up = L > (seen.l || 1);
+  if (!fresh.length && !up) return;
+  ls.set(key, { q: mine.map(q => q.id), l: L });
+  const show = (i) => {
+    if (i < fresh.length) return overlay(questDoneHtml(fresh[i]), () => show(i + 1), true);
+    if (up) overlay(`<div class="lvlring">${L}</div><h2>Level up!</h2><p class="what">You reached level ${L}</p><p style="color:#e0cca0">${esc(CLASSES[me.class]?.n || 'Hero')} ${esc(me.name)} grows stronger.</p><button class="btn" data-close>Onward</button>`, null, true);
+  };
+  show(0);
+}
+function questDoneHtml(q) {
+  return `<h2>Quest complete!</h2><p class="what">${esc(q.title)}</p>
+    <div class="gains"><div class="item"><div class="ico xp">XP</div><span>+${fmt(q.xp)} experience</span></div>
+    ${q.gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(q.gold)} gold</span></div>` : ''}
+    ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
+    ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}</div>
+    ${q.feedback ? `<p style="color:#e0cca0;font-style:italic">The Guildmaster says: “${esc(q.feedback)}”</p>` : ''}
+    <button class="btn" data-close>Claim rewards</button>`;
+}
+function overlay(html, after, party) {
+  ovOpen = true;
+  const o = document.createElement('div'); o.className = 'ov celeb'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+  o.innerHTML = `<div class="box">${html}</div>`;
+  if (party) { chime(true); for (let i = 0; i < 40; i++) { const s = document.createElement('i'); s.className = 'spark'; const a = Math.random() * 6.28, d = 140 + Math.random() * 260;
+    s.style.cssText = `--c:${['#ffd21f','#f3cf6e','#c79bff','#fff'][i%4]};--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px;--r:${Math.random()*720}deg`; o.appendChild(s); } }
+  const close = () => { o.remove(); ovOpen = false; render(); if (after) after(); };
+  o.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === o) close(); });
+  o.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  document.body.appendChild(o); o.querySelector('button')?.focus();
+}
+function modal(html, onSubmit) {
+  ovOpen = true;
+  const o = document.createElement('div'); o.className = 'ov modal'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
+  o.innerHTML = `<form class="box parch">${html}</form>`;
+  const close = () => { o.remove(); ovOpen = false; };
+  o.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === o) { e.preventDefault(); close(); } });
+  o.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  o.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); const b = e.submitter; if (b) b.disabled = true;
+    try { await onSubmit(new FormData(e.target), b?.value); close(); await load(); } catch (err) { toast(err.message, true); if (b) b.disabled = false; } });
+  document.body.appendChild(o); o.querySelector('textarea,input,button')?.focus();
+}
+function signOut() { if (TOKEN) fetch(API + '/logout', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN } }).catch(() => {}); TOKEN = ''; ls.set('mmq-token', ''); S = null; render(); }
+
+// ---------- views ----------
+function render() {
+  if (!TOKEN) return renderGate();
+  if (!S) { app.innerHTML = '<div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div>'; return; }
+  if (!S.me.class || picking) return renderPick();
+  let v = (location.hash || '#quests').slice(1);
+  if (!['quests', 'board', 'hero', 'guild'].includes(v) || (v === 'guild' && !isAdmin())) v = 'quests';
+  const pending = S.quests.filter(q => q.status === 'submitted').length;
+  const mineReady = S.quests.filter(q => q.party.includes(S.me.id) && !q.locked && ['active', 'rejected'].includes(q.status)).length;
+  const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
+  app.innerHTML = `<header class="top"><div class="wrap topin">
+      <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
+      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('board', 'Leaderboard')}${tab('hero', 'Hero')}${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <div class="me" id="mebar"></div>
+      <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
+    </div></header><main class="wrap" id="main"></main>`;
+  refreshTop();
+  const m = document.getElementById('main');
+  m.innerHTML = v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'guild' ? viewGuild() : viewQuests();
+  requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
+}
+function refreshTop() {
+  const el = document.getElementById('mebar'); if (!el || !S) return;
+  const p = meP(), L = lvl(p.xp), a = need(L), b = need(L + 1), pct = L >= 60 ? 100 : Math.round((p.xp - a) / (b - a) * 100);
+  el.innerHTML = `${por(p, 48, true)}<div class="meta2"><div class="nm">${esc(p.name)}</div><div class="tt">${esc(p.title || CLASSES[p.class]?.n || '')}</div>
+    <div class="xpbar" title="${fmt(p.xp)} XP"><i data-w="${pct}%" style="width:${pct}%"></i></div><div class="xpt"><span>Lv ${L} · ${fmt(p.gold)}g</span><span>${L >= 60 ? 'Max' : fmt(b - p.xp) + ' to Lv ' + (L + 1)}</span></div></div>`;
+}
+
+function qStatus(q) {
+  const n = q.objectives.length, done = q.checked.filter(Boolean).length;
+  if (q.status === 'complete') return { mk: '✓', cls: 'd', label: 'Completed' };
+  if (q.locked) return { mk: '•', cls: 'l', label: 'Locked' };
+  if (q.status === 'submitted') return { mk: '?', cls: 'g', label: 'Awaiting the Guildmaster' };
+  if (done >= n) return { mk: '?', cls: '', label: 'Ready to turn in' };
+  return { mk: '!', cls: '', label: q.status === 'rejected' ? 'Sent back' : `${done} / ${n} objectives` };
+}
+function viewQuests() {
+  const me = S.me.id, adm = isAdmin();
+  const mine = q => adm || q.party.includes(me);
+  const groups = [
+    ['Available', S.quests.filter(q => mine(q) && q.active && !q.locked && ['active', 'rejected'].includes(q.status))],
+    ['Awaiting the Guildmaster', S.quests.filter(q => mine(q) && q.status === 'submitted')],
+    ['Locked', S.quests.filter(q => mine(q) && q.active && q.locked && q.status !== 'complete')],
+    ['Completed', S.quests.filter(q => mine(q) && q.status === 'complete')],
+    ['Other parties’ quests', adm ? [] : S.quests.filter(q => !mine(q))],
+    ['Hidden (inactive)', adm ? S.quests.filter(q => !q.active) : []],
+  ].filter(g => g[1].length);
+  const flat = groups.flatMap(g => g[1]);
+  if (!flat.length) return `<h1 class="h1">Quest Log</h1><p class="sub">No quests yet. ${adm ? 'Post the first one from the Guild Hall.' : 'The Guildmaster hasn’t posted any quests for you yet.'}</p>`;
+  if (!flat.some(q => q.id === selQ)) selQ = flat[0].id;
+  const list = groups.map(([t, qs]) => `<div class="qgrp"><h3>${esc(t)}</h3>${qs.map(q => { const s = qStatus(q);
+    return `<button class="qi ${q.id === selQ ? 'on' : ''}" data-q="${q.id}" type="button"><span class="mk ${s.cls}">${s.mk}</span><span><span class="t">${esc(q.title)}</span><br><span class="s">${esc(s.label)}${q.elite ? ' · Elite' : ''}</span></span></button>`; }).join('')}</div>`).join('');
+  return `<h1 class="h1">Quest Log</h1><p class="sub">Work the objectives with your party, then turn the quest in. XP lands when the Guildmaster approves it.</p>
+    <div class="log"><div class="qlist">${list}</div>${questDetail(S.quests.find(q => q.id === selQ))}</div>`;
+}
+function questDetail(q) {
+  const s = qStatus(q), me = S.me.id, n = q.objectives.length, done = q.checked.filter(Boolean).length;
+  const canWork = (isAdmin() || q.party.includes(me)) && !q.locked && ['active', 'rejected'].includes(q.status) && q.active;
+  const pre = q.prereq_id && S.quests.find(x => x.id === q.prereq_id);
+  const party = q.party.map(pById).filter(Boolean);
+  const sub = q.submitted_by && pById(q.submitted_by);
+  let foot;
+  if (q.status === 'complete') foot = `<span class="state" style="color:var(--green)">Quest complete${q.reviewed_at ? ' · ' + rel(q.reviewed_at) : ''}</span>`;
+  else if (q.status === 'submitted') foot = `<span class="state">Turned in by ${esc(sub?.name || 'the party')} ${rel(q.submitted_at)}. Awaiting the Guildmaster.</span>${isAdmin() ? `<button class="btn" data-review="${q.id}" type="button">Review turn-in</button>` : ''}`;
+  else if (q.locked) foot = `<span class="state" style="color:var(--red)">Requires: ${esc(pre?.title || 'an earlier quest')}</span>`;
+  else foot = `<span class="state">${done} / ${n} objectives <span class="prog" style="display:inline-block;vertical-align:middle;margin-left:8px"><i style="width:${Math.round(done / n * 100)}%"></i></span></span>${canWork ? `<button class="btn" data-turnin="${q.id}" type="button" ${done < n ? 'disabled' : ''}>Complete Quest</button>` : ''}`;
+  const paras = t => t.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
+  return `<article class="parch qd" aria-live="polite">
+    <div class="head"><span class="mk ${s.cls}" aria-hidden="true">${s.mk}</span><h2>${esc(q.title)}</h2>
+      <div class="tags"><span class="tag">Level ${q.level}</span>${q.elite ? '<span class="tag elite">Elite</span>' : ''}${party.length > 1 ? `<span class="tag">Group quest (${party.length})</span>` : ''}${!q.active ? '<span class="tag">Hidden</span>' : ''}</div></div>
+    <p class="meta">Given by ${esc(q.giver)}${pre ? ' · Follows ' + esc(pre.title) : ''}</p>
+    ${q.status === 'rejected' && q.feedback ? `<div class="banner r">Sent back by the Guildmaster: ${esc(q.feedback)}</div>` : ''}
+    ${q.status === 'complete' && q.feedback ? `<div class="banner g">The Guildmaster says: ${esc(q.feedback)}</div>` : ''}
+    <div class="qbody"><div>
+      ${q.flavor ? `<p class="flav">${esc(q.flavor)}</p>` : ''}
+      <h3>Objectives</h3>
+      <ul class="obj">${q.objectives.map((o, i) => `<li><label><input type="checkbox" data-obj="${q.id}:${i}" ${q.checked[i] ? 'checked' : ''} ${canWork ? '' : 'disabled'}><span>${esc(o)}</span></label></li>`).join('')}</ul>
+      <h3>Party</h3><div class="party">${party.length ? party.map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') : '<span class="empty">No party assigned</span>'}</div>
+    </div><div>
+      ${q.notes || q.link_url ? `<h3>Field notes</h3>${paras(q.notes)}${q.link_url ? `<p><a href="${esc(q.link_url)}" target="_blank" rel="noopener">${esc(q.link_label || q.link_url)}</a></p>` : ''}` : ''}
+      ${q.code ? `<div class="code"><pre id="code-${q.id}">${esc(q.code)}</pre><button class="btn sm" data-copy="code-${q.id}" type="button">Copy</button></div>` : ''}
+      <h3>Rewards</h3>
+      <div class="rew"><div class="item"><div class="ico xp">XP</div><span>${fmt(q.xp)} experience</span></div>
+        ${q.gold ? `<div class="item"><div class="ico co">G</div><span>${fmt(q.gold)} gold</span></div>` : ''}
+        ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
+        ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}</div>
+    </div></div>
+    <div class="foot">${foot}</div></article>`;
+}
+
+function viewBoard() {
+  const r = ranks(boardMode), key = boardMode === 'week' ? 'week' : 'xp', top = Math.max(1, ...r.map(p => p[key]));
+  const pod = [r[1], r[0], r[2]].map((p, i) => p ? `<div class="pd">${por(p, i === 1 ? 84 : 66, true)}<div class="nm">${esc(p.name)}</div><div class="x">${fmt(p[key])} XP</div>
+      <div class="ped ${['s2', 's1', 's3'][i]}" style="height:${[90, 130, 70][i]}px">${[2, 1, 3][i]}</div></div>` : '<div></div>').join('');
+  const rows = r.map((p, i) => `<div class="row ${p.id === S.me.id ? 'me' : ''}"><div class="rk">${i + 1}</div>${por(p, 44, true)}
+     <div><div class="nm">${esc(p.name)}</div><div class="tt">${esc([p.title, CLASSES[p.class] ? CLASSES[p.class].n + ' · ' + CLASSES[p.class].role : 'No class yet'].filter(Boolean).join(' · '))}</div>
+       <div class="bar"><i data-w="${Math.round(p[key] / top * 100)}%"></i></div></div>
+     <div class="pts"><b>${fmt(p[key])}</b><span>Lv ${lvl(p.xp)} · ${p.quests} quest${p.quests === 1 ? '' : 's'}</span></div></div>`).join('');
+  const ev = S.events.map(e => `<div class="ev"><span class="dot ${esc(e.kind)}"></span><div>${esc(e.text)}<time datetime="${esc(e.created_at)}">${rel(e.created_at)}</time></div></div>`).join('');
+  return `<h1 class="h1">Leaderboard</h1><p class="sub">Every approved quest pays XP to the whole party. Climb the board, earn titles, and become a legend of the guild.</p>
+    <div class="boardgrid"><section><div class="seg" role="group" aria-label="Time range"><button type="button" data-board="all" class="${boardMode === 'all' ? 'on' : ''}">All time</button><button type="button" data-board="week" class="${boardMode === 'week' ? 'on' : ''}">This week</button></div>
+      <div class="podium">${pod}</div><div class="rows">${rows || '<p class="empty">No heroes yet.</p>'}</div></section>
+      <aside class="panel"><h2 style="font-size:22px;color:var(--gold2);margin-bottom:8px">Guild chronicle</h2><div class="feed">${ev || '<p class="empty">Nothing has happened yet.</p>'}</div></aside></div>`;
+}
+
+function viewHero() {
+  const p = meP(), L = lvl(p.xp), a = need(L), b = need(L + 1), pct = L >= 60 ? 1 : (p.xp - a) / (b - a);
+  const rank = ranks('all').findIndex(x => x.id === p.id) + 1, C = CLASSES[p.class];
+  const R = 92, circ = 2 * Math.PI * R;
+  return `<h1 class="h1">${esc(p.name)}</h1><p class="sub">${esc(p.title ? p.title + ' · ' : '')}Level ${L} ${esc(C?.n || '')} · ${esc(C?.role || '')}</p>
+   <div class="hero"><section class="panel sheet">
+     <div class="ring"><svg class="arc" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" fill="none" stroke="#140c06" stroke-width="12"/><circle cx="100" cy="100" r="${R}" fill="none" stroke="#b77cff" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/></svg>${por(p, 156, false)}</div>
+     <div class="cz" style="font-size:22px;color:var(--gold2)">Level ${L}</div>
+     <div style="color:#cdb68a">${L >= 60 ? 'Max level' : fmt(b - p.xp) + ' XP to level ' + (L + 1)}</div>
+     <div class="stats"><div class="stat"><b>${fmt(p.xp)}</b><span>Total XP</span></div><div class="stat"><b>${fmt(p.gold)}g</b><span>Gold</span></div>
+       <div class="stat"><b>${p.quests}</b><span>Quests done</span></div><div class="stat"><b>#${rank || '-'}</b><span>Guild rank</span></div></div>
+     <p style="margin:4px 0 0;color:#e8d6ad;font-style:italic">${esc(C?.d || '')}</p>
+     <button class="btn dark" type="button" data-pick>Change class</button>
+   </section><section>
+     <h2 style="font-size:24px;color:var(--gold2);margin-bottom:12px">Achievements</h2>
+     <div class="ach">${ACH.map(x => { const on = x.t(p, rank); return `<div class="ac ${on ? '' : 'off'}"><div class="ico">${esc(x.ic)}</div><div><b>${esc(x.n)}</b><span>${esc(x.d)}</span></div></div>`; }).join('')}</div>
+     <h2 style="font-size:24px;color:var(--gold2);margin:26px 0 12px">Change your PIN</h2>
+     <form class="form dark-in" id="pinform"><label class="field"><span>Current PIN</span><input type="password" inputmode="numeric" autocomplete="current-password" name="old" id="pin-old" required></label>
+       <label class="field"><span>New PIN</span><input type="password" inputmode="numeric" autocomplete="new-password" name="pin" id="pin-new" required></label>
+       <div style="align-self:end"><button class="btn" type="submit">Save PIN</button></div></form>
+     <p style="margin-top:26px"><button class="btn dark" type="button" data-signout>Sign out</button></p>
+   </section></div>`;
+}
+
+function renderPick() {
+  const first = !S.me.class; pickSel = pickSel || S.me.class;
+  app.innerHTML = `<main class="wrap" style="padding-top:32px"><h1 class="h1">${first ? 'Choose your class' : 'Change your class'}</h1>
+    <p class="sub">${first ? `Welcome to the guild, ${esc(S.me.name)}. Every hero needs a path. Pick the class that fits how you fight.` : 'Your XP, level and titles stay with you.'}</p>
+    <div class="classes" role="radiogroup" aria-label="Classes">${Object.entries(CLASSES).map(([k, c]) => `<button type="button" role="radio" aria-checked="${pickSel === k}" class="cc ${pickSel === k ? 'on' : ''}" data-cls="${k}" style="--c:${c.c}">
+      ${por({ class: k, name: c.n }, 64)}<b>${c.n}</b><span class="role">${c.role}</span><p>${c.d}</p></button>`).join('')}</div>
+    <div class="pickbar">${first ? '' : '<button class="btn dark" type="button" data-pickcancel>Cancel</button>'}<button class="btn" type="button" data-pickok ${pickSel ? '' : 'disabled'}>${pickSel ? 'Become a ' + CLASSES[pickSel].n : 'Pick a class'}</button></div></main>`;
+}
+
+function viewGuild() {
+  const pend = S.quests.filter(q => q.status === 'submitted');
+  const tabs = [['turnins', 'Turn-ins', pend.length], ['quests', 'Quests'], ['players', 'Players'], ['bonus', 'Bonus XP']];
+  let body = '';
+  if (gtab === 'turnins') body = pend.length ? `<div class="cards">${pend.map(q => { const sub = pById(q.submitted_by);
+      return `<div class="parch ti"><h2 style="font-size:24px;color:#4a2a0f">${esc(q.title)}</h2><p class="meta" style="margin:0">Turned in by ${esc(sub?.name || 'unknown')} ${rel(q.submitted_at)} · Party: ${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'none')} · Pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + 'g' : ''} each</p>
+       ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : '<p class="empty" style="padding:0">No note left.</p>'}
+       <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-goq="${q.id}">Open quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
+  if (gtab === 'quests') body = editQ !== null ? questEditor() : `<p><button class="btn" type="button" data-editq="new">Post a new quest</button></p>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Party</th><th>XP</th><th></th></tr></thead><tbody>${S.quests.map(q => `<tr><td><b>${esc(q.title)}</b>${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || '-')}</td><td style="white-space:nowrap">${fmt(q.xp)}</td>
+      <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Reopen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+  if (gtab === 'players') body = `<form class="form dark-in panel" id="addplayer" style="margin-bottom:18px"><label class="field"><span>Name they sign in with</span><input type="text" name="name" id="np-name" maxlength="40" required autocomplete="off"></label>
+      <label class="field"><span>PIN (4 to 12 digits)</span><input type="text" name="pin" id="np-pin" inputmode="numeric" pattern="[0-9]{4,12}" required autocomplete="off"></label>
+      <label class="field"><span>Role</span><select name="role" id="np-role"><option value="player">Player</option><option value="admin">Guildmaster (6+ digit PIN)</option></select></label>
+      <div style="align-self:end"><button class="btn" type="submit">Add to guild</button></div></form>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Player</th><th>Class</th><th>Level</th><th>Last seen</th><th></th></tr></thead><tbody>${S.players.map(p => `<tr style="${p.active ? '' : 'opacity:.5'}"><td><b>${esc(p.name)}</b>${p.role === 'admin' ? ' <span class="tag" style="border-color:#806240">Guildmaster</span>' : ''}${p.active ? '' : ' (inactive)'}</td>
+      <td>${esc(CLASSES[p.class]?.n || '-')}</td><td>${lvl(p.xp)} <span style="color:#bfa77c">(${fmt(p.xp)} XP)</span></td><td style="white-space:nowrap">${p.last_seen ? rel(p.last_seen) : 'never'}</td>
+      <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-setpin="${p.id}">Set PIN</button> ${p.id === S.me.id ? '' : `<button class="btn sm dark" type="button" data-role="${p.id}">${p.role === 'admin' ? 'Make player' : 'Make Guildmaster'}</button> <button class="btn sm dark" type="button" data-active="${p.id}">${p.active ? 'Deactivate' : 'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div>
+    <p class="sub" style="margin-top:14px">To invite someone: add them here, then send them the site link with their name and PIN. They can change their PIN from the Hero page.</p>`;
+  if (gtab === 'bonus') body = `<form class="form dark-in panel" id="bonusform"><label class="field"><span>Player</span><select name="player_id" id="bx-player" required><option value="">Choose a player</option>${S.players.filter(p => p.active).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
+      <label class="field"><span>XP (negative to remove)</span><input type="number" name="amount" id="bx-amount" step="1" value="250"></label>
+      <label class="field"><span>Gold</span><input type="number" name="gold" id="bx-gold" step="1" value="0"></label>
+      <label class="field wide"><span>Reason (shows in the chronicle)</span><input type="text" name="reason" id="bx-reason" maxlength="200" placeholder="Closed a huge deal"></label>
+      <div><button class="btn" type="submit">Award</button></div></form>`;
+  return `<h1 class="h1">Guild Hall</h1><p class="sub">Approve turn-ins, post quests, manage the roster and hand out bonus XP.</p>
+    <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
+}
+function questEditor() {
+  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: 1000, gold: 10, reward_title: '', reward_item: '', elite: false, prereq_id: null, sort: (S.quests.length + 1) * 10, active: true, party: [] } : S.quests.find(x => x.id === editQ);
+  if (!q) { editQ = null; return ''; }
+  const f = (n, l, v, t = 'text', ex = '') => `<label class="field"><span>${l}</span><input type="${t}" name="${n}" id="qe-${n}" value="${esc(v)}" ${ex}></label>`;
+  const ta = (n, l, v, wide = true, ex = '') => `<label class="field ${wide ? 'wide' : ''}"><span>${l}</span><textarea name="${n}" id="qe-${n}" ${ex}>${esc(v)}</textarea></label>`;
+  return `<form class="form dark-in panel" id="questform">
+    <h2 class="wide" style="font-size:24px;color:var(--gold2)">${editQ === 'new' ? 'Post a new quest' : 'Edit quest'}</h2>
+    ${f('title', 'Title', q.title, 'text', 'required maxlength="200"')}${f('giver', 'Quest giver', q.giver)}
+    ${f('xp', 'XP reward (each party member)', q.xp, 'number', 'min="0" step="50"')}${f('gold', 'Gold reward', q.gold, 'number', 'min="0"')}
+    ${f('level', 'Quest level', q.level, 'number', 'min="1" max="99"')}${f('sort', 'Order in the log', q.sort, 'number')}
+    ${ta('flavor', 'Story text', q.flavor)}
+    ${ta('objectives', 'Objectives, one per line', q.objectives.join('\n'), true, 'required style="min-height:150px"')}
+    ${ta('notes', 'Field notes (blank line between paragraphs)', q.notes)}
+    ${ta('code', 'Code or snippet to copy (optional)', q.code)}
+    ${f('link_url', 'Link (optional)', q.link_url, 'url', 'placeholder="https://"')}${f('link_label', 'Link text', q.link_label)}
+    ${f('reward_title', 'Title reward (optional)', q.reward_title)}${f('reward_item', 'Item reward (optional)', q.reward_item)}
+    <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${S.quests.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
+    <div class="field"><span>Options</span><label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest</label><label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
+    <fieldset class="wide" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px"><legend style="padding:0 6px;font-weight:600">Party (they share progress and each earn the rewards)</legend>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
+    <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? 'Post quest' : 'Save changes'}</button><button class="btn dark" type="button" data-editq="">Cancel</button>
+      ${editQ !== 'new' ? '<span style="flex:1"></span><button class="btn red" type="button" data-delq>Delete quest</button>' : ''}</div></form>`;
+}
+
+function renderGate() {
+  app.innerHTML = `<div class="gate"><svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0a1f"/><stop offset=".7" stop-color="#3a1f2a"/><stop offset="1" stop-color="#6b3a1c"/></linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffcf5a" stop-opacity=".9"/><stop offset="1" stop-color="#ff8a00" stop-opacity="0"/></radialGradient></defs>
+    <rect width="1200" height="800" fill="url(#sky)"/>${Array.from({ length: 70 }, (_, i) => `<circle cx="${(i * 197) % 1200}" cy="${(i * 113) % 420}" r="${i % 3 ? 1 : 1.8}" fill="#fff" opacity="${.3 + (i % 5) / 8}"/>`).join('')}
+    <circle cx="960" cy="140" r="54" fill="#f6ecd0"/><circle cx="982" cy="128" r="50" fill="#1a1230" opacity=".9"/>
+    <path d="M0 560 L180 420 L320 520 L480 380 L640 520 L800 400 L980 530 L1200 430 V800 H0Z" fill="#24152a"/>
+    <path d="M0 640 L240 540 L420 610 L600 520 L820 620 L1000 560 L1200 620 V800 H0Z" fill="#1a1010"/>
+    <g fill="#120b08"><rect x="430" y="380" width="340" height="300"/><rect x="390" y="300" width="80" height="380"/><rect x="730" y="300" width="80" height="380"/>
+    ${[390, 410, 430, 450, 730, 750, 770, 790].map(x => `<rect x="${x}" y="284" width="14" height="20"/>`).join('')}<path d="M380 300 L430 230 L480 300Z"/><path d="M720 300 L770 230 L820 300Z"/></g>
+    <path d="M530 680 V540 a70 70 0 0 1 140 0 V680Z" fill="#ffb347" opacity=".85"/><circle cx="600" cy="560" r="160" fill="url(#glow)"/>
+    <circle cx="455" cy="430" r="40" fill="url(#glow)"/><circle cx="745" cy="430" r="40" fill="url(#glow)"/>
+    <rect x="0" y="680" width="1200" height="120" fill="#0d0806"/></svg>
+    <div class="gatecard parch"><h1>MediaMinded Quest</h1><p>Enter the guild hall, hero.</p>
+      <form id="login"><label class="field"><span>Your name</span><input type="text" name="name" id="lg-name" autocomplete="username" required></label>
+      <label class="field"><span>PIN</span><input type="password" name="pin" id="lg-pin" inputmode="numeric" autocomplete="current-password" required></label>
+      <p class="err" id="lg-err" role="alert"></p><button class="btn" type="submit">Enter the guild</button></form>
+      <p style="font-size:14px;margin:14px 0 0">No PIN yet? Ask the Guildmaster for an invite.</p></div></div>`;
+  document.getElementById('lg-name').focus();
+}
+
+// ---------- events ----------
+document.addEventListener('submit', async e => {
+  const f = e.target; if (!f.id) return; e.preventDefault();
+  const d = Object.fromEntries(new FormData(f)); const btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;
+  try {
+    if (f.id === 'login') {
+      const r = await api('POST', '/login', { name: d.name, pin: d.pin });
+      TOKEN = r.token; ls.set('mmq-token', TOKEN); S = null; render(); await load(); return;
+    }
+    if (f.id === 'pinform') { await api('POST', '/me/pin', d); toast('PIN changed'); f.reset(); }
+    if (f.id === 'addplayer') { await api('POST', '/admin/players', d); toast(`${d.name} joined the guild`); await load(); }
+    if (f.id === 'bonusform') { await api('POST', '/admin/bonus', d); toast('Reward granted'); chime(); await load(); }
+    if (f.id === 'questform') {
+      const fd = new FormData(f);
+      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null };
+      if (editQ === 'new') await api('POST', '/admin/quests', body); else await api('PUT', '/admin/quests/' + editQ, body);
+      toast(editQ === 'new' ? 'Quest posted' : 'Quest saved'); editQ = null; await load();
+    }
+  } catch (err) {
+    if (f.id === 'login') document.getElementById('lg-err').textContent = err.message; else toast(err.message, true);
+  } finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
+});
+document.addEventListener('change', async e => {
+  const t = e.target;
+  if (t.dataset.obj) {
+    const [qid, i] = t.dataset.obj.split(':').map(Number), q = S.quests.find(x => x.id === qid);
+    q.checked[i] = t.checked; const was = !t.checked;
+    if (t.checked) chime();
+    const sel = `[data-obj="${t.dataset.obj}"]`, y = scrollY; render(); scrollTo(0, y); document.querySelector(sel)?.focus({ preventScroll: true });
+    try { await api('POST', `/quests/${qid}/check`, { index: i, value: !was }); }
+    catch (err) { q.checked[i] = was; render(); scrollTo(0, y); toast(err.message, true); }
+  }
+});
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,a'); if (!t) return;
+  const d = t.dataset;
+  if (t.id === 'snd') { sound = !sound; ls.set('mmq-sound', sound); render(); if (sound) chime(); return; }
+  if (d.q) { selQ = +d.q; render(); if (innerWidth < 900) document.querySelector('.qd')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (d.board) { boardMode = d.board; render(); return; }
+  if (d.gtab) { gtab = d.gtab; editQ = null; render(); return; }
+  if (d.goq) { selQ = +d.goq; location.hash = '#quests'; return; }
+  if (d.cls) { pickSel = d.cls; renderPick(); document.querySelector(`[data-cls="${d.cls}"]`)?.focus(); return; }
+  if ('pick' in d) { picking = true; pickSel = S.me.class; render(); scrollTo(0, 0); return; }
+  if ('pickcancel' in d) { picking = false; render(); return; }
+  if ('pickok' in d && pickSel) { t.disabled = true; try { await api('POST', '/me', { class: pickSel }); picking = false; chime(true); await load(); toast(`You are now a ${CLASSES[pickSel].n}`); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
+  if ('signout' in d) { signOut(); return; }
+  if (d.copy) { try { await navigator.clipboard.writeText(document.getElementById(d.copy).textContent); t.textContent = 'Copied'; } catch (err) { t.textContent = 'Select & copy'; } setTimeout(() => t.textContent = 'Copy', 1800); return; }
+  if (d.turnin) { const q = S.quests.find(x => x.id === +d.turnin);
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">Turn in: ${esc(q.title)}</h2><p>The Guildmaster reviews it before the XP lands. Leave a note on what you did or where to find proof.</p>
+      <label class="field"><span>Note for the Guildmaster</span><textarea name="note" id="ti-note" maxlength="2000" placeholder="Tested from Marc's phone at 2:14pm. Recording is on the lead."></textarea></label>
+      <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Not yet</button><button class="btn" type="submit">Turn in quest</button></div>`,
+      async fd => { await api('POST', `/quests/${q.id}/submit`, { note: fd.get('note') }); chime(); toast('Quest turned in. Awaiting the Guildmaster.'); }); return; }
+  if (d.review) { const q = S.quests.find(x => x.id === +d.review), sub = pById(q.submitted_by);
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">Review: ${esc(q.title)}</h2><p>Turned in by ${esc(sub?.name || 'the party')} ${rel(q.submitted_at)}. Approving pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + ' gold' : ''} to ${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(' & ') || 'the submitter')}.</p>
+      ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : ''}
+      <label class="field" style="margin-top:12px"><span>Message to the party (optional)</span><textarea name="feedback" id="rv-feedback" maxlength="2000"></textarea></label>
+      <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Later</button><button class="btn red" type="submit" value="reject">Send back</button><button class="btn" type="submit" value="approve">Approve and pay out</button></div>`,
+      async (fd, which) => { await api('POST', `/admin/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the party'); }); return; }
+  if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; render(); scrollTo(0, 0); return; }
+  if ('delq' in d) { if (t.dataset.armed) { try { await api('DELETE', '/admin/quests/' + editQ); editQ = null; toast('Quest deleted'); await load(); } catch (err) { toast(err.message, true); } }
+    else { t.dataset.armed = 1; t.textContent = 'Click again to delete for good'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Delete quest'; } }, 3500); } return; }
+  if (d.reopen) { try { await api('POST', `/admin/quests/${d.reopen}/reopen`); toast('Quest reopened'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.setpin) { const p = pById(d.setpin);
+    modal(`<h2 style="font-size:26px;color:#4a2a0f">New PIN for ${esc(p.name)}</h2><p>They will be signed out everywhere and need the new PIN.</p>
+      <label class="field"><span>PIN (${p.role === 'admin' ? '6' : '4'} to 12 digits)</span><input type="text" name="pin" id="sp-pin" inputmode="numeric" pattern="[0-9]{4,12}" required autocomplete="off"></label>
+      <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn" type="submit">Save PIN</button></div>`,
+      async fd => { await api('PUT', '/admin/players/' + p.id, { pin: fd.get('pin') }); toast('PIN updated'); }); return; }
+  if (d.role) { const p = pById(d.role); try { await api('PUT', '/admin/players/' + p.id, { role: p.role === 'admin' ? 'player' : 'admin' }); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.active) { const p = pById(d.active); try { await api('PUT', '/admin/players/' + p.id, { active: !p.active }); await load(); } catch (err) { toast(err.message, true); } return; }
+});
+addEventListener('hashchange', () => { picking = false; render(); scrollTo(0, 0); });
+setInterval(() => { if (TOKEN && document.visibilityState === 'visible') load(true); }, 20000);
+document.addEventListener('visibilitychange', () => { if (TOKEN && document.visibilityState === 'visible') load(true); });
+render(); load();
+}
+</script>
+</body>
+</html>

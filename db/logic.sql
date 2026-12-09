@@ -1,0 +1,297 @@
+-- MediaMinded Quest game logic. The API function calls quest.api(token, method, path, body).
+-- Errors are raised as '[status] message'; a login failure is returned as {"_status":401,...}
+-- so the failed-attempt counter is kept.
+create extension if not exists pgcrypto;
+
+create or replace function quest.name_key(t text) returns text language sql immutable as $f$
+  select lower(regexp_replace(trim(coalesce(t,'')), '\s+', ' ', 'g'))
+$f$;
+
+create or replace function quest.toint(v text, lo int, hi int, def int) returns int language sql immutable as $f$
+  select case when trim(coalesce(v,'')) ~ '^-?\d{1,9}$' then least(hi, greatest(lo, trim(v)::int)) else def end
+$f$;
+
+create or replace function quest.pin_hash(pin text, is_admin boolean) returns text language plpgsql as $f$
+begin
+  if coalesce(pin,'') !~ '^\d+$' then raise exception '[400] PIN must be digits only'; end if;
+  if is_admin and (length(pin) < 6 or length(pin) > 12) then raise exception '[400] Guildmaster PIN must be 6 to 12 digits'; end if;
+  if not is_admin and (length(pin) < 4 or length(pin) > 12) then raise exception '[400] PIN must be 4 to 12 digits'; end if;
+  return crypt(pin, gen_salt('bf', 8));
+end $f$;
+
+create or replace function quest.pub(p quest.players) returns jsonb language sql stable as $f$
+  select jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class, 'title', coalesce(p.title,''))
+$f$;
+
+create or replace function quest.state(me quest.players) returns jsonb language sql stable as $f$
+with xp as (
+  select x.player_id, sum(x.amount)::int as xp, sum(x.gold)::int as gold,
+         coalesce(sum(x.amount) filter (where x.created_at > now() - interval '7 days'), 0)::int as week,
+         count(*) filter (where x.quest_id is not null)::int as quests,
+         count(*) filter (where k.elite)::int as elites
+  from quest.xp_log x left join quest.quests k on k.id = x.quest_id
+  group by x.player_id)
+select jsonb_build_object(
+  'me', quest.pub(me),
+  'players', coalesce((
+     select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class,
+              'title', coalesce(p.title,''), 'active', p.active,
+              'last_seen', case when me.role = 'admin' then p.last_seen end,
+              'xp', coalesce(x.xp,0), 'gold', coalesce(x.gold,0), 'week', coalesce(x.week,0),
+              'quests', coalesce(x.quests,0), 'elites', coalesce(x.elites,0)) order by p.created_at)
+     from quest.players p left join xp x on x.player_id = p.id
+     where p.active or me.role = 'admin'), '[]'::jsonb),
+  'quests', coalesce((
+     select jsonb_agg(to_jsonb(k) || jsonb_build_object(
+              'party', coalesce((select jsonb_agg(qp.player_id) from quest.quest_party qp where qp.quest_id = k.id), '[]'::jsonb),
+              'status', coalesce(s.status, 'active'), 'checked', coalesce(s.checked, '[]'::jsonb),
+              'note', coalesce(s.note,''), 'feedback', coalesce(s.feedback,''),
+              'submitted_by', s.submitted_by, 'submitted_at', s.submitted_at, 'reviewed_at', s.reviewed_at,
+              'locked', k.prereq_id is not null and coalesce(ps.status,'') <> 'complete') order by k.sort, k.id)
+     from quest.quests k
+     left join quest.quest_state s on s.quest_id = k.id
+     left join quest.quest_state ps on ps.quest_id = k.prereq_id
+     where k.active or me.role = 'admin'), '[]'::jsonb),
+  'events', coalesce((
+     select jsonb_agg(to_jsonb(e) order by e.created_at desc)
+     from (select id, kind, text, created_at, player_id, quest_id from quest.events order by created_at desc limit 40) e), '[]'::jsonb),
+  'now', now())
+$f$;
+
+create or replace function quest.api(p_token text, p_method text, p_path text, b jsonb) returns jsonb
+language plpgsql as $f$
+declare
+  me quest.players; p quest.players; k quest.quests; s quest.quest_state;
+  m text[]; party uuid[]; ids uuid[]; n int; i int; qid int; arr jsonb; objs jsonb;
+  tok text; v_name text; v_pin text; v_role text; v_amt int; v_gold int; v_reason text; v_url text; v_pre int; names text;
+  classes text[] := array['warrior','paladin','mage','rogue','ranger','priest','druid','shaman','warlock','monk'];
+begin
+  b := coalesce(b, '{}'::jsonb);
+  p_path := coalesce(nullif(rtrim(p_path, '/'), ''), '/');
+  if p_path in ('/', '/health') then return jsonb_build_object('ok', true, 'service', 'mediaminded-quest'); end if;
+
+  -- ---------- sign in ----------
+  if p_method = 'POST' and p_path = '/login' then
+    v_name := quest.name_key(b->>'name'); v_pin := coalesce(b->>'pin', '');
+    if v_name = '' or v_pin = '' then raise exception '[400] Enter your name and PIN'; end if;
+    select * into p from quest.players where name_key = v_name;
+    if p.id is null or not p.active then
+      return jsonb_build_object('_status', 401, 'error', 'That name and PIN do not match');
+    end if;
+    if p.locked_until > now() then raise exception '[429] Too many wrong PINs. Try again in 15 minutes.'; end if;
+    if crypt(v_pin, p.pin_hash) <> p.pin_hash then
+      update quest.players set
+        locked_until  = case when failed_logins + 1 >= 5 then now() + interval '15 minutes' else null end,
+        failed_logins = case when failed_logins + 1 >= 5 then 0 else failed_logins + 1 end
+      where id = p.id;
+      return jsonb_build_object('_status', 401, 'error', 'That name and PIN do not match');
+    end if;
+    tok := translate(encode(gen_random_bytes(32), 'base64'), '+/=', '-_');
+    update quest.players set failed_logins = 0, locked_until = null, last_seen = now() where id = p.id;
+    insert into quest.sessions(token_hash, player_id, expires_at)
+      values (encode(digest(tok, 'sha256'), 'hex'), p.id, now() + interval '30 days');
+    delete from quest.sessions where expires_at < now();
+    return jsonb_build_object('token', tok, 'me', quest.pub(p));
+  end if;
+
+  -- ---------- everything else needs a session ----------
+  select pl.* into me from quest.sessions se join quest.players pl on pl.id = se.player_id
+   where se.token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex') and se.expires_at > now() and pl.active;
+  if me.id is null then raise exception '[401] Session expired, sign in again'; end if;
+  update quest.players set last_seen = now() where id = me.id and (last_seen is null or last_seen < now() - interval '1 minute');
+
+  if p_method = 'POST' and p_path = '/logout' then
+    delete from quest.sessions where token_hash = encode(digest(p_token, 'sha256'), 'hex');
+    return jsonb_build_object('ok', true);
+  end if;
+  if p_method = 'GET' and p_path = '/state' then return quest.state(me); end if;
+
+  if p_method = 'POST' and p_path = '/me' then
+    if (b->>'class') is not null and not ((b->>'class') = any(classes)) then raise exception '[400] Unknown class'; end if;
+    if (b->>'class') is not null and (b->>'class') is distinct from me.class then
+      update quest.players set class = b->>'class' where id = me.id;
+      insert into quest.events(kind, player_id, text) values ('class', me.id, me.name || ' became a ' || initcap(b->>'class'));
+    end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_method = 'POST' and p_path = '/me/pin' then
+    if crypt(coalesce(b->>'old', ''), me.pin_hash) <> me.pin_hash then raise exception '[400] Your current PIN is wrong'; end if;
+    update quest.players set pin_hash = quest.pin_hash(b->>'pin', me.role = 'admin') where id = me.id;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  -- ---------- party work on a quest ----------
+  m := regexp_match(p_path, '^/quests/(\d+)/(check|submit)$');
+  if p_method = 'POST' and m is not null then
+    qid := m[1]::int;
+    select * into k from quest.quests where id = qid and active for update;
+    if k.id is null then raise exception '[404] Quest not found'; end if;
+    insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
+    select * into s from quest.quest_state where quest_id = qid for update;
+    select array_agg(player_id) into party from quest.quest_party where quest_id = qid;
+    if me.role <> 'admin' and not (me.id = any(coalesce(party, '{}'))) then
+      raise exception '[403] You are not in this quest''s party';
+    end if;
+    if k.prereq_id is not null and coalesce((select status from quest.quest_state where quest_id = k.prereq_id), '') <> 'complete' then
+      raise exception '[400] This quest is still locked';
+    end if;
+    if s.status not in ('active', 'rejected') then raise exception '[400] This quest has already been turned in'; end if;
+    n := jsonb_array_length(k.objectives);
+    if m[2] = 'check' then
+      if coalesce(b->>'index', '') !~ '^\d+$' then raise exception '[400] Unknown objective'; end if;
+      i := (b->>'index')::int;
+      if i >= n then raise exception '[400] Unknown objective'; end if;
+      select jsonb_agg(case when g = i then to_jsonb(coalesce((b->>'value')::boolean, false))
+                            else to_jsonb(coalesce((s.checked->>g)::boolean, false)) end order by g)
+        into arr from generate_series(0, n - 1) g;
+      update quest.quest_state set checked = arr, updated_at = now() where quest_id = qid;
+      if coalesce((b->>'value')::boolean, false) then
+        insert into quest.events(kind, player_id, quest_id, text)
+          values ('objective', me.id, qid, me.name || ' completed an objective in ' || k.title);
+      end if;
+      return jsonb_build_object('ok', true);
+    end if;
+    if (select count(*) from generate_series(0, n - 1) g where coalesce((s.checked->>g)::boolean, false)) < n then
+      raise exception '[400] Finish every objective first';
+    end if;
+    update quest.quest_state set status = 'submitted', note = left(coalesce(b->>'note', ''), 2000), submitted_by = me.id,
+      submitted_at = now(), feedback = '', updated_at = now() where quest_id = qid;
+    insert into quest.events(kind, player_id, quest_id, text) values ('submit', me.id, qid, me.name || ' turned in ' || k.title);
+    return jsonb_build_object('ok', true);
+  end if;
+
+  -- ---------- Guildmaster only below ----------
+  if p_path like '/admin/%' and me.role <> 'admin' then raise exception '[403] Guildmaster only'; end if;
+
+  m := regexp_match(p_path, '^/admin/quests/(\d+)/(review|reopen)$');
+  if p_method = 'POST' and m is not null then
+    qid := m[1]::int;
+    select * into k from quest.quests where id = qid for update;
+    if k.id is null then raise exception '[404] Quest not found'; end if;
+    insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
+    select * into s from quest.quest_state where quest_id = qid for update;
+    if m[2] = 'reopen' then
+      update quest.quest_state set status = 'active', feedback = '', submitted_at = null, reviewed_at = null, updated_at = now() where quest_id = qid;
+      return jsonb_build_object('ok', true);
+    end if;
+    if s.status <> 'submitted' then raise exception '[400] Nothing to review on this quest'; end if;
+    if coalesce((b->>'approve')::boolean, false) then
+      update quest.quest_state set status = 'complete', reviewed_at = now(), feedback = left(coalesce(b->>'feedback', ''), 2000), updated_at = now() where quest_id = qid;
+      select array_agg(player_id) into ids from quest.quest_party where quest_id = qid;
+      if ids is null and s.submitted_by is not null then ids := array[s.submitted_by]; end if;
+      insert into quest.xp_log(player_id, amount, gold, reason, quest_id)
+        select pid, k.xp, k.gold, 'Quest: ' || k.title, qid from unnest(coalesce(ids, '{}')) pid;
+      if k.reward_title <> '' then
+        update quest.players set title = k.reward_title where id = any(coalesce(ids, '{}'));
+      end if;
+      select string_agg(name, ' & ' order by name) into names from quest.players where id = any(coalesce(ids, '{}'));
+      insert into quest.events(kind, quest_id, text)
+        values ('complete', qid, coalesce(names, 'The party') || ' completed ' || k.title || ' (+' || to_char(k.xp, 'FM999,999,999') || ' XP)');
+    else
+      update quest.quest_state set status = 'rejected', reviewed_at = now(),
+        feedback = coalesce(nullif(left(coalesce(b->>'feedback', ''), 2000), ''), 'Not quite there yet.'), updated_at = now() where quest_id = qid;
+      insert into quest.events(kind, quest_id, text) values ('reject', qid, 'The Guildmaster sent ' || k.title || ' back for more work');
+    end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  m := regexp_match(p_path, '^/admin/quests(?:/(\d+))?$');
+  if m is not null and (p_method = 'POST' and m[1] is null or p_method in ('PUT', 'DELETE') and m[1] is not null) then
+    qid := m[1]::int;
+    if p_method = 'DELETE' then
+      delete from quest.quests where id = qid;
+      return jsonb_build_object('ok', true);
+    end if;
+    if trim(coalesce(b->>'title', '')) = '' then raise exception '[400] Give the quest a title'; end if;
+    select coalesce(jsonb_agg(left(trim(x), 500)), '[]'::jsonb) into objs
+      from jsonb_array_elements_text(case when jsonb_typeof(b->'objectives') = 'array' then b->'objectives' else '[]'::jsonb end) x
+     where trim(x) <> '';
+    if jsonb_array_length(objs) = 0 then raise exception '[400] Add at least one objective'; end if;
+    if jsonb_array_length(objs) > 20 then raise exception '[400] Keep it to 20 objectives or fewer'; end if;
+    v_url := trim(coalesce(b->>'link_url', ''));
+    if v_url <> '' and v_url !~* '^https?://' then raise exception '[400] Link must start with http:// or https://'; end if;
+    v_pre := quest.toint(b->>'prereq_id', 1, 2000000000, null);
+    if v_pre is not null and v_pre = qid then raise exception '[400] A quest cannot require itself'; end if;
+    if qid is null then
+      insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
+                               reward_title, reward_item, elite, prereq_id, sort, active)
+      values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
+              left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
+              v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
+              quest.toint(b->>'gold', 0, 100000, 0), left(coalesce(b->>'reward_title', ''), 120), left(coalesce(b->>'reward_item', ''), 200),
+              coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true))
+      returning id into qid;
+      insert into quest.quest_state(quest_id) values (qid);
+      insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
+    else
+      update quest.quests set title = left(trim(b->>'title'), 200),
+        giver = coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
+        flavor = left(coalesce(b->>'flavor', ''), 4000), objectives = objs, notes = left(coalesce(b->>'notes', ''), 4000),
+        code = left(coalesce(b->>'code', ''), 8000), link_url = v_url, link_label = left(coalesce(b->>'link_label', ''), 200),
+        level = quest.toint(b->>'level', 1, 99, 60), xp = quest.toint(b->>'xp', 0, 1000000, 1000), gold = quest.toint(b->>'gold', 0, 100000, 0),
+        reward_title = left(coalesce(b->>'reward_title', ''), 120), reward_item = left(coalesce(b->>'reward_item', ''), 200),
+        elite = coalesce((b->>'elite')::boolean, false), prereq_id = v_pre, sort = quest.toint(b->>'sort', -1000000, 1000000, 0),
+        active = coalesce((b->>'active')::boolean, true)
+      where id = qid;
+      if not found then raise exception '[404] Quest not found'; end if;
+      n := jsonb_array_length(objs);
+      update quest.quest_state set checked = (
+        select jsonb_agg(to_jsonb(coalesce((checked->>g)::boolean, false)) order by g) from generate_series(0, n - 1) g)
+      where quest_id = qid;
+    end if;
+    delete from quest.quest_party where quest_id = qid;
+    insert into quest.quest_party(quest_id, player_id)
+      select qid, pl.id from quest.players pl
+       where pl.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(b->'party') = 'array' then b->'party' else '[]'::jsonb end));
+    return jsonb_build_object('ok', true, 'id', qid);
+  end if;
+
+  if p_method = 'POST' and p_path = '/admin/players' then
+    v_name := left(trim(coalesce(b->>'name', '')), 40);
+    if v_name = '' then raise exception '[400] Enter a name'; end if;
+    v_role := case when b->>'role' = 'admin' then 'admin' else 'player' end;
+    if exists (select 1 from quest.players where name_key = quest.name_key(v_name)) then raise exception '[400] Someone already has that name'; end if;
+    insert into quest.players(name, name_key, pin_hash, role) values (v_name, quest.name_key(v_name), quest.pin_hash(b->>'pin', v_role = 'admin'), v_role)
+      returning * into p;
+    insert into quest.events(kind, player_id, text) values ('join', p.id, v_name || ' joined the guild');
+    return jsonb_build_object('ok', true, 'id', p.id);
+  end if;
+
+  m := regexp_match(p_path, '^/admin/players/([0-9a-f-]{36})$');
+  if p_method = 'PUT' and m is not null then
+    select * into p from quest.players where id::text = m[1];
+    if p.id is null then raise exception '[404] Player not found'; end if;
+    v_role := case when b->>'role' is null then p.role when b->>'role' = 'admin' then 'admin' else 'player' end;
+    if p.id = me.id and (v_role <> 'admin' or (b->>'active')::boolean is false) then
+      raise exception '[400] You cannot remove your own Guildmaster access';
+    end if;
+    v_name := coalesce(left(trim(b->>'name'), 40), p.name);
+    if v_name = '' then raise exception '[400] Enter a name'; end if;
+    if exists (select 1 from quest.players where name_key = quest.name_key(v_name) and id <> p.id) then raise exception '[400] Someone already has that name'; end if;
+    update quest.players set name = v_name, name_key = quest.name_key(v_name), role = v_role,
+      active = coalesce((b->>'active')::boolean, p.active),
+      pin_hash = case when coalesce(b->>'pin', '') <> '' then quest.pin_hash(b->>'pin', v_role = 'admin') else pin_hash end,
+      failed_logins = 0, locked_until = null
+    where id = p.id;
+    if coalesce(b->>'pin', '') <> '' or (b->>'active')::boolean is false then
+      delete from quest.sessions where player_id = p.id and player_id <> me.id;
+    end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  if p_method = 'POST' and p_path = '/admin/bonus' then
+    v_amt := quest.toint(b->>'amount', -100000, 100000, 0);
+    v_gold := quest.toint(b->>'gold', -100000, 100000, 0);
+    if v_amt = 0 and v_gold = 0 then raise exception '[400] Enter an amount of XP or gold'; end if;
+    select * into p from quest.players where id::text = coalesce(b->>'player_id', '');
+    if p.id is null then raise exception '[400] Pick a player'; end if;
+    v_reason := coalesce(nullif(left(trim(coalesce(b->>'reason', '')), 200), ''), case when v_amt >= 0 then 'Bonus from the Guildmaster' else 'Adjustment' end);
+    insert into quest.xp_log(player_id, amount, gold, reason) values (p.id, v_amt, v_gold, v_reason);
+    insert into quest.events(kind, player_id, text)
+      values ('bonus', p.id, p.name || case when v_amt >= 0 then ' received ' else ' lost ' end || to_char(abs(v_amt), 'FM999,999,999') || ' XP: ' || v_reason);
+    return jsonb_build_object('ok', true);
+  end if;
+
+  raise exception '[404] Not found';
+end $f$;
