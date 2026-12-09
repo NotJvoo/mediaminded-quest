@@ -1,0 +1,20 @@
+Sprite art used in the Expedition prototype
+
+mushroom_*, eye_*, goblin_*, skeleton_*
+  "Monsters Creatures Fantasy" by LuizMelo - https://luizmelo.itch.io/monsters-creatures-fantasy
+  License: CC0 1.0 (public domain dedication)
+
+frost_*
+  "Boss: Frost Guardian" (free version) by chierit - https://chierit.itch.io/boss-frost-guardian
+  License: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+  Changes: individual frames combined into one horizontal strip per animation.
+
+demon_*
+  "Boss: Demon Slime" (free version) by chierit - https://chierit.itch.io/boss-demon-slime
+  License: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+  Changes: individual frames combined into one horizontal strip per animation.
+
+mino_*
+  "Boss: Minotaur" (free version) by chierit - https://chierit.itch.io/boss-minotaur
+  License: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+  Changes: individual frames combined into one horizontal strip per animation.

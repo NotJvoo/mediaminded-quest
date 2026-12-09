@@ -92,6 +92,7 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 .pk{display:flex;gap:10px;align-items:center;font-size:15px}
 .pk .ai{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--c);border:2px solid #000;flex:none}
 .pk .ai svg{width:20px;height:20px;fill:#fff}
+.credits{margin-top:40px;font-size:13px;color:#8a7656;text-align:center}.credits a{color:#a08a64}
 @media(max-width:760px){.mapwrap{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr)}.ab{min-height:56px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -100,6 +101,7 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 <div class="wrap">
   <div class="top"><a class="brand" href="../">MediaMinded <b>Quest</b></a><span class="proto">EXPEDITION PROTOTYPE</span></div>
   <div id="view"></div>
+  <p class="credits">Monster art: <a href="https://luizmelo.itch.io/monsters-creatures-fantasy">Monsters Creatures Fantasy</a> by LuizMelo (CC0). <a href="https://chierit.itch.io/boss-frost-guardian">Boss: Frost Guardian</a>, <a href="https://chierit.itch.io/boss-minotaur">Boss: Minotaur</a> and <a href="https://chierit.itch.io/boss-demon-slime">Boss: Demon Slime</a> by chierit, licensed <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> (frames combined into sprite strips).</p>
 </div>
 <script>
 {
@@ -162,13 +164,21 @@ function snd(type) {
 
 // ---------- monsters ----------
 const MON = {
-  slime: { n: 'Bog Slime', hp: 70, atk: 6, iv: 1.5, c: '#6fae3c', sc: 3.4, w: 26, h: 21 },
-  bat: { n: 'Spam Bat', hp: 42, atk: 4, iv: .85, c: '#8a5fb0', sc: 3, w: 30, h: 19, fly: 1 },
-  imp: { n: 'Stale Ticket Imp', hp: 58, atk: 7, iv: 1.4, c: '#c0472f', sc: 3.4, w: 22, h: 27 },
-  golem: { n: 'Legacy Golem', hp: 240, atk: 9, iv: 2.1, c: '#8b8f96', sc: 4, w: 35, h: 38, elite: 1, cast: { name: 'Ground Pound', every: 8, dur: 2.3, kind: 'slam', dmg: 36 } },
-  shaman: { n: 'Bog Shaman', hp: 170, atk: 7, iv: 1.6, c: '#4f7a3a', sc: 4, w: 26, h: 37, elite: 1, cast: { name: 'Mending Mire', every: 7, dur: 2.1, kind: 'heal', amt: .25 } },
-  boss: { n: 'Gor’thak, the Backlog Devourer', hp: 1100, atk: 9, iv: 1.8, c: '#5b7a2c', sc: 4, w: 64, h: 53, boss: 1, cast: { name: 'Crushing Slam', every: 9, dur: 2.6, kind: 'slam', dmg: 70 } },
+  mushroom: { n: 'Spore Shroom', hp: 70, atk: 6, iv: 1.5, c: '#c9a27a', art: 'mushroom', sc: 3 },
+  eye: { n: 'Micromanager Eye', hp: 42, atk: 4, iv: .85, c: '#c0392b', art: 'eye', sc: 3, fly: 1 },
+  goblin: { n: 'Scope-Creep Goblin', hp: 58, atk: 7, iv: 1.4, c: '#6fae3c', art: 'goblin', sc: 3 },
+  skeleton: { n: 'Legacy Skeleton', hp: 85, atk: 7, iv: 1.7, c: '#d8cbb0', art: 'skeleton', sc: 3 },
+  frost: { n: 'Cold-Storage Guardian', hp: 240, atk: 9, iv: 2.1, c: '#5fb8ff', art: 'frost', sc: 2, elite: 1, cast: { name: 'Frost Pound', every: 8, dur: 2.3, kind: 'slam', dmg: 36 } },
+  warden: { n: 'Skeleton Warden', hp: 170, atk: 7, iv: 1.6, c: '#d8cbb0', art: 'skeleton', sc: 4, elite: 1, cast: { name: 'Bone Mend', every: 7, dur: 2.1, kind: 'heal', amt: .25 } },
+  mino: { n: 'Deadline Minotaur', hp: 220, atk: 10, iv: 2, c: '#c98a4a', art: 'mino', sc: 2, elite: 1, cast: { name: 'Deadline Spin', every: 8.5, dur: 2.3, kind: 'slam', dmg: 40 } },
+  boss: { n: 'Vorrak, the Burnout Demon', hp: 1100, atk: 9, iv: 1.8, c: '#e0582a', art: 'demon', sc: 2, boss: 1, cast: { name: 'Burnout Cleave', every: 9, dur: 2.6, kind: 'slam', dmg: 70 } },
 };
+// Sprite sheets: one horizontal strip per animation. bb = the creature's outline in its idle frames; fr = drawn facing right.
+// Art: LuizMelo "Monsters Creatures Fantasy" (CC0); chierit "Boss: Frost Guardian" and "Boss: Demon Slime" (CC BY 4.0).
+const ART = {"mushroom": {"anims": {"idle": 4, "attack": 8, "hit": 4, "death": 4}, "fr": true, "fw": 150, "fh": 150, "bb": [64, 64, 87, 101]}, "eye": {"anims": {"idle": 8, "attack": 8, "hit": 4, "death": 4}, "fr": true, "fw": 150, "fh": 150, "bb": [56, 60, 98, 93]}, "goblin": {"anims": {"idle": 4, "attack": 8, "hit": 4, "death": 4}, "fr": true, "fw": 150, "fh": 150, "bb": [58, 65, 91, 101]}, "skeleton": {"anims": {"idle": 4, "attack": 8, "hit": 4, "death": 4}, "fr": true, "fw": 150, "fh": 150, "bb": [60, 50, 105, 101]}, "frost": {"anims": {"idle": 6, "attack": 14, "hit": 7, "death": 16}, "fr": false, "fw": 192, "fh": 128, "bb": [55, 18, 136, 110]}, "demon": {"anims": {"idle": 6, "attack": 15, "hit": 5, "death": 22}, "fr": false, "fw": 288, "fh": 160, "bb": [100, 52, 192, 159]}, "mino": {"anims": {"idle": 16, "attack": 16}, "fr": false, "fw": 288, "fh": 160, "bb": [103, 36, 207, 144]}};
+const IMG = {};
+Object.entries(ART).forEach(([k, a]) => Object.keys(a.anims).forEach(an => { const im = new Image(); im.src = `art/${k}_${an}.png`; IMG[k + '_' + an] = im; }));
+const FPS = { idle: 8, attack: 14, hit: 14, death: 12 };
 
 // ---------- sprites: our own procedural pixel art, auto-outlined ----------
 const SKIN = '#e9b48c', STEEL = '#d5dbe2', WOOD = '#7a4f2a', GOLD = '#e8b84a', DARK = '#1d120a', BONE = '#ece0c2', LEATHER = '#4a2e18';
@@ -240,33 +250,6 @@ function heroSprite(cls) {
   });
 }
 const wispSprite = col => sprite(12, 12, P => { P.e(6, 6.5, 4.6, 4.6, col); P.e(5, 5, 2, 2, shade(col, 1.5)); P.p(5, 7, DARK); P.p(8, 7, DARK); });
-const MONSPR = {
-  slime: () => sprite(26, 21, P => { const c = MON.slime.c; P.e(13.5, 13, 11, 6.8, shade(c, .7)); P.e(12.5, 12, 11, 7, c); P.e(7, 8, 3, 1.6, shade(c, 1.45));
-    P.r(6, 10, 2, 3, '#fff'); P.r(11, 10, 2, 3, '#fff'); P.r(6, 11, 1, 2, DARK); P.r(11, 11, 1, 2, DARK); P.r(7, 15, 4, 1, shade(c, .4)); P.r(20, 17, 1, 2, c); }),
-  bat: k => sprite(30, 19, P => { const c = MON.bat.c, wc = shade(c, .75), up = k === 'bat1';
-    if (up) { P.r(3, 3, 8, 3, wc); P.r(6, 6, 5, 2, wc); P.r(2, 2, 3, 2, wc); P.r(19, 3, 8, 3, wc); P.r(19, 6, 5, 2, wc); P.r(25, 2, 3, 2, wc); }
-    else { P.r(3, 10, 8, 3, wc); P.r(6, 8, 5, 2, wc); P.r(2, 12, 3, 2, wc); P.r(19, 10, 8, 3, wc); P.r(19, 8, 5, 2, wc); P.r(25, 12, 3, 2, wc); }
-    P.e(15, 9.5, 4.5, 5, c); P.r(12, 3, 2, 3, c); P.r(17, 3, 2, 3, c); P.p(13, 8, '#ff3b3b'); P.p(16, 8, '#ff3b3b'); P.p(14, 12, '#fff'); P.p(16, 12, '#fff'); }),
-  imp: () => sprite(22, 27, P => { const c = MON.imp.c; P.l(16, 21, 20, 15, c); P.r(19, 13, 2, 2, c); P.e(12, 18.5, 5, 6, c); P.r(9, 23, 2, 3, shade(c, .7)); P.r(13, 23, 2, 3, shade(c, .7));
-    P.e(11, 10, 5.5, 5, c); P.l(8, 6, 6, 2, BONE); P.l(13, 5, 15, 1, BONE); P.p(8, 10, '#ffd21f'); P.p(11, 10, '#ffd21f'); P.r(8, 13, 4, 1, DARK); P.p(9, 13, '#fff');
-    P.r(6, 17, 3, 2, c); P.r(2, 15, 5, 6, '#f0e2bf'); P.r(3, 16, 3, 1, '#9a8a6a'); P.r(3, 18, 3, 1, '#9a8a6a'); }),
-  golem: () => sprite(35, 38, P => { const c = MON.golem.c, dk = shade(c, .65); P.r(10, 28, 6, 8, dk); P.r(19, 28, 6, 8, dk); P.r(7, 12, 20, 17, c); P.r(24, 12, 3, 17, shade(c, .78));
-    P.r(11, 4, 12, 9, c); P.r(20, 4, 3, 9, shade(c, .78)); P.r(12, 7, 3, 2, '#5fe6ff'); P.r(17, 7, 3, 2, '#5fe6ff'); P.r(1, 13, 6, 15, c); P.r(27, 13, 6, 15, shade(c, .78));
-    P.r(0, 27, 8, 5, shade(c, .9)); P.r(26, 27, 8, 5, shade(c, .7)); P.l(12, 15, 15, 20, dk); P.l(20, 22, 23, 26, dk); P.r(8, 12, 5, 2, '#5a8a3a'); P.r(12, 4, 4, 1, '#5a8a3a'); P.r(16, 18, 2, 3, '#5fe6ff'); }),
-  shaman: () => sprite(26, 37, P => { const c = MON.shaman.c; P.r(4, 6, 1, 29, WOOD); P.e(4.5, 4.5, 2.6, 2.6, BONE); P.p(3, 4, DARK); P.p(5, 4, DARK);
-    P.r(9, 14, 12, 8, c); P.r(8, 22, 14, 8, c); P.r(7, 29, 16, 5, shade(c, .8)); P.r(19, 14, 2, 16, shade(c, .75)); P.e(13, 10, 5.5, 5.5, shade(c, .85)); P.e(11, 11, 3, 3, '#16220f');
-    P.p(10, 11, '#ffd21f'); P.p(12, 11, '#ffd21f'); P.r(5, 16, 5, 2, c); P.r(4, 15, 2, 3, '#7fb05a'); P.p(12, 17, '#c0392b'); P.p(14, 18, GOLD); P.p(16, 17, '#c0392b'); P.r(9, 33, 2, 2, shade(c, .6)); P.r(19, 33, 2, 2, shade(c, .6)); }),
-  boss: k => sprite(64, 53, P => { const c = MON.boss.c, dk = shade(c, .62), rage = k.includes('r'), open = k.includes('o');
-    P.r(18, 42, 9, 9, dk); P.r(38, 42, 9, 9, dk); P.r(17, 49, 11, 2, BONE); P.r(37, 49, 11, 2, BONE);
-    P.e(33, 30, 27, 17, c); P.e(38, 34, 22, 12, shade(c, .85)); P.e(30, 35, 14, 9, '#a9b56a');
-    P.r(40, 13, 7, 8, '#f0e2bf'); P.r(46, 16, 6, 7, '#e6d6a8'); P.r(36, 11, 5, 5, '#f3e06a'); P.r(41, 15, 5, 1, '#9a8a6a'); P.r(41, 17, 4, 1, '#9a8a6a');
-    P.e(22, 18, 14, 11, c); P.l(14, 10, 8, 2, BONE); P.l(15, 10, 9, 2, BONE); P.l(27, 9, 31, 1, BONE); P.l(28, 9, 32, 1, BONE);
-    const mh = open ? 9 : 5; P.r(9, 22, 19, mh, '#3a1208'); for (let i = 0; i < 6; i++) { P.p(10 + i * 3, 22, '#fff3c0'); P.p(11 + i * 3, 21 + mh, '#fff3c0'); }
-    P.r(10, 19, 2, 4, BONE); P.r(25, 19, 2, 4, BONE);
-    const ey = rage ? '#ff4a2a' : '#ffd21f'; P.r(13, 13, 4, 3, ey); P.r(21, 13, 4, 3, ey); P.r(13, 14, 2, 2, DARK); P.r(21, 14, 2, 2, DARK); P.r(12, 12, 6, 1, dk); P.r(20, 12, 6, 1, dk);
-    P.r(4, 28, 8, 12, c); P.r(4, 28, 2, 12, shade(c, 1.12)); P.p(3, 40, BONE); P.p(6, 41, BONE); P.p(9, 41, BONE); P.r(53, 26, 8, 12, dk);
-    P.e(46, 28, 2, 2, dk); P.e(50, 36, 2.5, 2, dk); P.e(42, 23, 1.5, 1.5, dk); P.e(24, 40, 2, 1.5, dk); }),
-};
 const SPR = {};
 function drawSpr(c, S, x, fy, sc, o = {}) {
   const w = S.w * sc, h = S.h * sc; c.save(); c.imageSmoothingEnabled = false; c.translate(Math.round(x), Math.round(fy));
@@ -400,9 +383,9 @@ function startBattle(n) {
   const mk = (key, slot) => spawn(key, slot[0], slot[1], d);
   let foes;
   if (n.type === 'boss') foes = [mk('boss', [600, 326])];
-  else if (n.type === 'elite') foes = [mk(pick(['golem', 'shaman']), [590, 318]), mk(pick(['slime', 'bat', 'imp']), [715, 345])];
+  else if (n.type === 'elite') foes = [mk(pick(['frost', 'warden', 'mino']), [590, 320]), mk(pick(['mushroom', 'eye', 'goblin']), [715, 345])];
   else { const cnt = d === 1 ? 2 : d === 2 ? pick([2, 3]) : 3; const slots = [[560, 330], [665, 300], [715, 352]];
-    foes = Array.from({ length: cnt }, (_, i) => mk(pick(d === 1 ? ['slime', 'bat'] : ['slime', 'bat', 'imp']), slots[i])); }
+    foes = Array.from({ length: cnt }, (_, i) => mk(pick(d === 1 ? ['mushroom', 'eye'] : ['mushroom', 'eye', 'goblin', 'skeleton']), slots[i])); }
   B = { node: n, foes, t: 0, over: null, overT: 0, hero: { atkT: .5, stun: 0, shield: 0, shieldT: 0, buffT: 0, buffAmt: 0, lunge: 0, momo: 0, opened: false, wind: false, kicked: false, flash: 0 },
     cds: Object.fromEntries(R.abil.map(k => [k, 0])), summons: [], fx: [], floats: [], projs: [], pend: [], shake: 0, slamHits: 0, warned: false, gold: 0 };
   const C = CLASSES[R.cls];
@@ -416,9 +399,9 @@ function startBattle(n) {
   cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop);
 }
 function spawn(key, x, fy, d, hpOver) {
-  const t = MON[key], sc = (v, k) => t.boss ? v : v * (1 + k * (d - 1)), hh = t.h * t.sc / 2, hp = hpOver || Math.round(sc(t.hp, .15));
+  const t = MON[key], sc = (v, k) => t.boss ? v : v * (1 + k * (d - 1)), A = ART[t.art], hh = (A.bb[3] - A.bb[1]) * t.sc / 2, hp = hpOver || Math.round(sc(t.hp, .15));
   return { key, t, n: t.n, max: hp, hp, atk: sc(t.atk, .08), iv: t.iv, atkT: rnd(.6, 1.2) * t.iv, x, fy, hh, y: fy - hh - (t.fly ? 34 : 0),
-    stun: 0, cast: null, castT: t.cast ? t.cast.every * rnd(.55, .75) : 0, dots: [], dead: false, deadT: 0, flash: 0, lunge: 0, phase: 0 };
+    anim: 'idle', animT: 0, stun: 0, cast: null, castT: t.cast ? t.cast.every * rnd(.55, .75) : 0, dots: [], dead: false, deadT: 0, flash: 0, lunge: 0, phase: 0 };
 }
 const alive = () => B.foes.filter(e => !e.dead);
 const front = () => alive().sort((a, b) => a.x - b.x)[0];
@@ -433,13 +416,13 @@ function hitFoe(e, base, opts = {}) {
   let d = base * dmgMult(e), crit = false;
   if (!B.hero.opened && opts.auto) { B.hero.opened = true; if (R.m.open) { d *= 3; float(e.x, e.y - 70, 'GAMBIT!', '#ffd21f', 16); } }
   if (Math.random() < R.m.crit) { d *= 2; crit = true; }
-  d = Math.max(1, Math.round(d)); e.hp -= d; e.flash = .12;
+  d = Math.max(1, Math.round(d)); e.hp -= d; e.flash = .12; if (e.anim === 'idle' && !e.cast) { e.anim = 'hit'; e.animT = 0; }
   float(e.x, e.y - e.hh * .7, (crit ? d + '!' : d), crit ? '#ffd21f' : '#fff', crit ? 26 : 19); snd(crit ? 'crit' : 'hit');
   if (R.m.leech) heal(d * R.m.leech);
   if (e.hp <= 0) killFoe(e);
 }
 function killFoe(e) {
-  e.dead = true; e.hp = 0; e.cast = null; burst(e.x, e.y, e.t.c, 26, 220);
+  e.dead = true; e.hp = 0; e.cast = null; e.anim = 'death'; burst(e.x, e.y, e.t.c, 26, 220);
   if (R.m.kill) { heal(R.max * R.m.kill); float(HX, HY - 80, '+' + Math.round(R.max * R.m.kill), '#7fd65a', 17); }
   const g = Math.round((e.t.boss ? 60 : e.t.elite ? 22 : rnd(6, 10)) * R.m.gold); B.gold += g; float(e.x, e.y - 20, '+' + g + 'g', '#f3cf6e', 16);
 }
@@ -451,7 +434,7 @@ function hitHero(amount, src, slam) {
   if (src && !slam && R.m.thorns && !src.dead) { const t = Math.max(1, Math.round(amount * R.m.thorns)); src.hp -= t; float(src.x, src.y - 40, t, '#c9e07a', 15); if (src.hp <= 0) killFoe(src); }
   if (R.m.wind && !h.wind && R.hp > 0 && R.hp < R.max * .3) { h.wind = true; heal(R.max * .35); float(HX, HY - 110, 'SECOND WIND!', '#7fd65a', 20); burst(HX, HY, '#7fd65a', 20); }
 }
-function interrupt(e, label) { if (!e.cast) return false; e.cast = null; e.castT = e.t.cast.every * .85; float(e.x, e.y - e.hh - 26, label || 'INTERRUPTED!', '#ffd21f', 22); snd('kick'); return true; }
+function interrupt(e, label) { if (!e.cast) return false; e.cast = null; e.anim = 'hit'; e.animT = 0; e.castT = e.t.cast.every * .85; float(e.x, e.y - e.hh - 26, label || 'INTERRUPTED!', '#ffd21f', 22); snd('kick'); return true; }
 function stun(e, dur) { if (e.dead) return; interrupt(e); e.stun = Math.max(e.stun, dur); }
 function useAbility(k) {
   if (!B || B.over || paused || B.cds[k] > 0) return;
@@ -484,8 +467,8 @@ function startCast(e) {
   snd('warn'); float(e.x, e.y - e.hh - 30, '⚠ ' + c.name, '#ff8a70', 18);
 }
 function resolveCast(e) {
-  const c = e.cast; e.cast = null; e.castT = c.every;
-  if (c.kind === 'slam') { ring(HX, HY + 20, '#ff5a3c', 160, .5); e.lunge = .3; hitHero(c.dmg * (e.t.boss ? 1 : 1 + .08 * B.node.row), e, true); }
+  const c = e.cast; e.cast = null; e.castT = c.every; e.anim = 'attack'; e.animT = Math.floor(ART[e.t.art].anims.attack * .5) / FPS.attack;
+  if (c.kind === 'slam') { ring(HX, HY + 20, '#ff5a3c', 160, .5); hitHero(c.dmg * (e.t.boss ? 1 : 1 + .08 * B.node.row), e, true); }
   if (c.kind === 'heal') { alive().forEach(f => { const x = Math.round(f.max * c.amt); f.hp = Math.min(f.max, f.hp + x); float(f.x, f.y - 60, '+' + x, '#7fd65a', 18); burst(f.x, f.y, '#7fd65a', 12); }); }
 }
 function step(dt) {
@@ -504,22 +487,23 @@ function step(dt) {
       B.projs.push({ x: sx, y: sy, tx: t.x, ty: t.y, t: 0, dur: .25, c: '#fff3c0', s: 4, on: () => hitFoe(t, s.dmg) }); } } return s.t > 0; });
     for (const e of B.foes) {
       e.flash = Math.max(0, e.flash - dt); e.lunge = Math.max(0, e.lunge - dt);
+      e.animT += dt;
       if (e.dead) { e.deadT += dt; continue; }
       e.dots = e.dots.filter(o => { const d = Math.min(dt, o.t) * o.dps; o.t -= dt; o.acc += d; e.hp -= d; if (o.acc >= 8 || o.t <= 0) { float(e.x, e.y - 40, Math.round(o.acc), '#b77cff', 15); o.acc = 0; } if (e.hp <= 0 && !e.dead) killFoe(e); return o.t > 0; });
       if (e.dead) continue;
-      if (e.t.boss && e.phase === 0 && e.hp < e.max * .5) { e.phase = 1; float(e.x, e.y - e.hh - 20, 'Gor’thak calls the bog!', '#c9e07a', 20);
-        [[470, 350], [725, 352]].forEach(sl => { const f = spawn('slime', sl[0], sl[1], 1, 90); f.atk = 7; f.atkT = 1.4; B.foes.push(f); burst(f.x, f.y, MON.slime.c, 20); }); }
+      if (e.t.boss && e.phase === 0 && e.hp < e.max * .5) { e.phase = 1; float(e.x, e.y - e.hh - 20, 'Vorrak calls for backup!', '#ffb36b', 20);
+        [[470, 350], [725, 352]].forEach(sl => { const f = spawn('mushroom', sl[0], sl[1], 1, 90); f.atk = 7; f.atkT = 1.4; B.foes.push(f); burst(f.x, f.y, MON.mushroom.c, 20); }); }
       if (e.t.boss && e.phase === 1 && e.hp < e.max * .25) { e.phase = 2; e.iv *= .6; e.t = { ...e.t, cast: { ...e.t.cast, every: 7 } }; float(e.x, e.y - e.hh - 20, 'ENRAGED!', '#ff5a3c', 26); B.shake = .3; }
       if (e.stun > 0) { e.stun -= dt; continue; }
       if (e.cast) { e.cast.el += dt; if (e.cast.el >= e.cast.dur) resolveCast(e); continue; }
       if (e.t.cast) { e.castT -= dt; if (e.castT <= 0) { startCast(e); continue; } }
-      e.atkT -= dt; if (e.atkT <= 0) { e.atkT += e.iv; e.lunge = .2; const src = e; B.pend.push({ t: .1, f: () => { if (!src.dead && !B.over) hitHero(src.atk, src); } }); }
+      e.atkT -= dt; if (e.atkT <= 0) { e.atkT += e.iv; e.lunge = .2; e.anim = 'attack'; e.animT = 0; const src = e; B.pend.push({ t: .1, f: () => { if (!src.dead && !B.over) hitHero(src.atk, src); } }); }
     }
     if (!alive().length) { B.over = 'win'; B.overT = 0; snd(B.node.type === 'boss' ? 'win' : 'coin'); }
     else if (R.hp <= 0) { R.hp = 0; B.over = 'lose'; B.overT = 0; snd('lose'); }
   } else {
     B.overT += dt;
-    if (B.overT > 1.1) { const o = B.over; B.over = 'done'; finishBattle(o); return; }
+    if (B.overT > (B.over === 'win' && B.node.type === 'boss' ? 2.4 : 1.1)) { const o = B.over; B.over = 'done'; finishBattle(o); return; }
   }
   B.projs = B.projs.filter(p => { p.t += dt; if (p.t >= p.dur) { p.on(); return false; } return true; });
   B.fx = B.fx.filter(f => { f.life -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; if (!f.plus) f.vy += 300 * dt; } if (f.k === 'r') f.r += (f.max - f.r) * Math.min(1, dt * 9); return f.life > 0; });
@@ -597,19 +581,29 @@ function drawHero(c, t) {
   c.fillStyle = '#f3cf6e'; c.font = '800 13px Cinzel'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(R.name, HX, top - 22); c.fillText(R.name, HX, top - 22);
 }
 function bar(c, x, y, w, hgt, k, col) { c.fillStyle = '#000c'; c.fillRect(x - 1, y - 1, w + 2, hgt + 2); c.fillStyle = col; c.fillRect(x, y, w * Math.max(0, Math.min(1, k)), hgt); }
-function foeSprite(e) {
-  const k = e.key === 'bat' ? 'bat' + (Math.sin(B.t * 16 + e.x) > 0 ? 1 : 0) : e.key === 'boss' ? 'boss' + (e.phase === 2 ? 'r' : '') + (e.cast ? 'o' : '') : e.key;
-  return SPR[k] || (SPR[k] = MONSPR[e.key](k));
+function artFrame(e) {
+  const n = ART[e.t.art].anims;
+  if (e.dead) return n.death ? ['death', Math.min(n.death - 1, Math.floor(e.deadT * FPS.death))] : ['idle', 0];
+  if (e.cast) return ['attack', Math.floor(Math.min(.999, e.cast.el / e.cast.dur) * Math.floor(n.attack * .5))];   // wind-up: first half of the attack, slowed down
+  if (e.stun > 0) return n.hit ? ['hit', 0] : ['idle', 0];
+  if (e.anim === 'attack' || e.anim === 'hit') { const f = Math.floor(e.animT * FPS[e.anim]); if (f < (n[e.anim] || 0)) return [e.anim, f]; e.anim = 'idle'; }
+  return ['idle', Math.floor(B.t * FPS.idle + e.x) % n.idle];
 }
 function drawFoe(c, e, t) {
-  if (e.dead && e.deadT > .6) return;
-  const S = foeSprite(e), sc = e.t.sc, fly = e.t.fly ? Math.sin(t * 4 + e.x) * 6 - 34 : 0, x = e.x - Math.sin(Math.min(1, e.lunge / .2) * 3.14) * 30;
-  const sq = e.key === 'slime' ? 1 + Math.sin(t * 5 + e.x) * .07 : e.key === 'boss' ? 1 + Math.sin(t * 2) * .015 : 1, top = e.fy + fly - S.h * sc;
-  c.fillStyle = '#0007'; c.beginPath(); c.ellipse(e.x, e.fy + 2, S.w * sc * .3, 7, 0, 0, 6.28); c.fill();
-  c.save(); if (e.dead) c.globalAlpha = 1 - e.deadT / .6;
-  drawSpr(c, S, x, e.fy + fly, sc, { sq, white: e.flash > 0, glow: e.cast ? '#ff4a2a' : e.phase === 2 ? '#ff2a10' : null, blur: e.cast ? 26 : 14 });
-  if (e.stun > 0 && !e.dead) { c.fillStyle = '#ffd21f'; for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * 24, top + 4 + Math.sin(a) * 6, 4, 0, 6.28); c.fill(); } }
+  const A = ART[e.t.art], deathLen = (A.anims.death || 0) / FPS.death;
+  if (e.dead && e.deadT > deathLen + .6) return;
+  const [an, f] = artFrame(e), im = IMG[e.t.art + '_' + an], sc = e.t.sc, [l, tp, r, b] = A.bb;
+  const fly = e.t.fly && !e.dead ? Math.sin(t * 4 + e.x) * 6 - 34 : 0, x = e.x - Math.sin(Math.min(1, e.lunge / .2) * 3.14) * 16, top = e.fy + fly - (b - tp) * sc;
+  c.fillStyle = '#0007'; c.beginPath(); c.ellipse(e.x, e.fy + 2, (r - l) * sc * .4, 7, 0, 0, 6.28); c.fill();
+  c.save(); if (e.dead) c.globalAlpha = Math.max(0, 1 - Math.max(0, e.deadT - deathLen) / .6);
+  if (im && im.complete && im.naturalWidth) {
+    c.imageSmoothingEnabled = false; c.translate(Math.round(x), Math.round(e.fy + fly)); if (A.fr) c.scale(-1, 1);
+    if (e.cast) { c.shadowColor = '#ff4a2a'; c.shadowBlur = 26; } else if (e.phase === 2) { c.shadowColor = '#ff2a10'; c.shadowBlur = 14; }
+    if (e.flash > 0) c.filter = 'brightness(2.3)';
+    c.drawImage(im, f * A.fw, 0, A.fw, A.fh, Math.round(-(l + r) / 2 * sc), Math.round(-b * sc), A.fw * sc, A.fh * sc);
+  }
   c.restore();
+  if (e.stun > 0 && !e.dead) { c.fillStyle = '#ffd21f'; for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * 24, top - 4 + Math.sin(a) * 6, 4, 0, 6.28); c.fill(); } }
   if (!e.dead && !e.t.boss) { const by = top - 12;
     bar(c, e.x - 36, by, 72, 7, e.hp / e.max, '#d0442c');
     if (e.t.elite) { c.fillStyle = '#ffd21f'; c.font = '800 11px Cinzel'; c.textAlign = 'center'; c.fillText(e.n.toUpperCase(), e.x, by - 6); }
@@ -623,13 +617,13 @@ function endRun(won, killer) {
   const tips = [];
   if (!won) {
     if (killer === MON.boss.n) {
-      tips.push(`<b>Gor’thak’s Crushing Slam</b> hit you ${R.slamHits || 'several'} time${R.slamHits === 1 ? '' : 's'}. ${hasAnswer ? 'Save your stun or shield for the wind-up (the buttons flash red).' : 'You don’t have a stun or shield yet. Try a level 5 ability that stuns or shields.'}`);
+      tips.push(`<b>Vorrak’s Burnout Cleave</b> hit you ${R.slamHits || 'several'} time${R.slamHits === 1 ? '' : 's'}. ${hasAnswer ? 'Save your stun or shield for the wind-up (the buttons flash red).' : 'You don’t have a stun or shield yet. Try a level 5 ability that stuns or shields.'}`);
     }
     tips.push(`At level ${Math.min(R.L + 4, 10)} your ${C.n} would have <b>+${heroBase(R.cls, Math.min(R.L + 4, 10)).max - heroBase(R.cls, R.L).max} HP</b> and hit harder. In the full game, that comes from doing quests.`);
     tips.push('Gear from the Shop and boss loot will add even more power.');
   }
-  view.innerHTML = `<div class="ev panel end ${won ? '' : 'lose'}" style="text-align:center"><h2>${won ? 'Gor’thak falls!' : 'Defeated'}</h2>
-    <p class="result">${won ? 'The Backlog Bog is cleared. The guild cheers your name.' : R.bossLeft ? `Gor’thak was down to <b>${R.bossLeft}%</b> health.` : `You fell to ${esc(killer)} at stop ${R.row + 1} of 5.`}</p>
+  view.innerHTML = `<div class="ev panel end ${won ? '' : 'lose'}" style="text-align:center"><h2>${won ? 'Vorrak falls!' : 'Defeated'}</h2>
+    <p class="result">${won ? 'The Backlog Bog is cleared. The guild cheers your name.' : R.bossLeft ? `Vorrak was down to <b>${R.bossLeft}%</b> health.` : `You fell to ${esc(killer)} at stop ${R.row + 1} of 5.`}</p>
     ${!won && R.bossLeft ? `<div class="hpbar" style="max-width:420px;margin:0 auto 10px" role="img" aria-label="Boss health ${R.bossLeft}%"><i style="width:${R.bossLeft}%;background:linear-gradient(#d0442c,#7a1a10)"></i><span>${R.bossLeft}% left</span></div>` : ''}
     <p>Fights won: <b>${R.won}</b> · Gold found: <b>${R.gold}g</b></p>
     ${tips.length ? `<ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
@@ -653,7 +647,7 @@ function showSetup() {
   const tierSel = t => { const opts = Object.keys(AB).filter(k => AB[k][0] === setup.cls && AB[k][1] === t); const off = t > setup.L;
     return `<label class="f"><span>Level ${t} ability${off ? ' (needs level ' + t + ')' : ''}</span><select data-tier="${t}" ${off ? 'disabled' : ''}>${opts.map(k => `<option value="${k}" ${setup.picks[t] === k ? 'selected' : ''}>${esc(AB[k][2])} — ${KIND_TXT[AB[k][5]]}</option>`).join('')}</select></label>`; };
   view.innerHTML = `<h1 class="h1">The Backlog Bog</h1>
-    <p class="sub">A playable prototype of the Expedition. Pick a path through five stops, fight with your hero’s abilities, collect gold, and take on <b>Gor’thak, the Backlog Devourer</b>. A run takes about 3 to 5 minutes.</p>
+    <p class="sub">A playable prototype of the Expedition. Pick a path through five stops, fight with your hero’s abilities, collect gold, and take on <b>Vorrak, the Burnout Demon</b>. A run takes about 3 to 5 minutes.</p>
     <div class="panel" style="display:grid;gap:14px">
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="pk"><span class="ai" style="--c:${C.c};width:54px;height:54px">${`<svg viewBox="0 0 64 64" style="width:34px;height:34px;fill:#fff"><path d="${C.s}"/></svg>`}</span></span>
         <div><div class="cz" style="font-size:22px;color:var(--gold2)">${esc(setup.name)}</div><div style="color:#cdb68a">Level ${setup.L} ${C.n} · ${C.role}${ME ? '' : ' · guest (sign in on the main site to use your hero)'}</div></div></div>
@@ -687,11 +681,11 @@ document.addEventListener('keydown', e => {
 });
 // ---------- dev tools (only with ?gallery or ?sim in the URL) ----------
 if (/[?&]gallery\b/.test(location.search)) setTimeout(() => {
-  const cv = document.createElement('canvas'); cv.width = 1200; cv.height = 640; cv.style.cssText = 'display:block;width:1200px;max-width:none;margin:10px 0;background:#2c3a1e';
+  const cv = document.createElement('canvas'); cv.width = 1500; cv.height = 760; cv.style.cssText = 'display:block;width:1500px;max-width:none;margin:10px 0;background:#2c3a1e';
   view.innerHTML = ''; view.appendChild(cv); const c = cv.getContext('2d');
   Object.keys(LOOK).forEach((k, i) => { const x = 60 + (i % 5) * 115, y = i < 5 ? 150 : 300; drawSpr(c, heroSprite(k), x, y, 3.4); c.fillStyle = '#fff'; c.font = '12px sans-serif'; c.textAlign = 'center'; c.fillText(k, x, y + 16); });
-  [['slime', 3], ['bat0', 3], ['imp', 3], ['golem', 3], ['shaman', 3], ['bat1', 3]].forEach(([k, sc], i) => drawSpr(c, MONSPR[k.replace(/\d/, '')](k), 700 + (i % 3) * 170, i < 3 ? 150 : 320, sc));
-  drawSpr(c, MONSPR.boss('boss'), 300, 630, 4); drawSpr(c, MONSPR.boss('bossro'), 900, 630, 4);
+  Object.keys(ART).forEach((k, i) => { const A = ART[k], im = IMG[k + '_idle'], sc = MON[Object.keys(MON).find(m => MON[m].art === k)].sc, x = 130 + i * 205, y = k === 'eye' ? 640 : 700;
+    c.save(); c.imageSmoothingEnabled = false; c.translate(x, y); if (A.fr) c.scale(-1, 1); c.drawImage(im, 0, 0, A.fw, A.fh, -(A.bb[0] + A.bb[2]) / 2 * sc, -A.bb[3] * sc, A.fw * sc, A.fh * sc); c.restore(); });
 }, 600);
 if (/[?&]boss\b/.test(location.search)) setTimeout(() => { showSetup(); const q = new URLSearchParams(location.search); if (q.get('cls')) { setup.cls = q.get('cls'); setup.picks = defaultPicks(setup.cls); } if (q.get('lv')) setup.L = +q.get('lv'); newRun(); enterNode('boss'); }, 700);
 if (/[?&]sim\b/.test(location.search)) setTimeout(() => {
