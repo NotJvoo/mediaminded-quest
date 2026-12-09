@@ -60,6 +60,11 @@ nav.tabs a{font:700 15px Cinzel,serif;color:#e8d6ad;text-decoration:none;padding
 nav.tabs a:hover{background:#ffffff0d}
 nav.tabs a.on{color:#2a1405;background:linear-gradient(#ffe48a,#d6a640);border-color:#000}
 .badge{background:var(--red);color:#fff;border-radius:10px;font:700 12px Alegreya,serif;padding:1px 7px}
+nav.tabs a.pinged{position:relative}
+.ping{position:absolute;top:3px;right:3px;width:11px;height:11px;border-radius:50%;background:#ff2a2a;border:2px solid #1b120b;box-shadow:0 0 8px #ff2a2a}
+.ping::after{content:'';position:absolute;inset:-2px;border-radius:50%;background:#ff2a2a;animation:ping 1.4s cubic-bezier(0,0,.2,1) infinite}
+@keyframes ping{75%,100%{transform:scale(2.6);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ping::after{animation:none}}
 .me{display:flex;align-items:center;gap:12px}
 .me .nm{font:700 16px Cinzel,serif;color:var(--gold2);line-height:1.1}
 .me .tt{font-size:13px;color:#cdb68a}
@@ -691,7 +696,7 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}${tab('shop', 'Shop', unopened().length + (freeReady() ? 1 : 0))}${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free daily spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
