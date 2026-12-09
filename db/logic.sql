@@ -162,10 +162,9 @@ begin
     return jsonb_build_object('ok', true);
   end if;
 
+  -- PINs are set only by the Guildmaster (Guild Hall -> Players); heroes cannot change their own.
   if p_method = 'POST' and p_path = '/me/pin' then
-    if crypt(coalesce(b->>'old', ''), me.pin_hash) <> me.pin_hash then raise exception '[400] Your current PIN is wrong'; end if;
-    update quest.players set pin_hash = quest.pin_hash(b->>'pin', me.role = 'admin') where id = me.id;
-    return jsonb_build_object('ok', true);
+    raise exception '[403] Only the Guildmaster can change PINs';
   end if;
 
   -- ---------- level rewards: claim once each, after reaching the level ----------

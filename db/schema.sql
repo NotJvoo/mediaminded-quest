@@ -197,3 +197,38 @@ insert into quest.abilities(key, class, tier, name, detail, icon, sort) values
   ('monk.touch_of_death', 'monk', 5, 'Touch of Death', 'One touch, and the bug just... stops.', 'skull', 2)
 on conflict (key) do update set class = excluded.class, tier = excluded.tier, name = excluded.name,
   detail = excluded.detail, icon = excluded.icon, sort = excluded.sort;
+
+-- Level 10 tier (added 2026-12-09). Shown as locked mystery cards until the hero reaches level 5.
+insert into quest.abilities(key, class, tier, name, detail, icon, sort) values
+  ('warrior.avatar', 'warrior', 10, 'Avatar', 'Grow to giant size. Nothing on the board can stop you.', 'star', 0),
+  ('warrior.ravager', 'warrior', 10, 'Ravager', 'Hurl a spinning axe that shreds everything in its path.', 'sword', 1),
+  ('warrior.rallying_cry', 'warrior', 10, 'Rallying Cry', 'The whole guild digs deep and keeps going.', 'heart', 2),
+  ('paladin.ashbringer', 'paladin', 10, 'Ashbringer', 'A legendary blade that cleanses any corruption it touches.', 'sword', 0),
+  ('paladin.divine_storm', 'paladin', 10, 'Divine Storm', 'Holy light rips through every bug around you.', 'bolt', 1),
+  ('paladin.guardian_of_kings', 'paladin', 10, 'Guardian of Kings', 'A golden guardian takes the hits for you.', 'shield', 2),
+  ('mage.meteor', 'mage', 10, 'Meteor', 'Call a meteor down on the biggest problem in sight.', 'flame', 0),
+  ('mage.time_warp', 'mage', 10, 'Time Warp', 'Bend time so the whole team works faster.', 'wave', 1),
+  ('mage.ice_block', 'mage', 10, 'Ice Block', 'Encase yourself in ice. Nothing gets through.', 'frost', 2),
+  ('rogue.shadow_dance', 'rogue', 10, 'Shadow Dance', 'Strike from the shadows again and again.', 'eye', 0),
+  ('rogue.death_mark', 'rogue', 10, 'Death Mark', 'Mark a bug for death. It is already over.', 'skull', 1),
+  ('rogue.smoke_bomb', 'rogue', 10, 'Smoke Bomb', 'Cloud the field so the team can work unseen.', 'wave', 2),
+  ('ranger.volley', 'ranger', 10, 'Volley', 'Rain arrows down on the whole backlog.', 'arrow', 0),
+  ('ranger.trueshot', 'ranger', 10, 'Trueshot', 'Every shot lands exactly where it is needed.', 'eye', 1),
+  ('ranger.call_of_the_wild', 'ranger', 10, 'Call of the Wild', 'Summon every companion you have ever tamed.', 'leaf', 2),
+  ('priest.divine_hymn', 'priest', 10, 'Divine Hymn', 'A hymn that heals everyone who hears it.', 'heart', 0),
+  ('priest.spirit_of_redemption', 'priest', 10, 'Spirit of Redemption', 'Even at the very end, you keep healing.', 'star', 1),
+  ('priest.mass_dispel', 'priest', 10, 'Mass Dispel', 'Wipe every curse off the board at once.', 'wave', 2),
+  ('druid.convoke_the_spirits', 'druid', 10, 'Convoke the Spirits', 'Channel the wild and unleash a burst of everything.', 'star', 0),
+  ('druid.force_of_nature', 'druid', 10, 'Force of Nature', 'Summon treants to stomp through the backlog.', 'leaf', 1),
+  ('druid.incarnation', 'druid', 10, 'Incarnation', 'Become the ultimate form of your chosen shape.', 'fist', 2),
+  ('shaman.ascendance', 'shaman', 10, 'Ascendance', 'Become pure elemental power for a while.', 'bolt', 0),
+  ('shaman.earth_elemental', 'shaman', 10, 'Earth Elemental', 'A living mountain stands guard over the team.', 'fist', 1),
+  ('shaman.spirit_link_totem', 'shaman', 10, 'Spirit Link Totem', 'Share the pain evenly so nobody falls.', 'heart', 2),
+  ('warlock.summon_infernal', 'warlock', 10, 'Summon Infernal', 'A burning giant crashes down and tears the problem apart.', 'flame', 0),
+  ('warlock.demonic_gateway', 'warlock', 10, 'Demonic Gateway', 'Open a portal straight to wherever you are needed.', 'wave', 1),
+  ('warlock.dark_soul', 'warlock', 10, 'Dark Soul', 'Your power surges. Everything burns faster.', 'skull', 2),
+  ('monk.storm_earth_and_fire', 'monk', 10, 'Storm, Earth, and Fire', 'Split into three and handle three problems at once.', 'wave', 0),
+  ('monk.revival', 'monk', 10, 'Revival', 'Restore the entire team in one breath.', 'heart', 1),
+  ('monk.invoke_the_ox', 'monk', 10, 'Invoke the Ox', 'A celestial ox steps in and takes the hits for you.', 'shield', 2)
+on conflict (key) do update set class = excluded.class, tier = excluded.tier, name = excluded.name,
+  detail = excluded.detail, icon = excluded.icon, sort = excluded.sort;

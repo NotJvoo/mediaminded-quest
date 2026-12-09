@@ -253,6 +253,11 @@ nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
 .ab.picked::after{content:"Learned";position:absolute;top:-9px;right:10px;background:var(--gold2);color:#2a1405;font:800 11px Cinzel,serif;padding:2px 8px;border-radius:10px;border:1px solid #000}
 .ab.dim{opacity:.38;filter:grayscale(.7)}
 .tier.locked .ab{opacity:.5;filter:grayscale(1)}
+.ab.mystery{cursor:default;opacity:1;filter:none;background:repeating-linear-gradient(135deg,#1b120b 0 8px,#21160d 8px 16px);border-style:dashed;border-color:#6b5638;grid-template-columns:1fr;justify-items:center;text-align:center;align-content:center;gap:8px}
+.ab.mystery .lk{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#140c06;border:2px solid #806240;color:#cdb68a}
+.ab.mystery .lk svg{width:24px;height:24px;fill:currentColor}
+.ab.mystery b{color:#a08a64;font-size:14px}
+.ab.mystery span{grid-column:auto;color:#a08a64;font-size:13px}
 .tnote{grid-column:2;font-size:14px;color:#bfa77c;margin:-4px 0 0}
 .abmini{display:inline-flex;gap:3px;vertical-align:-4px;margin-right:6px}
 .abmini i{width:18px;height:18px;border-radius:4px;display:grid;place-items:center;background:var(--c);border:1px solid #000}
@@ -618,10 +623,6 @@ function viewHero() {
        <div id="hpanel" role="tabpanel" aria-labelledby="htab-${heroTab}">${heroTab === 'ach'
          ? `<div class="ach">${ACH.map(x => { const on = x.t(p, rank); return `<div class="ac ${on ? '' : 'off'}"><div class="ico">${esc(x.ic)}</div><div><b>${esc(x.n)}</b><span>${esc(x.d)}</span></div></div>`; }).join('')}</div>`
          : skillTree(p) || '<p class="empty">Pick a class to start your skill tree.</p>'}</div>`; })()}
-     <h2 style="font-size:24px;color:var(--gold2);margin:26px 0 12px">Change your PIN</h2>
-     <form class="form dark-in" id="pinform"><label class="field"><span>Current PIN</span><input type="password" inputmode="numeric" autocomplete="current-password" name="old" id="pin-old" required></label>
-       <label class="field"><span>New PIN</span><input type="password" inputmode="numeric" autocomplete="new-password" name="pin" id="pin-new" required></label>
-       <div style="align-self:end"><button class="btn" type="submit">Save PIN</button></div></form>
      <p style="margin-top:26px"><button class="btn dark" type="button" data-signout>Sign out</button></p>
    </section></div>`;
 }
@@ -632,11 +633,14 @@ function skillTree(p) {
   const rows = tiers.map((t, i) => {
     const pick = picks.find(x => x.tier === t), prevDone = tiers.slice(0, i).every(pt => picks.some(x => x.tier === pt));
     const open = !pick && L >= t && prevDone, locked = L < t;
-    const opts = S.abilities.filter(a => a.class === p.class && a.tier === t).map(a => {
+    const hidden = i > 0 && L < tiers[i - 1];   // a tier stays a mystery until you reach the tier before it
+    const opts = hidden ? S.abilities.filter(a => a.class === p.class && a.tier === t).map(() =>
+      `<div class="ab mystery" aria-label="Hidden ability. Unlock level ${tiers[i - 1]} to view."><span class="lk">${LOCK.replace('class="lockico"', '')}</span><b>???</b><span>Unlock level ${tiers[i - 1]} to view</span></div>`).join('')
+      : S.abilities.filter(a => a.class === p.class && a.tier === t).map(a => {
       const cls = pick ? (pick.key === a.key ? 'picked' : 'dim') : open ? 'avail' : '';
       return `<button type="button" class="ab ${cls}" style="--c:${C.c}" ${open ? `data-learn="${esc(a.key)}"` : 'disabled'} aria-label="${esc(a.name)}: ${esc(a.detail)}${pick && pick.key === a.key ? ' (learned)' : ''}">
         <span class="ai">${icon(a.icon)}</span><b>${esc(a.name)}</b><span>${esc(a.detail)}</span></button>`; }).join('');
-    const note = pick ? '' : open ? `<p class="tnote">Choose one. Your choice is permanent for your ${esc(C.n)}.</p>`
+    const note = pick ? '' : hidden ? `<p class="tnote">${LOCK} Reach level ${tiers[i - 1]} to see these abilities. They unlock at level ${t}.</p>` : open ? `<p class="tnote">Choose one. Your choice is permanent for your ${esc(C.n)}.</p>`
       : locked ? `<p class="tnote">${LOCK} Unlocks at level ${t} (${fmt(need(t) - p.xp)} XP to go)</p>` : `<p class="tnote">Learn your level ${tiers[i - 1]} ability first.</p>`;
     const nextLocked = i < tiers.length - 1 && L < tiers[i + 1];
     return `<div class="tier ${locked ? 'locked' : ''} ${nextLocked ? 'next-locked' : ''}"><div class="tlv">LV<b>${t}</b></div><div class="opts">${opts}</div>${note}</div>`; }).join('');
@@ -722,7 +726,7 @@ function viewGuild() {
     <div class="scroll"><table class="tbl"><thead><tr><th>Player</th><th>Class</th><th>Level</th><th>Last seen</th><th></th></tr></thead><tbody>${S.players.map(p => `<tr style="${p.active ? '' : 'opacity:.5'}"><td><b>${esc(p.name)}</b>${p.role === 'admin' ? ' <span class="tag" style="border-color:#806240">Guildmaster</span>' : ''}${p.active ? '' : ' (inactive)'}</td>
       <td>${esc(CLASSES[p.class]?.n || '-')}</td><td>${lvl(p.xp)} <span style="color:#bfa77c">(${fmt(p.xp)} XP)</span></td><td style="white-space:nowrap">${p.last_seen ? rel(p.last_seen) : 'never'}</td>
       <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-setpin="${p.id}">Set PIN</button> ${p.id === S.me.id ? '' : `<button class="btn sm dark" type="button" data-role="${p.id}">${p.role === 'admin' ? 'Make player' : 'Make Guildmaster'}</button> <button class="btn sm dark" type="button" data-active="${p.id}">${p.active ? 'Deactivate' : 'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div>
-    <p class="sub" style="margin-top:14px">To invite someone: add them here, then send them the site link with their name and PIN. They can change their PIN from the Hero page.</p>`;
+    <p class="sub" style="margin-top:14px">To invite someone: add them here, then send them the site link with their name and PIN. Only you can change PINs, with Set PIN here.</p>`;
   if (gtab === 'bonus') body = `<form class="form dark-in panel" id="bonusform"><label class="field"><span>Player</span><select name="player_id" id="bx-player" required><option value="">Choose a player</option>${S.players.filter(p => p.active).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
       <label class="field"><span>XP (negative to remove)</span><input type="number" name="amount" id="bx-amount" step="1" value="250"></label>
       <label class="field"><span>Gold</span><input type="number" name="gold" id="bx-gold" step="1" value="0"></label>
@@ -785,7 +789,6 @@ document.addEventListener('submit', async e => {
       const r = await api('POST', '/login', { name: d.name, pin: d.pin });
       TOKEN = r.token; ls.set('mmq-token', TOKEN); S = null; render(); await load(); return;
     }
-    if (f.id === 'pinform') { await api('POST', '/me/pin', d); toast('PIN changed'); f.reset(); }
     if (f.id === 'addplayer') { await api('POST', '/admin/players', d); toast(`${d.name} joined the guild`); await load(); }
     if (f.id === 'bonusform') { await api('POST', '/admin/bonus', d); toast('Reward granted'); chime(); await load(); }
     if (f.id === 'questform') {
