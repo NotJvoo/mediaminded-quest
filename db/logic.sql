@@ -104,6 +104,10 @@ select jsonb_build_object(
   'picks', coalesce((select jsonb_agg(jsonb_build_object('player_id', pa.player_id, 'class', pa.class, 'tier', pa.tier, 'key', pa.ability_key))
                      from quest.player_abilities pa), '[]'::jsonb),
   'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active), '[]'::jsonb),
+  -- when the hero's next free daily spin is ready (null = ready now); the day turns over at midnight US Central
+  'free_next', case when exists (select 1 from quest.xp_log f where f.player_id = me.id and f.reason = 'Shop: free daily spin'
+                     and (f.created_at at time zone 'America/Chicago')::date = (now() at time zone 'America/Chicago')::date)
+                    then (date_trunc('day', now() at time zone 'America/Chicago') + interval '1 day') at time zone 'America/Chicago' end,
   'gear', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at desc) from quest.gear g where g.player_id = me.id), '[]'::jsonb),
   'reward_claims', coalesce((select jsonb_agg(to_jsonb(c) order by c.claimed_at desc) from quest.reward_claims c
                              where me.role = 'admin' or c.player_id = me.id), '[]'::jsonb),
@@ -239,23 +243,36 @@ begin
   end if;
 
   -- ---------- shop and gear ----------
-  -- A spin costs 100 gold (level 10+), rolls a slot and a rarity, and gives an unopened loot box.
+  -- A spin costs 100 gold (level 10+), or is the free daily spin (any level, harsher odds); it rolls a slot and a rarity
+  -- and gives an unopened loot box.
   if p_method = 'POST' and p_path = '/shop/spin' then
     if me.role = 'admin' then raise exception '[400] The Guildmaster runs the vault; heroes spin it'; end if;
     perform 1 from quest.players where id = me.id for update;   -- one spend at a time per hero
     select coalesce(sum(amount), 0), coalesce(sum(gold), 0) into v_amt, v_gold from quest.xp_log where player_id = me.id;
-    if quest.level(v_amt) < 10 then raise exception '[403] The vault opens at level 10'; end if;
-    if v_gold < 100 then raise exception '[400] A spin costs 100 gold. You have %', v_gold; end if;
     v_r := random() * 100;
-    v_rar := case when v_r < 45 then 'common' when v_r < 72 then 'uncommon' when v_r < 87 then 'rare' when v_r < 95 then 'epic'
-                  when v_r < 98.5 then 'legendary' when v_r < 99.7 then 'radiant' else 'mystique' end;
+    if coalesce(b->>'free', '') = 'true' then
+      -- one free spin a day for every hero at any level, with harsher odds
+      if exists (select 1 from quest.xp_log where player_id = me.id and reason = 'Shop: free daily spin'
+                   and (created_at at time zone 'America/Chicago')::date = (now() at time zone 'America/Chicago')::date) then
+        raise exception '[400] You already used today''s free spin. A new one is ready at midnight';
+      end if;
+      v_rar := case when v_r < 55 then 'common' when v_r < 80 then 'uncommon' when v_r < 92 then 'rare' when v_r < 97 then 'epic'
+                    when v_r < 99.2 then 'legendary' when v_r < 99.8 then 'radiant' else 'mystique' end;
+      insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, 0, 'Shop: free daily spin');
+    else
+      if quest.level(v_amt) < 10 then raise exception '[403] Gold spins unlock at level 10. Use your free daily spin'; end if;
+      if v_gold < 100 then raise exception '[400] A spin costs 100 gold. You have %', v_gold; end if;
+      v_rar := case when v_r < 45 then 'common' when v_r < 72 then 'uncommon' when v_r < 87 then 'rare' when v_r < 95 then 'epic'
+                    when v_r < 98.5 then 'legendary' when v_r < 99.7 then 'radiant' else 'mystique' end;
+      insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, -100, 'Shop: casino spin');
+      v_gold := v_gold - 100;
+    end if;
     v_slot := (array['weapon','offhand','head','chest','legs','hands','feet','neck','ring'])[1 + floor(random() * 9)::int];
-    insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, -100, 'Shop: casino spin');
     insert into quest.gear(player_id, slot, rarity) values (me.id, v_slot, v_rar) returning * into g;
     if v_rar in ('legendary', 'radiant', 'mystique') then
       insert into quest.events(kind, player_id, text) values ('loot', me.id, me.name || ' hit a ' || initcap(v_rar) || ' loot box at the casino!');
     end if;
-    return jsonb_build_object('ok', true, 'box', to_jsonb(g), 'gold', v_gold - 100);
+    return jsonb_build_object('ok', true, 'box', to_jsonb(g), 'gold', v_gold);
   end if;
 
   m := regexp_match(p_path, '^/gear/(\d+)/(open|equip|unequip|sell)$');
