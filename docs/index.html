@@ -137,7 +137,7 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .feed{display:grid;gap:0;max-height:640px;overflow:auto}
 .ev{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14;font-size:15px}
 .ev .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--gold)}
-.ev .dot.complete{background:#c79bff}.ev .dot.reject{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}
+.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
 .ev time{display:block;font-size:13px;color:#a08a64}
 /* hero */
 .hero{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;align-items:start}
@@ -200,6 +200,17 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .modal .box{text-align:left}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#140c06;border:2px solid var(--gold);color:var(--parch);padding:10px 18px;border-radius:8px;box-shadow:0 8px 30px #000;max-width:calc(100% - 32px);animation:fade .2s}
 .toast.bad{border-color:#e0533f}
+.notes{position:fixed;top:84px;right:16px;z-index:55;display:grid;gap:10px;width:min(360px,calc(100% - 32px))}
+.note{background:linear-gradient(#2e1d11,#1b120b);border:2px solid var(--gold2);border-radius:10px;box-shadow:0 0 0 2px #000,0 10px 30px #000c,0 0 24px #ffb30044;padding:12px 14px;animation:slidein .35s cubic-bezier(.2,1.4,.4,1)}
+.note b{display:block;font:800 16px Cinzel,serif;color:var(--yel);text-shadow:0 0 8px #ff9d00}
+.note p{margin:4px 0 8px;font-size:15px;color:var(--parch)}
+.note .acts{display:flex;gap:8px;align-items:center}
+.timer{font:700 15px Cinzel,serif;white-space:nowrap}
+.timer.low{color:var(--red)}
+.claimbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bell{background:none;border:1px solid #806240;border-radius:6px;min-height:44px;padding:0 10px;display:flex;align-items:center;gap:6px;cursor:pointer;color:var(--gold2);font:600 14px Alegreya,serif}
+.bell svg{width:20px;height:20px;fill:var(--gold2)}
+@keyframes slidein{from{transform:translateX(40px);opacity:0}}
 @keyframes fade{from{opacity:0}}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 @keyframes burst{to{transform:translate(var(--x),var(--y)) rotate(var(--r));opacity:0}}
@@ -244,6 +255,15 @@ const ls = { get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.
 const rel = t => { const s = (Date.now() - new Date(t)) / 1000; if (s < 60) return 'just now'; if (s < 3600) return Math.floor(s/60)+'m ago'; if (s < 86400) return Math.floor(s/3600)+'h ago'; if (s < 604800) return Math.floor(s/86400)+'d ago'; return new Date(t).toLocaleDateString(); };
 
 let TOKEN = ls.get('mmq-token', '');
+let SKEW = 0;
+const nowS = () => Date.now() + SKEW;
+const leftMs = q => q.claim_expires_at ? new Date(q.claim_expires_at) - nowS() : 0;
+const dur = ms => { if (ms <= 0) return 'time is up'; const m = Math.ceil(ms / 60000), h = Math.floor(m / 60); return h ? `${h}h ${m % 60}m left` : `${m}m left`; };
+const timer = q => `<span class="timer ${leftMs(q) < 3600000 ? 'low' : ''}" data-until="${esc(q.claim_expires_at)}">${dur(leftMs(q))}</span>`;
+const working = q => q.claimed_by && ['active', 'rejected'].includes(q.status);
+const eligible = q => !q.party.length || q.party.includes(S.me.id);
+const upForGrabs = q => q.active && !q.locked && !q.claimed_by && q.status !== 'complete';
+const claimableByMe = q => !isAdmin() && upForGrabs(q) && eligible(q);
 let S = null, selQ = null, boardMode = 'all', gtab = 'turnins', editQ = null, picking = false, pickSel = null, ovOpen = false;
 let sound = ls.get('mmq-sound', true);
 const app = document.getElementById('app');
@@ -288,7 +308,8 @@ async function load(quiet) {
   if (!TOKEN) return render();
   try {
     const prev = S; S = await api('GET', '/state');
-    celebrate(prev);
+    SKEW = new Date(S.now) - Date.now();
+    celebrate(prev); notify();
     if (quiet && (ovOpen || picking || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
@@ -297,7 +318,7 @@ function celebrate(prev) {
   if (!S || !S.me) return;
   const me = meP(), key = 'mmq-seen-' + S.me.id;
   const seen = ls.get(key, null);
-  const mine = S.quests.filter(q => q.status === 'complete' && q.party.includes(S.me.id));
+  const mine = S.quests.filter(q => q.status === 'complete' && q.claimed_by === S.me.id);
   const L = lvl(me.xp);
   if (!seen) { ls.set(key, { q: mine.map(q => q.id), l: L }); return; }
   const fresh = mine.filter(q => !seen.q.includes(q.id));
@@ -309,6 +330,43 @@ function celebrate(prev) {
     if (up) overlay(`<div class="lvlring">${L}</div><h2>Level up!</h2><p class="what">You reached level ${L}</p><p style="color:#e0cca0">${esc(CLASSES[me.class]?.n || 'Hero')} ${esc(me.name)} grows stronger.</p><button class="btn" data-close>Onward</button>`, null, true);
   };
   show(0);
+}
+// Pop-up alerts: a quest coming back up for grabs (or, for the Guildmaster, claims and turn-ins).
+function notify() {
+  const key = 'mmq-ev-' + S.me.id, last = ls.get(key, null), top = Math.max(0, ...S.events.map(e => +e.id));
+  ls.set(key, top);
+  if (last !== null) {
+    const fresh = S.events.filter(e => +e.id > last).sort((a, b) => a.id - b.id);
+    for (const e of fresh) {
+      const q = S.quests.find(x => x.id === e.quest_id);
+      if (isAdmin()) {
+        if (['claim', 'submit', 'expired', 'drop'].includes(e.kind)) alertNote({ claim: 'Quest claimed', submit: 'Quest turned in', expired: 'Claim ran out', drop: 'Quest dropped' }[e.kind], e.text, q);
+      } else if (['expired', 'drop', 'release', 'unlock', 'new'].includes(e.kind) && q && claimableByMe(q)) {
+        alertNote(e.kind === 'new' ? 'New quest posted' : 'Quest available!', q.title + (e.kind === 'expired' && e.player_id === S.me.id ? ': your claim ran out, so it went back on the board.' : ' is up for grabs. Claim it before someone else does.'), q);
+      } else if (e.kind === 'expired' && e.player_id === S.me.id) {
+        alertNote('Your claim ran out', (q ? q.title : 'A quest') + ' went back on the board.', q);
+      } else if (['reject', 'extend', 'release'].includes(e.kind) && e.player_id === S.me.id) {
+        alertNote({ reject: 'Sent back', extend: 'More time granted', release: 'Claim removed' }[e.kind], e.text, q);
+      }
+    }
+  }
+  if (!isAdmin()) for (const q of S.quests) if (q.claimed_by === S.me.id && working(q) && leftMs(q) > 0 && leftMs(q) < 1800000) {
+    const wk = 'mmq-warn-' + q.id + '-' + q.claimed_at;
+    if (!ls.get(wk, false)) { ls.set(wk, true); alertNote('Hurry, hero!', `Less than 30 minutes left on ${q.title}. Turn it in or it goes back on the board.`, q); }
+  }
+}
+function alertNote(title, text, q) {
+  let box = document.querySelector('.notes');
+  if (!box) { box = document.createElement('div'); box.className = 'notes'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
+  const n = document.createElement('div'); n.className = 'note'; n.setAttribute('role', 'status');
+  n.innerHTML = `<b>${esc(title)}</b><p>${esc(text)}</p><div class="acts">${q ? `<button class="btn sm" type="button" data-goq="${q.id}" data-dismiss>View quest</button>` : ''}<button class="link" type="button" data-dismiss>Dismiss</button></div>`;
+  box.appendChild(n); while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => n.remove(), 15000);
+  chime();
+  if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+    try { const dn = new Notification(title, { body: text, tag: 'mmq-' + (q ? q.id : title), icon: document.querySelector('link[rel=icon]').href });
+      dn.onclick = () => { focus(); if (q) { selQ = q.id; location.hash = '#quests'; render(); } dn.close(); }; } catch (e) {}
+  }
 }
 function questDoneHtml(q) {
   return `<h2>Quest complete!</h2><p class="what">${esc(q.title)}</p>
@@ -351,12 +409,14 @@ function render() {
   let v = (location.hash || '#quests').slice(1);
   if (!['quests', 'board', 'hero', 'guild'].includes(v) || (v === 'guild' && !isAdmin())) v = 'quests';
   const pending = S.quests.filter(q => q.status === 'submitted').length;
-  const mineReady = S.quests.filter(q => q.party.includes(S.me.id) && !q.locked && ['active', 'rejected'].includes(q.status)).length;
+  const mineReady = S.quests.filter(q => claimableByMe(q) || (q.claimed_by === S.me.id && working(q))).length;
+  const canAlert = 'Notification' in window && Notification.permission === 'default';
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
       <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('board', 'Leaderboard')}${tab('hero', 'Hero')}${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
+      ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
     </div></header><main class="wrap" id="main"></main>`;
   refreshTop();
@@ -372,22 +432,25 @@ function refreshTop() {
 }
 
 function qStatus(q) {
-  const n = q.objectives.length, done = q.checked.filter(Boolean).length;
-  if (q.status === 'complete') return { mk: '✓', cls: 'd', label: 'Completed' };
+  const n = q.objectives.length, done = q.checked.filter(Boolean).length, who = pById(q.claimed_by), mine = q.claimed_by === S.me.id;
+  if (q.status === 'complete') return { mk: '✓', cls: 'd', label: 'Completed' + (who ? ' by ' + who.name : '') };
   if (q.locked) return { mk: '•', cls: 'l', label: 'Locked' };
   if (q.status === 'submitted') return { mk: '?', cls: 'g', label: 'Awaiting the Guildmaster' };
-  if (done >= n) return { mk: '?', cls: '', label: 'Ready to turn in' };
-  return { mk: '!', cls: '', label: q.status === 'rejected' ? 'Sent back' : `${done} / ${n} objectives` };
+  if (!q.claimed_by) return { mk: '!', cls: '', label: eligible(q) || isAdmin() ? 'Up for grabs' : 'Reserved for other heroes' };
+  if (!mine) return { mk: '!', cls: 'g', label: `Claimed by ${who ? who.name : 'someone'} · ${dur(leftMs(q))}` };
+  if (done >= n) return { mk: '?', cls: '', label: 'Ready to turn in · ' + dur(leftMs(q)) };
+  return { mk: '!', cls: '', label: (q.status === 'rejected' ? 'Sent back' : `${done} / ${n} objectives`) + ' · ' + dur(leftMs(q)) };
 }
 function viewQuests() {
-  const me = S.me.id, adm = isAdmin();
-  const mine = q => adm || q.party.includes(me);
+  const me = S.me.id, adm = isAdmin(), on = q => q.active;
   const groups = [
-    ['Available', S.quests.filter(q => mine(q) && q.active && !q.locked && ['active', 'rejected'].includes(q.status))],
-    ['Awaiting the Guildmaster', S.quests.filter(q => mine(q) && q.status === 'submitted')],
-    ['Locked', S.quests.filter(q => mine(q) && q.active && q.locked && q.status !== 'complete')],
-    ['Completed', S.quests.filter(q => mine(q) && q.status === 'complete')],
-    ['Other parties’ quests', adm ? [] : S.quests.filter(q => !mine(q))],
+    ['Your quests', adm ? [] : S.quests.filter(q => on(q) && q.claimed_by === me && working(q))],
+    ['Up for grabs', S.quests.filter(q => on(q) && upForGrabs(q) && (adm || eligible(q)))],
+    [adm ? 'Claimed' : 'Claimed by others', S.quests.filter(q => on(q) && working(q) && (adm || q.claimed_by !== me))],
+    ['Awaiting the Guildmaster', S.quests.filter(q => on(q) && q.status === 'submitted')],
+    ['Locked', S.quests.filter(q => on(q) && q.locked && q.status !== 'complete' && !q.claimed_by)],
+    ['Reserved for other heroes', adm ? [] : S.quests.filter(q => on(q) && upForGrabs(q) && !eligible(q))],
+    ['Completed', S.quests.filter(q => on(q) && q.status === 'complete')],
     ['Hidden (inactive)', adm ? S.quests.filter(q => !q.active) : []],
   ].filter(g => g[1].length);
   const flat = groups.flatMap(g => g[1]);
@@ -395,24 +458,30 @@ function viewQuests() {
   if (!flat.some(q => q.id === selQ)) selQ = flat[0].id;
   const list = groups.map(([t, qs]) => `<div class="qgrp"><h3>${esc(t)}</h3>${qs.map(q => { const s = qStatus(q);
     return `<button class="qi ${q.id === selQ ? 'on' : ''}" data-q="${q.id}" type="button"><span class="mk ${s.cls}">${s.mk}</span><span><span class="t">${esc(q.title)}</span><br><span class="s">${esc(s.label)}${q.elite ? ' · Elite' : ''}</span></span></button>`; }).join('')}</div>`).join('');
-  return `<h1 class="h1">Quest Log</h1><p class="sub">Work the objectives with your party, then turn the quest in. XP lands when the Guildmaster approves it.</p>
+  return `<h1 class="h1">Quest Log</h1><p class="sub">${adm ? 'See who has claimed what and how long they have left. Heroes claim quests; you approve the turn-ins.' : 'Claim a quest to make it yours. You have a set time to finish and turn it in, or it goes back on the board for someone else. XP lands when the Guildmaster approves it.'}</p>
     <div class="log"><div class="qlist">${list}</div>${questDetail(S.quests.find(q => q.id === selQ))}</div>`;
 }
 function questDetail(q) {
   const s = qStatus(q), me = S.me.id, n = q.objectives.length, done = q.checked.filter(Boolean).length;
-  const canWork = (isAdmin() || q.party.includes(me)) && !q.locked && ['active', 'rejected'].includes(q.status) && q.active;
+  const mine = q.claimed_by === me, adm = isAdmin();
+  const canWork = mine && working(q) && !q.locked && q.active;
   const pre = q.prereq_id && S.quests.find(x => x.id === q.prereq_id);
-  const party = q.party.map(pById).filter(Boolean);
+  const allowed = q.party.map(pById).filter(Boolean), who = pById(q.claimed_by);
   const sub = q.submitted_by && pById(q.submitted_by);
+  const prog = `<span class="state">${done} / ${n} objectives <span class="prog" style="display:inline-block;vertical-align:middle;margin-left:8px"><i style="width:${Math.round(done / n * 100)}%"></i></span></span>`;
   let foot;
-  if (q.status === 'complete') foot = `<span class="state" style="color:var(--green)">Quest complete${q.reviewed_at ? ' · ' + rel(q.reviewed_at) : ''}</span>`;
-  else if (q.status === 'submitted') foot = `<span class="state">Turned in by ${esc(sub?.name || 'the party')} ${rel(q.submitted_at)}. Awaiting the Guildmaster.</span>${isAdmin() ? `<button class="btn" data-review="${q.id}" type="button">Review turn-in</button>` : ''}`;
+  if (q.status === 'complete') foot = `<span class="state" style="color:var(--green)">Quest complete${who ? ' by ' + esc(who.name) : ''}${q.reviewed_at ? ' · ' + rel(q.reviewed_at) : ''}</span>`;
+  else if (q.status === 'submitted') foot = `<span class="state">Turned in by ${esc(sub?.name || 'the hero')} ${rel(q.submitted_at)}. Awaiting the Guildmaster.</span>${adm ? `<button class="btn" data-review="${q.id}" type="button">Review turn-in</button>` : ''}`;
   else if (q.locked) foot = `<span class="state" style="color:var(--red)">Requires: ${esc(pre?.title || 'an earlier quest')}</span>`;
-  else foot = `<span class="state">${done} / ${n} objectives <span class="prog" style="display:inline-block;vertical-align:middle;margin-left:8px"><i style="width:${Math.round(done / n * 100)}%"></i></span></span>${canWork ? `<button class="btn" data-turnin="${q.id}" type="button" ${done < n ? 'disabled' : ''}>Complete Quest</button>` : ''}`;
+  else if (!q.claimed_by) foot = adm ? `<span class="state">Up for grabs. Nobody has claimed it yet.</span>`
+    : eligible(q) ? `<span class="state">Claim it and you have ${q.claim_hours} hours to finish and turn it in.</span><button class="btn" data-claim="${q.id}" type="button">Claim quest</button>`
+    : `<span class="state">Reserved for ${esc(allowed.map(p => p.name).join(', '))}</span>`;
+  else if (mine) foot = `<div class="claimbox">${timer(q)}${prog}</div><div class="claimbox"><button class="link" type="button" data-drop="${q.id}">Drop quest</button><button class="btn" data-turnin="${q.id}" type="button" ${done < n ? 'disabled' : ''}>Complete Quest</button></div>`;
+  else foot = `<div class="claimbox"><span class="state">Claimed by ${esc(who?.name || 'someone')} ${rel(q.claimed_at)} ·</span>${timer(q)}${prog}</div>${adm ? `<div class="claimbox"><button class="btn sm dark" type="button" data-extend="${q.id}">Reset to ${q.claim_hours}h</button><button class="btn sm red" type="button" data-release="${q.id}">Free it up</button></div>` : ''}`;
   const paras = t => t.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
   return `<article class="parch qd" aria-live="polite">
     <div class="head"><span class="mk ${s.cls}" aria-hidden="true">${s.mk}</span><h2>${esc(q.title)}</h2>
-      <div class="tags"><span class="tag">Level ${q.level}</span>${q.elite ? '<span class="tag elite">Elite</span>' : ''}${party.length > 1 ? `<span class="tag">Group quest (${party.length})</span>` : ''}${!q.active ? '<span class="tag">Hidden</span>' : ''}</div></div>
+      <div class="tags"><span class="tag">Level ${q.level}</span>${q.elite ? '<span class="tag elite">Elite</span>' : ''}<span class="tag">${q.claim_hours}h to finish</span>${!q.active ? '<span class="tag">Hidden</span>' : ''}</div></div>
     <p class="meta">Given by ${esc(q.giver)}${pre ? ' · Follows ' + esc(pre.title) : ''}</p>
     ${q.status === 'rejected' && q.feedback ? `<div class="banner r">Sent back by the Guildmaster: ${esc(q.feedback)}</div>` : ''}
     ${q.status === 'complete' && q.feedback ? `<div class="banner g">The Guildmaster says: ${esc(q.feedback)}</div>` : ''}
@@ -420,7 +489,7 @@ function questDetail(q) {
       ${q.flavor ? `<p class="flav">${esc(q.flavor)}</p>` : ''}
       <h3>Objectives</h3>
       <ul class="obj">${q.objectives.map((o, i) => `<li><label><input type="checkbox" data-obj="${q.id}:${i}" ${q.checked[i] ? 'checked' : ''} ${canWork ? '' : 'disabled'}><span>${esc(o)}</span></label></li>`).join('')}</ul>
-      <h3>Party</h3><div class="party">${party.length ? party.map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') : '<span class="empty">No party assigned</span>'}</div>
+      <h3>${q.claimed_by ? (q.status === 'complete' ? 'Completed by' : 'Claimed by') : 'Who can claim it'}</h3><div class="party">${who ? `<span class="pm">${por(who, 34)}${esc(who.name)}</span>` : allowed.length ? allowed.map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') : '<span class="empty" style="padding:0">Any hero in the guild</span>'}</div>
     </div><div>
       ${q.notes || q.link_url ? `<h3>Field notes</h3>${paras(q.notes)}${q.link_url ? `<p><a href="${esc(q.link_url)}" target="_blank" rel="noopener">${esc(q.link_label || q.link_url)}</a></p>` : ''}` : ''}
       ${q.code ? `<div class="code"><pre id="code-${q.id}">${esc(q.code)}</pre><button class="btn sm" data-copy="code-${q.id}" type="button">Copy</button></div>` : ''}
@@ -442,7 +511,7 @@ function viewBoard() {
        <div class="bar"><i data-w="${Math.round(p[key] / top * 100)}%"></i></div></div>
      <div class="pts"><b>${fmt(p[key])}</b><span>Lv ${lvl(p.xp)} · ${p.quests} quest${p.quests === 1 ? '' : 's'}</span></div></div>`).join('');
   const ev = S.events.map(e => `<div class="ev"><span class="dot ${esc(e.kind)}"></span><div>${esc(e.text)}<time datetime="${esc(e.created_at)}">${rel(e.created_at)}</time></div></div>`).join('');
-  return `<h1 class="h1">Leaderboard</h1><p class="sub">Every approved quest pays XP to the whole party. Climb the board, earn titles, and become a legend of the guild.</p>
+  return `<h1 class="h1">Leaderboard</h1><p class="sub">Every approved quest pays XP to the hero who claimed it. Climb the board, earn titles, and become a legend of the guild.</p>
     <div class="boardgrid"><section><div class="seg" role="group" aria-label="Time range"><button type="button" data-board="all" class="${boardMode === 'all' ? 'on' : ''}">All time</button><button type="button" data-board="week" class="${boardMode === 'week' ? 'on' : ''}">This week</button></div>
       <div class="podium">${pod}</div><div class="rows">${rows || '<p class="empty">No heroes yet.</p>'}</div></section>
       <aside class="panel"><h2 style="font-size:22px;color:var(--gold2);margin-bottom:8px">Guild chronicle</h2><div class="feed">${ev || '<p class="empty">Nothing has happened yet.</p>'}</div></aside></div>`;
@@ -483,15 +552,29 @@ function renderPick() {
 
 function viewGuild() {
   const pend = S.quests.filter(q => q.status === 'submitted');
-  const tabs = [['turnins', 'Turn-ins', pend.length], ['quests', 'Quests'], ['players', 'Players'], ['bonus', 'Bonus XP']];
+  const claimed = S.quests.filter(q => q.claimed_by && q.status !== 'complete');
+  const tabs = [['turnins', 'Turn-ins', pend.length], ['claims', 'Claims'], ['quests', 'Quests'], ['players', 'Players'], ['bonus', 'Bonus XP']];
   let body = '';
+  if (gtab === 'claims') {
+    const open = S.quests.filter(q => upForGrabs(q));
+    const hist = S.events.filter(e => ['claim', 'drop', 'release', 'expired', 'extend', 'submit'].includes(e.kind));
+    body = `<h2 style="font-size:22px;color:var(--gold2);margin-bottom:10px">Claimed right now</h2>
+      ${claimed.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Claimed by</th><th>Claimed</th><th>Time left</th><th>Progress</th><th></th></tr></thead><tbody>${claimed.map(q => { const w = pById(q.claimed_by), dn = q.checked.filter(Boolean).length;
+        return `<tr><td><b>${esc(q.title)}</b></td><td><span class="pm">${w ? por(w, 30) : ''}${esc(w?.name || 'unknown')}</span></td><td style="white-space:nowrap">${rel(q.claimed_at)}</td>
+          <td>${q.status === 'submitted' ? '<span class="tag">Turned in</span>' : timer(q)}</td><td style="white-space:nowrap">${dn} / ${q.objectives.length}</td>
+          <td style="white-space:nowrap">${q.status === 'submitted' ? `<button class="btn sm" type="button" data-review="${q.id}">Review</button>` : `<button class="btn sm dark" type="button" data-extend="${q.id}">Reset to ${q.claim_hours}h</button> <button class="btn sm red" type="button" data-release="${q.id}">Free it up</button>`}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">Nobody has a quest claimed right now.</p>'}
+      <h2 style="font-size:22px;color:var(--gold2);margin:24px 0 10px">Up for grabs (${open.length})</h2>
+      ${open.length ? `<p style="margin:0">${open.map(q => `<button class="link" type="button" data-goq="${q.id}">${esc(q.title)}</button>`).join(' · ')}</p>` : '<p class="empty">Nothing is waiting to be claimed.</p>'}
+      <h2 style="font-size:22px;color:var(--gold2);margin:24px 0 10px">Claim history</h2>
+      <div class="panel feed">${hist.length ? hist.map(e => `<div class="ev"><span class="dot ${esc(e.kind)}"></span><div>${esc(e.text)}<time datetime="${esc(e.created_at)}">${rel(e.created_at)}</time></div></div>`).join('') : '<p class="empty">No claims yet.</p>'}</div>`;
+  }
   if (gtab === 'turnins') body = pend.length ? `<div class="cards">${pend.map(q => { const sub = pById(q.submitted_by);
-      return `<div class="parch ti"><h2 style="font-size:24px;color:#4a2a0f">${esc(q.title)}</h2><p class="meta" style="margin:0">Turned in by ${esc(sub?.name || 'unknown')} ${rel(q.submitted_at)} · Party: ${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'none')} · Pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + 'g' : ''} each</p>
+      return `<div class="parch ti"><h2 style="font-size:24px;color:#4a2a0f">${esc(q.title)}</h2><p class="meta" style="margin:0">Turned in by ${esc(sub?.name || 'unknown')} ${rel(q.submitted_at)} · Pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + 'g' : ''}</p>
        ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : '<p class="empty" style="padding:0">No note left.</p>'}
        <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-goq="${q.id}">Open quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
   if (gtab === 'quests') body = editQ !== null ? questEditor() : `<p><button class="btn" type="button" data-editq="new">Post a new quest</button></p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Party</th><th>XP</th><th></th></tr></thead><tbody>${S.quests.map(q => `<tr><td><b>${esc(q.title)}</b>${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || '-')}</td><td style="white-space:nowrap">${fmt(q.xp)}</td>
-      <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Reopen</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>XP</th><th></th></tr></thead><tbody>${S.quests.map(q => `<tr><td><b>${esc(q.title)}</b>${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${fmt(q.xp)}</td>
+      <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   if (gtab === 'players') body = `<form class="form dark-in panel" id="addplayer" style="margin-bottom:18px"><label class="field"><span>Name they sign in with</span><input type="text" name="name" id="np-name" maxlength="40" required autocomplete="off"></label>
       <label class="field"><span>PIN (4 to 12 digits)</span><input type="text" name="pin" id="np-pin" inputmode="numeric" pattern="[0-9]{4,12}" required autocomplete="off"></label>
       <label class="field"><span>Role</span><select name="role" id="np-role"><option value="player">Player</option><option value="admin">Guildmaster (6+ digit PIN)</option></select></label>
@@ -505,18 +588,18 @@ function viewGuild() {
       <label class="field"><span>Gold</span><input type="number" name="gold" id="bx-gold" step="1" value="0"></label>
       <label class="field wide"><span>Reason (shows in the chronicle)</span><input type="text" name="reason" id="bx-reason" maxlength="200" placeholder="Closed a huge deal"></label>
       <div><button class="btn" type="submit">Award</button></div></form>`;
-  return `<h1 class="h1">Guild Hall</h1><p class="sub">Approve turn-ins, post quests, manage the roster and hand out bonus XP.</p>
+  return `<h1 class="h1">Guild Hall</h1><p class="sub">Approve turn-ins, watch who has claimed what, post quests, manage the roster and hand out bonus XP.</p>
     <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
 }
 function questEditor() {
-  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: 1000, gold: 10, reward_title: '', reward_item: '', elite: false, prereq_id: null, sort: (S.quests.length + 1) * 10, active: true, party: [] } : S.quests.find(x => x.id === editQ);
+  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: 1000, gold: 10, reward_title: '', reward_item: '', elite: false, prereq_id: null, sort: (S.quests.length + 1) * 10, active: true, party: [], claim_hours: 6 } : S.quests.find(x => x.id === editQ);
   if (!q) { editQ = null; return ''; }
   const f = (n, l, v, t = 'text', ex = '') => `<label class="field"><span>${l}</span><input type="${t}" name="${n}" id="qe-${n}" value="${esc(v)}" ${ex}></label>`;
   const ta = (n, l, v, wide = true, ex = '') => `<label class="field ${wide ? 'wide' : ''}"><span>${l}</span><textarea name="${n}" id="qe-${n}" ${ex}>${esc(v)}</textarea></label>`;
   return `<form class="form dark-in panel" id="questform">
     <h2 class="wide" style="font-size:24px;color:var(--gold2)">${editQ === 'new' ? 'Post a new quest' : 'Edit quest'}</h2>
     ${f('title', 'Title', q.title, 'text', 'required maxlength="200"')}${f('giver', 'Quest giver', q.giver)}
-    ${f('xp', 'XP reward (each party member)', q.xp, 'number', 'min="0" step="50"')}${f('gold', 'Gold reward', q.gold, 'number', 'min="0"')}
+    ${f('xp', 'XP reward', q.xp, 'number', 'min="0" step="50"')}${f('claim_hours', 'Hours to finish once claimed', q.claim_hours, 'number', 'min="1" max="168"')}${f('gold', 'Gold reward', q.gold, 'number', 'min="0"')}
     ${f('level', 'Quest level', q.level, 'number', 'min="1" max="99"')}${f('sort', 'Order in the log', q.sort, 'number')}
     ${ta('flavor', 'Story text', q.flavor)}
     ${ta('objectives', 'Objectives, one per line', q.objectives.join('\n'), true, 'required style="min-height:150px"')}
@@ -526,7 +609,7 @@ function questEditor() {
     ${f('reward_title', 'Title reward (optional)', q.reward_title)}${f('reward_item', 'Item reward (optional)', q.reward_item)}
     <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${S.quests.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
     <div class="field"><span>Options</span><label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest</label><label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
-    <fieldset class="wide" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px"><legend style="padding:0 6px;font-weight:600">Party (they share progress and each earn the rewards)</legend>
+    <fieldset class="wide" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px"><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can)</legend>
       <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
     <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? 'Post quest' : 'Save changes'}</button><button class="btn dark" type="button" data-editq="">Cancel</button>
       ${editQ !== 'new' ? '<span style="flex:1"></span><button class="btn red" type="button" data-delq>Delete quest</button>' : ''}</div></form>`;
@@ -589,11 +672,19 @@ document.addEventListener('change', async e => {
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return;
   const d = t.dataset;
+  if ('dismiss' in d) t.closest('.note')?.remove();
   if (t.id === 'snd') { sound = !sound; ls.set('mmq-sound', sound); render(); if (sound) chime(); return; }
+  if (t.id === 'bell') { try { await Notification.requestPermission(); } catch (err) {} render(); if (Notification.permission === 'granted') toast('Desktop alerts are on'); return; }
+  if (d.claim) { t.disabled = true; try { await api('POST', `/quests/${d.claim}/claim`); chime(true); selQ = +d.claim; toast('Quest claimed. The clock is ticking!'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; await load(true); } return; }
+  if (d.drop) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = 'Click again to drop it (progress is lost)'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Drop quest'; } }, 3500); return; }
+    try { await api('POST', `/quests/${d.drop}/drop`); toast('Quest dropped. It is back on the board.'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.release) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = 'Click again to free it'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Free it up'; } }, 3500); return; }
+    try { await api('POST', `/admin/quests/${d.release}/release`); toast('Quest freed. It is up for grabs.'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.extend) { try { await api('POST', `/admin/quests/${d.extend}/extend`); toast('Timer reset'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.q) { selQ = +d.q; render(); if (innerWidth < 900) document.querySelector('.qd')?.scrollIntoView({ behavior: 'smooth' }); return; }
   if (d.board) { boardMode = d.board; render(); return; }
   if (d.gtab) { gtab = d.gtab; editQ = null; render(); return; }
-  if (d.goq) { selQ = +d.goq; location.hash = '#quests'; return; }
+  if (d.goq) { selQ = +d.goq; if (location.hash === '#quests' || !location.hash) render(); else location.hash = '#quests'; return; }
   if (d.cls) { pickSel = d.cls; renderPick(); document.querySelector(`[data-cls="${d.cls}"]`)?.focus(); return; }
   if ('pick' in d) { picking = true; pickSel = S.me.class; render(); scrollTo(0, 0); return; }
   if ('pickcancel' in d) { picking = false; render(); return; }
@@ -606,15 +697,15 @@ document.addEventListener('click', async e => {
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Not yet</button><button class="btn" type="submit">Turn in quest</button></div>`,
       async fd => { await api('POST', `/quests/${q.id}/submit`, { note: fd.get('note') }); chime(); toast('Quest turned in. Awaiting the Guildmaster.'); }); return; }
   if (d.review) { const q = S.quests.find(x => x.id === +d.review), sub = pById(q.submitted_by);
-    modal(`<h2 style="font-size:28px;color:#4a2a0f">Review: ${esc(q.title)}</h2><p>Turned in by ${esc(sub?.name || 'the party')} ${rel(q.submitted_at)}. Approving pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + ' gold' : ''} to ${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(' & ') || 'the submitter')}.</p>
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">Review: ${esc(q.title)}</h2><p>Turned in by ${esc(sub?.name || 'the party')} ${rel(q.submitted_at)}. Approving pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + ' gold' : ''} to ${esc(pById(q.claimed_by || q.submitted_by)?.name || 'the hero')}. Sending it back gives them a fresh ${q.claim_hours} hours to fix it.</p>
       ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : ''}
-      <label class="field" style="margin-top:12px"><span>Message to the party (optional)</span><textarea name="feedback" id="rv-feedback" maxlength="2000"></textarea></label>
+      <label class="field" style="margin-top:12px"><span>Message to the hero (optional)</span><textarea name="feedback" id="rv-feedback" maxlength="2000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Later</button><button class="btn red" type="submit" value="reject">Send back</button><button class="btn" type="submit" value="approve">Approve and pay out</button></div>`,
-      async (fd, which) => { await api('POST', `/admin/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the party'); }); return; }
+      async (fd, which) => { await api('POST', `/admin/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the hero'); }); return; }
   if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; render(); scrollTo(0, 0); return; }
   if ('delq' in d) { if (t.dataset.armed) { try { await api('DELETE', '/admin/quests/' + editQ); editQ = null; toast('Quest deleted'); await load(); } catch (err) { toast(err.message, true); } }
     else { t.dataset.armed = 1; t.textContent = 'Click again to delete for good'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Delete quest'; } }, 3500); } return; }
-  if (d.reopen) { try { await api('POST', `/admin/quests/${d.reopen}/reopen`); toast('Quest reopened'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.reopen) { try { await api('POST', `/admin/quests/${d.reopen}/reopen`); toast('Quest is back on the board'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.setpin) { const p = pById(d.setpin);
     modal(`<h2 style="font-size:26px;color:#4a2a0f">New PIN for ${esc(p.name)}</h2><p>They will be signed out everywhere and need the new PIN.</p>
       <label class="field"><span>PIN (${p.role === 'admin' ? '6' : '4'} to 12 digits)</span><input type="text" name="pin" id="sp-pin" inputmode="numeric" pattern="[0-9]{4,12}" required autocomplete="off"></label>
@@ -624,7 +715,9 @@ document.addEventListener('click', async e => {
   if (d.active) { const p = pById(d.active); try { await api('PUT', '/admin/players/' + p.id, { active: !p.active }); await load(); } catch (err) { toast(err.message, true); } return; }
 });
 addEventListener('hashchange', () => { picking = false; render(); scrollTo(0, 0); });
-setInterval(() => { if (TOKEN && document.visibilityState === 'visible') load(true); }, 20000);
+let tick = 0;
+setInterval(() => { tick++; if (TOKEN && (document.visibilityState === 'visible' || tick % 3 === 0)) load(true); }, 20000);
+setInterval(() => { let due = false; document.querySelectorAll('[data-until]').forEach(el => { const ms = new Date(el.dataset.until) - nowS(); el.textContent = dur(ms); el.classList.toggle('low', ms < 3600000); if (ms <= 0) due = true; }); if (due && TOKEN) load(true); }, 15000);
 document.addEventListener('visibilitychange', () => { if (TOKEN && document.visibilityState === 'visible') load(true); });
 render(); load();
 }

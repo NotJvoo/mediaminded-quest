@@ -1,6 +1,6 @@
 # MediaMinded Quest
 
-The guild's quest board at https://mediaminded.quest. Players pick a class, work quest objectives with their party, turn quests in, and earn XP, gold and titles once the Guildmaster approves. There's a leaderboard, achievements and a Guild Hall admin panel.
+The guild's quest board at https://mediaminded.quest. Players pick a class, claim quests, work the objectives against a timer, turn quests in, and earn XP, gold and titles once the Guildmaster approves. There's a leaderboard, achievements and a Guild Hall admin panel.
 
 ## How it fits together
 
@@ -18,8 +18,11 @@ Name + PIN. PINs are bcrypt-hashed in the database; 5 wrong tries lock a name fo
 
 ## Rules
 
-- A quest has a party. The party shares objective checkmarks; any member can turn it in.
-- Turn-ins wait for the Guildmaster. Approving pays the quest's XP and gold to every party member and grants its title.
+- Quests are claimed by one hero. The quest's "who can claim" list (`quest_party`) limits who may claim it; empty means anyone. The Guildmaster can't claim.
+- A claim lasts the quest's `claim_hours` (default 6). If it isn't turned in by then, the claim expires: objectives reset, the quest goes back up for grabs, and an `expired` event pops an alert for everyone who can claim it. Expiry runs at the start of every signed-in API call (`quest.expire_claims()`), so no scheduler is needed.
+- Heroes can drop a claim. The Guildmaster can reset a claim's timer or free the quest (Guild Hall → Claims).
+- Turn-ins wait for the Guildmaster and pause the timer. Approving pays the quest's XP, gold and title to the claimer; sending it back gives the claimer a fresh window.
+- Alerts: the page polls every 20s (every 60s in a background tab) and shows a pop-up for new chronicle events; with the header's Alerts button allowed, it also sends desktop notifications.
 - A quest can require an earlier quest; it stays locked until that one is complete.
 - Levels: reaching level L takes `500(L-1) + 125(L-1)(L-2)` total XP (level 2 at 500, 3 at 1,250, 4 at 2,250, 5 at 3,500, ...).
 

@@ -85,3 +85,10 @@ create table if not exists quest.events (
   created_at timestamptz not null default now()
 );
 create index if not exists events_time on quest.events(created_at desc);
+
+-- Claims (added 2026-12-09): one hero claims a quest and has claim_hours to turn it in.
+-- Who may claim = quest_party (empty means anyone). XP goes to the claimer.
+alter table quest.quests      add column if not exists claim_hours int not null default 6 check (claim_hours between 1 and 168);
+alter table quest.quest_state add column if not exists claimed_by uuid references quest.players(id) on delete set null;
+alter table quest.quest_state add column if not exists claimed_at timestamptz;
+alter table quest.quest_state add column if not exists claim_expires_at timestamptz;
