@@ -246,7 +246,6 @@ begin
   -- A spin costs 100 gold (level 10+), or is the free daily spin (any level, harsher odds); it rolls a slot and a rarity
   -- and gives an unopened loot box.
   if p_method = 'POST' and p_path = '/shop/spin' then
-    if me.role = 'admin' then raise exception '[400] The Guildmaster runs the vault; heroes spin it'; end if;
     perform 1 from quest.players where id = me.id for update;   -- one spend at a time per hero
     select coalesce(sum(amount), 0), coalesce(sum(gold), 0) into v_amt, v_gold from quest.xp_log where player_id = me.id;
     v_r := random() * 100;

@@ -691,7 +691,7 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}${tab('shop', 'Shop', isAdmin() ? 0 : unopened().length + (freeReady() ? 1 : 0))}${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}${tab('shop', 'Shop', unopened().length + (freeReady() ? 1 : 0))}${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
@@ -1106,7 +1106,7 @@ function openBox(g, won) {
     const n = Object.keys(it.stats || {}).length + (it.special ? 1 : 0);
     for (let i = 0; i < n; i++) setTimeout(() => SFX.stat(i), 550 + i * 200);
     setTimeout(() => { const row = o.querySelector('.row'); row.hidden = false;
-      const again = !isAdmin() && vaultOpen() && meP().gold >= 100;
+      const again = vaultOpen() && meP().gold >= 100;
       row.innerHTML = `<button class="btn" type="button" data-eqnow="${it.id}">Equip it</button><button class="btn dark" type="button" data-close>Put it in my bag</button>${again ? '<button class="btn spin" type="button" data-again>Spin again · 100g</button>' : ''}`;
       row.querySelector('button').focus(); }, 650 + n * 200);
   }
@@ -1121,10 +1121,10 @@ function openBox(g, won) {
   document.body.appendChild(o); c.focus();
 }
 const vaultOpen = () => lvl(meP().xp) >= 10;          // gold spins, for good, from level 10
-const freeReady = () => !!S && !isAdmin() && !S.free_next;   // the free daily spin
+const freeReady = () => !!S && !S.free_next;   // the free daily spin
 function viewShop() { return viewCasino(); }
 function viewCasino() {
-  const p = meP(), adm = isAdmin(), gear = myGear(), boxes = unopened(), eq = gear.filter(g => g.equipped), vault = vaultOpen(), free = freeReady();
+  const p = meP(), gear = myGear(), boxes = unopened(), eq = gear.filter(g => g.equipped), vault = vaultOpen(), free = freeReady();
   const bag = gear.filter(g => g.opened && !g.equipped).sort((a, b) => RAR.indexOf(b.rarity) - RAR.indexOf(a.rarity) || b.id - a.id);
   const tot = gearTotals(eq), specs = eq.filter(g => g.special);
   const bulbs = '<i></i>'.repeat(16);
@@ -1132,7 +1132,7 @@ function viewCasino() {
     return g ? `<div class="spot has r-${g.rarity}"><div class="gic">${gIcon(g.slot)}</div><b class="rt" title="${esc(Object.entries(g.stats).map(([s, v]) => '+' + v + '% ' + STATN[s]).join(', '))}">${esc(g.name)}</b><button class="link" type="button" data-unequip="${g.id}">Take off</button></div>`
              : `<div class="spot"><div class="gic">${gIcon(k.startsWith('ring') ? 'ring' : k)}</div><small>${n}</small><span style="color:#6b5638;font-size:13px">Empty</span></div>`; };
   const goal = need(10), racers = S.players.filter(x => x.role !== 'admin' && x.active !== false).sort((a, b) => b.xp - a.xp);
-  const race = `<h2 class="shoph">Race to Level 10</h2><p class="shops">Level 10 unlocks the vault for good: gold spins whenever you like, as many as your gold allows.${!adm && !vault ? ` You need <b style="color:var(--gold2)">${fmt(goal - p.xp)} more XP</b>.` : ''}</p>
+  const race = `<h2 class="shoph">Race to Level 10</h2><p class="shops">Level 10 unlocks the vault for good: gold spins whenever you like, as many as your gold allows.${!vault ? ` You need <b style="color:var(--gold2)">${fmt(goal - p.xp)} more XP</b>.` : ''}</p>
     <div class="race">${racers.map(x => { const pc = Math.min(100, (x.xp || 0) / goal * 100), done = lvl(x.xp || 0) >= 10;
       return `<div class="rr${x.id === S.me.id ? ' me' : ''}${done ? ' done' : ''}"><span class="rn">${esc(x.name)}</span><div class="track" role="img" aria-label="${esc(x.name)}: ${done ? 'vault unlocked' : 'level ' + lvl(x.xp || 0) + ' of 10'}"><i style="width:${pc}%"></i><span class="runner" style="left:${pc}%">${por(x, 30, false, true)}</span><span class="flag" aria-hidden="true">10</span></div><span class="rv">${done ? 'Unlocked' : 'Lv ' + lvl(x.xp || 0)}</span></div>`; }).join('')}</div>`;
   return `<h1 class="h1">Shop</h1><p class="sub">Spin the guild casino. Every spin wins a loot box: the first reel picks the gear, the second picks the rarity. Everyone gets one free spin a day.</p>
@@ -1141,20 +1141,20 @@ function viewCasino() {
         <div class="reelw"><small>Gear</small><div class="win" id="reel-slot"><div class="strip"><div class="cell">${lastSpin ? slotFace(lastSpin.slot) : `<span class="ri">${gIcon('weapon')}?</span>`}</div></div></div></div>
         <div class="reelw"><small>Rarity</small><div class="win" id="reel-rar"><div class="strip"><div class="cell">${lastSpin ? rarFace(lastSpin.rarity) : '<span class="ri">?</span>'}</div></div></div></div></div>
         <div class="winb" id="winb" aria-live="polite"></div>
-        ${adm ? '' : `<button class="lever" id="lever" type="button" aria-label="Pull the lever to spin" ${free || (vault && p.gold >= 100) ? '' : 'disabled'}><span class="base"></span><span class="arm"></span></button>`}</div>
-      <div class="cbar">${adm ? '<p class="need">Heroes spin the wheel. The Guildmaster runs the house.</p>' : `<span class="purse">You have <b>${fmt(p.gold)}g</b></span>
+        <button class="lever" id="lever" type="button" aria-label="Pull the lever to spin" ${free || (vault && p.gold >= 100) ? '' : 'disabled'}><span class="base"></span><span class="arm"></span></button></div>
+      <div class="cbar"><span class="purse">You have <b>${fmt(p.gold)}g</b></span>
         ${free ? '<button class="btn spin free" id="spin-free" type="button">Free daily spin</button>' : `<span class="nextfree">Next free spin: <b data-until="${esc(S.free_next)}">${dur(new Date(S.free_next) - nowS())}</b></span>`}
-        ${vault ? `<button class="btn spin" id="spin" type="button" ${p.gold < 100 ? 'disabled' : ''}>Spin · 100g</button>` : `<button class="btn spin lockd" type="button" disabled title="Reach level 10 to unlock gold spins for good">${LOCK}100g spins at Lv 10</button>`}`}</div>
-      ${!adm && vault && p.gold < 100 ? `<p class="need" style="margin-bottom:12px">You need ${fmt(100 - p.gold)} more gold for a gold spin. Quests and Expedition boss wins pay gold.</p>` : ''}
+        ${vault ? `<button class="btn spin" id="spin" type="button" ${p.gold < 100 ? 'disabled' : ''}>Spin · 100g</button>` : `<button class="btn spin lockd" type="button" disabled title="Reach level 10 to unlock gold spins for good">${LOCK}100g spins at Lv 10</button>`}</div>
+      ${vault && p.gold < 100 ? `<p class="need" style="margin-bottom:12px">You need ${fmt(100 - p.gold)} more gold for a gold spin. Quests and Expedition boss wins pay gold.</p>` : ''}
       <div class="oddw"><small>Free spin</small><div class="odds" aria-label="Free spin odds">${RAR.map(r => `<span class="r-${r}">${RN[r]} ${FODDS[r]}%</span>`).join('')}</div>
         <small>100g spin</small><div class="odds" aria-label="Gold spin odds">${RAR.map(r => `<span class="r-${r}">${RN[r]} ${RODDS[r]}%</span>`).join('')}</div></div><div class="lights" aria-hidden="true">${bulbs}</div></div>
-    ${adm ? '' : `<h2 class="shoph">Loot boxes</h2><p class="shops">${boxes.length ? 'Click a box to open it.' : 'No unopened boxes. Spin the casino to win one.'}</p>
+    <h2 class="shoph">Loot boxes</h2><p class="shops">${boxes.length ? 'Click a box to open it.' : 'No unopened boxes. Spin the casino to win one.'}</p>
     ${boxes.length ? `<div class="boxes">${boxes.map(g => `<button class="lbox r-${g.rarity}" type="button" data-openbox="${g.id}" aria-label="Open the ${RN[g.rarity]} ${SLOTN[g.slot]} loot box"><span class="chest">${chestSvg()}</span><b class="rt">${RN[g.rarity]}</b><small>${SLOTN[g.slot]} box</small></button>`).join('')}</div>` : ''}
     <h2 class="shoph">Armory</h2><p class="shops">What you wear powers up your hero in the Expedition.</p>
     <div class="armory">${SPOTS.map(spot).join('')}</div>
     <div class="gsum">${eq.length ? `In battle your gear gives <b>${Object.entries(tot).map(([k, v]) => '+' + v + '% ' + STATN[k]).join(', ')}</b>.${specs.map(g => ' ' + esc(SPECN[g.special])).join('')}` : 'Nothing equipped yet. Open a loot box and equip what drops.'}</div>
     <h2 class="shoph">Bag</h2><p class="shops">${bag.length ? 'Gear you own but are not wearing. Selling gives back some gold.' : 'Your bag is empty.'}</p>
-    ${bag.length ? `<div class="bag">${bag.map(g => itemCard(g, `<button class="btn sm" type="button" data-equip="${g.id}">Equip</button><button class="btn sm dark sell" type="button" data-sell="${g.id}" data-price="${SELL[g.rarity]}">Sell for ${SELL[g.rarity]}g</button>`)).join('')}</div>` : ''}`}${race}`;
+    ${bag.length ? `<div class="bag">${bag.map(g => itemCard(g, `<button class="btn sm" type="button" data-equip="${g.id}">Equip</button><button class="btn sm dark sell" type="button" data-sell="${g.id}" data-price="${SELL[g.rarity]}">Sell for ${SELL[g.rarity]}g</button>`)).join('')}</div>` : ''}${race}`;
 }
 function renderPick() {
   const first = !S.me.class; pickSel = pickSel || S.me.class;
