@@ -653,7 +653,8 @@ function step(dt) {
   if (h.spiritT > 0 && !B.over) { h.spiritT -= dt; heal(R.max * .12 * dt); }
   if (h.transT > 0 && !B.over) { h.transT -= dt; if (h.transT <= 0 && R.hp < h.transHp) { const x = Math.round(h.transHp - R.hp); R.hp = h.transHp; float(HX, HY - 100, 'TRANSCENDENCE +' + x, '#7fe0c8', 18); playFx('mystic-teleport', 160, 1, HX, HF, HY); } }
   h.lunge = Math.max(0, h.lunge - dt); h.flash = Math.max(0, h.flash - dt); h.animT += dt; if (B.over === 'lose') h.deadT += dt;
-  B.pend = B.pend.filter(p => (p.t -= dt) > 0 || (p.f(), false));
+  // Run due events after swapping the list, so an event that schedules another one (a melee swing, then its impact) isn't lost.
+  B.pend.forEach(p => p.t -= dt); const due = B.pend.filter(p => p.t <= 0); B.pend = B.pend.filter(p => p.t > 0); due.forEach(p => p.f());
   if (!B.over) {
     h.atkT -= dt * R.m.spd * (h.buffT > 0 ? 1.35 : 1);
     if (h.atkT <= 0) { h.atkT += R.iv; const t = h.trackT > 0 && h.trackE && !h.trackE.dead ? h.trackE : front();
