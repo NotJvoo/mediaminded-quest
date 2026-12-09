@@ -149,6 +149,30 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 const view = document.getElementById('view');
 const TIERS = [1, 5, 10], CD = { 1: 8, 5: 12, 10: 20 }, MULT = { 1: 1, 5: 1.25, 10: 1.6 };
 const KIND_TXT = { nuke: 'Big hit', execute: 'Finisher', aoe: 'Hits all', stun: 'Stun · interrupts', stunall: 'Stun all · interrupts', shield: 'Shield · blocks', heal: 'Heal', buff: 'Power up', dot: 'Damage over time', summon: 'Summon ally' };
+// Utility skills: their own battle effect instead of the generic kind. m = mechanic, t = seconds, bt = seconds on the boss,
+// x = strength, at = where the effect plays, bot = when the sim bot uses it, txt = button label, d = full description.
+const UTIL = {
+  'Blink': { m: 'evade', t: 3, at: 'hero', bot: 'threat', txt: 'Evade 3s', d: 'Teleport out of reach: every attack misses you for 3 seconds.' },
+  'Roll': { m: 'evade', t: 1.5, at: 'hero', bot: 'threat', txt: 'Evade 1.5s', d: 'Tumble aside: every attack misses you for 1.5 seconds.' },
+  'Demonic Gateway': { m: 'evade', t: 2.5, heal: .15, at: 'hero', bot: 'threat', txt: 'Evade 2.5s · heal 15%', d: 'Step through a portal: every attack misses you for 2.5 seconds and you heal 15% of your health.' },
+  'Fear': { m: 'fear', t: 1, at: 'all', bot: 'threat', txt: 'Fear all 1s', d: 'Every enemy cowers and can’t attack for 1 second. The boss’s cast bar freezes too.' },
+  'Polymorph': { m: 'poly', t: 1, bt: .3, at: 'rand', bot: 'threat', txt: 'Sheep 1s (boss 0.3s)', d: 'A random enemy turns into a sheep for 1 second (the boss for only 0.3s). Sheep can’t attack or cast.' },
+  'Smoke Bomb': { m: 'blind', t: 4, at: 'all', bot: 'threat', txt: 'Blind all 4s', d: 'Smoke fills the field: every enemy’s attacks miss for 4 seconds.' },
+  'Pick Lock': { m: 'disarm', t: 3, bt: 1, at: 'target', bot: 'threat', txt: 'Disarm 3s (boss 1s)', d: 'Jam the target’s weapon: its attacks deal no damage for 3 seconds (the boss for 1s).' },
+  'Stealth': { m: 'ambush', x: 5, at: 'hero', bot: 'always', txt: 'Next hit ×5', d: 'Slip into the shadows: your next hit within 6 seconds deals five times the damage.' },
+  'Vanish': { m: 'hide', t: 2, x: 3, at: 'hero', bot: 'threat', txt: 'Vanish 2s · next hit ×3', d: 'Vanish for 2 seconds (every attack misses you). Your next hit deals triple damage.' },
+  'Camouflage': { m: 'hide', t: 2.5, x: 2, at: 'hero', bot: 'threat', txt: 'Hide 2.5s · next shot ×2', d: 'Blend in for 2.5 seconds (every attack misses you). Your next shot deals double damage.' },
+  'Mind Vision': { m: 'expose', t: 6, x: .4, at: 'target', bot: 'always', txt: 'Expose +40% 6s', d: 'See through the target’s eyes: it takes 40% more damage for 6 seconds.' },
+  'Hunter’s Mark': { m: 'expose', t: 8, x: .3, at: 'target', bot: 'always', txt: 'Mark +30% 8s', d: 'Mark the biggest threat: it takes 30% more damage for 8 seconds.' },
+  'Track Prey': { m: 'track', t: 6, x: .5, at: 'weak', bot: 'always', txt: 'Hunt weakest +50% 6s', d: 'Lock onto the weakest enemy: your attacks chase it and deal 50% more damage to it for 6 seconds.' },
+  'Transcendence': { m: 'rewind', t: 5, at: 'hero', bot: 'high', txt: 'Rewind health in 5s', d: 'Leave your spirit here: 5 seconds later, if your health is lower, it snaps back to what it is now.' },
+  'Soulstone': { m: 'soul', t: 15, at: 'hero', bot: 'low', txt: 'Cheat death 15s', d: 'For 15 seconds, a killing blow leaves you alive at 40% health instead.' },
+  'Guardian Spirit': { m: 'guard', t: 6, at: 'hero', bot: 'low', txt: 'Can’t die 6s', d: 'For 6 seconds your health can’t drop below 1.' },
+  'Spirit of Redemption': { m: 'redeem', t: 10, at: 'hero', bot: 'low', txt: 'Spirit form on death', d: 'For 10 seconds, a killing blow turns you into a spirit instead: for 4 seconds you can’t die and heal 12% each second.' },
+  'Life Tap': { m: 'tap', at: 'hero', bot: 'tap', txt: '−10% HP · cooldowns −4s', d: 'Trade 10% of your health to cut your other abilities’ cooldowns by 4 seconds.' },
+};
+const abTxt = a => UTIL[a[2]] ? UTIL[a[2]].txt : KIND_TXT[a[5]];
+
 
 // ---------- sound ----------
 let muted = false;
@@ -504,12 +528,12 @@ function startBattle(n) {
   else if (n.type === 'elite') foes = [mk(pick(['frost', 'warden', 'mino']), [590, 320]), mk(pick(['mushroom', 'eye', 'goblin']), [715, 345])];
   else { const cnt = d === 1 ? 2 : d === 2 ? pick([2, 3]) : 3; const slots = [[560, 330], [665, 300], [715, 352]];
     foes = Array.from({ length: cnt }, (_, i) => mk(pick(d === 1 ? ['mushroom', 'eye'] : ['mushroom', 'eye', 'goblin', 'skeleton']), slots[i])); }
-  B = { node: n, foes, t: 0, over: null, overT: 0, hero: { atkT: .5, stun: 0, shield: 0, shieldT: 0, buffT: 0, buffAmt: 0, lunge: 0, momo: 0, opened: false, wind: false, kicked: false, flash: 0, anim: 'idle', animT: 0, animFps: 10, deadT: 0 },
+  B = { node: n, foes, t: 0, over: null, overT: 0, hero: { atkT: .5, stun: 0, shield: 0, shieldT: 0, buffT: 0, buffAmt: 0, lunge: 0, momo: 0, opened: false, wind: false, kicked: false, flash: 0, anim: 'idle', animT: 0, animFps: 10, deadT: 0, evadeT: 0, hideT: 0, ambush: 0, ambT: 0, trackT: 0, trackE: null, transT: 0, transHp: 0, soulT: 0, guardT: 0, redeemT: 0, spiritT: 0 },
     cds: Object.fromEntries(R.abil.map(k => [k, 0])), summons: [], fx: [], vfx: [], floats: [], projs: [], pend: [], shake: 0, slamHits: 0, warned: false, gold: 0 };
   const C = CLASSES[R.cls];
   view.innerHTML = `${hud(true)}<div class="stage"><canvas id="cv" width="${W}" height="${H}" aria-label="Battle"></canvas>
       <div class="ctrls"><button type="button" data-speed>${speed}x speed</button><button type="button" data-pause>${paused ? 'Resume' : 'Pause'}</button><button type="button" data-mute>${muted ? 'Sound off' : 'Sound on'}</button></div></div>
-    <div class="bar" id="abar">${R.abil.map((k, i) => { const a = AB[k]; return `<button class="ab" type="button" data-ab="${k}" style="--c:${C.c}"><span class="key">${i + 1}</span><span class="ai">${icon(a[3])}</span><b>${esc(a[2])}</b><small>${KIND_TXT[a[5]]}</small><span class="cd hidden"></span></button>`; }).join('')}</div>
+    <div class="bar" id="abar">${R.abil.map((k, i) => { const a = AB[k]; return `<button class="ab" type="button" data-ab="${k}" title="${esc(UTIL[a[2]] ? UTIL[a[2]].d : a[4])}" style="--c:${C.c}"><span class="key">${i + 1}</span><span class="ai">${icon(a[3])}</span><b>${esc(a[2])}</b><small>${abTxt(a)}</small><span class="cd hidden"></span></button>`; }).join('')}</div>
     ${!R.tipShown ? `<p class="tip"><b>How to fight:</b> your hero attacks on its own. Tap your abilities (or press 1, 2, 3) when they're ready. When an enemy starts a <b style="color:#ff8a70">wind-up</b>, a stun interrupts it and a shield blocks it. Buttons flash red when they'd help.</p>` : ''}`;
   R.tipShown = true;
   cv = document.getElementById('cv'); const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; cx = cv.getContext('2d'); cx.scale(dpr, dpr);
@@ -531,7 +555,10 @@ function ring(x, y, color, max = 120, life = .5) { B.fx.push({ k: 'r', x, y, r: 
 function dmgMult(e) { const h = B.hero; return R.m.dmg * (h.buffT > 0 ? 1 + h.buffAmt : 1) * (1 + .06 * h.momo) * ((e.t.elite || e.t.boss) ? R.m.giant : 1); }
 function hitFoe(e, base, opts = {}) {
   if (!e || e.dead) return;
-  let d = base * dmgMult(e), crit = false;
+  let d = base * dmgMult(e), crit = false; const h = B.hero;
+  if (e.exposeT > 0) d *= 1 + e.exposeX;
+  if (h.trackT > 0 && h.trackE === e) d *= 1 + h.trackX;
+  if (h.ambush && !opts.sum) { d *= h.ambush; h.ambush = 0; float(e.x, e.y - 90, 'AMBUSH!', '#c08cff', 20); }
   if (!B.hero.opened && opts.auto) { B.hero.opened = true; if (R.m.open) { d *= 3; float(e.x, e.y - 70, 'GAMBIT!', '#ffd21f', 16); } }
   if (Math.random() < R.m.crit) { d *= 2; crit = true; }
   d = Math.max(1, Math.round(d)); e.hp -= d; e.flash = .12; if (e.anim === 'idle' && !e.cast) { e.anim = 'hit'; e.animT = 0; }
@@ -561,11 +588,21 @@ const HERO_SC = { mage: 1.5, warlock: 1.5 };
 function heroScale(cls) { const A = ART['h_' + cls]; return HERO_SC[cls] || Math.round(120 / (A.bb[3] - A.bb[1]) * 4) / 4; }
 function hitHero(amount, src, slam) {
   const h = B.hero; let d = amount;
+  if (h.evadeT > 0 || h.hideT > 0) { float(HX, HY - 80, h.hideT > 0 ? 'MISSED' : 'EVADED', '#bfe6ff', slam ? 24 : 16); return; }
+  if (src && src.blindT > 0) { float(HX, HY - 80, 'MISSED', '#cfc6b8', slam ? 24 : 16); return; }
+  if (src && src.disarmT > 0) { float(HX, HY - 80, 'DISARMED', '#ffd21f', slam ? 24 : 16); return; }
   if (h.shield > 0) { const ab = Math.min(h.shield, d); h.shield -= ab; d -= ab; float(HX, HY - 90, ab >= amount ? 'BLOCKED' : 'Absorbed ' + Math.round(ab), '#8fd0ff', slam ? 22 : 15);
     if (h.shield <= 0) h.shieldT = 0; }
-  if (d > 0) { d = Math.round(d); R.hp -= d; h.flash = .15; if (h.anim === 'idle') heroAnim('hit', .35); float(HX, HY - 70, '-' + d, '#ff6b52', slam ? 30 : 19); snd('hurt'); if (slam) { B.slamHits++; B.shake = .35; } }
+  if (d > 0) { d = Math.round(d); R.hp -= d; h.flash = .15; if (h.anim === 'idle') heroAnim('hit', .35); float(HX, HY - 70, '-' + d, '#ff6b52', slam ? 30 : 19); snd('hurt'); if (slam) { B.slamHits++; B.shake = .35; }
+    if (R.hp <= 0) cheatDeath(); }
   if (src && !slam && R.m.thorns && !src.dead) { const t = Math.max(1, Math.round(amount * R.m.thorns)); src.hp -= t; float(src.x, src.y - 40, t, '#c9e07a', 15); if (src.hp <= 0) killFoe(src); }
   if (R.m.wind && !h.wind && R.hp > 0 && R.hp < R.max * .3) { h.wind = true; heal(R.max * .35); float(HX, HY - 110, 'SECOND WIND!', '#7fd65a', 20); burst(HX, HY, '#7fd65a', 20); }
+}
+function cheatDeath() {
+  const h = B.hero;
+  if (h.spiritT > 0 || h.guardT > 0) { R.hp = 1; return; }
+  if (h.soulT > 0) { h.soulT = 0; R.hp = Math.round(R.max * .4); float(HX, HY - 110, 'SOULSTONE!', '#c08cff', 22); burst(HX, HY, '#c08cff', 24); return; }
+  if (h.redeemT > 0) { h.redeemT = 0; h.spiritT = 4; R.hp = 1; float(HX, HY - 110, 'SPIRIT OF REDEMPTION!', '#fff3c0', 20); burst(HX, HY, '#fff3c0', 24); }
 }
 function interrupt(e, label) { if (!e.cast) return false; e.cast = null; e.anim = 'hit'; e.animT = 0; e.castT = e.t.cast.every * .85; float(e.x, e.y - e.hh - 26, label || 'INTERRUPTED!', '#ffd21f', 22); snd('kick'); return true; }
 function stun(e, dur) { if (e.dead) return; interrupt(e); e.stun = Math.max(e.stun, dur); }
@@ -576,6 +613,7 @@ function useAbility(k) {
   heroAnim(kind === 'shield' ? 'def' : kind === 'heal' ? 'heal' : 'sp', kind === 'shield' ? .8 : 1.1);
   float(HX, HY - 120, a[2], C.c, 17);
   const tgt = priority(), fx = AFX[a[2]] || FX_DEFAULT[kind], hx = (s) => playFx(fx[0], fx[1], (fx[2] || 1) * (s || 1), HX, HF, HY);
+  if (UTIL[a[2]]) { useUtil(UTIL[a[2]], k, tgt, fx, hx); syncBar(); return; }
   if (kind === 'nuke' || kind === 'execute' || kind === 'stun' || kind === 'dot') {
     if (!tgt) return;
     const col = kind === 'dot' ? '#b77cff' : kind === 'stun' ? '#8fd0ff' : C.c;
@@ -600,6 +638,26 @@ function useAbility(k) {
   if (kind === 'summon') { B.summons.push({ name: a[2], t: 10, atkT: .3, dmg: R.atk * .55 * m, a: rnd(0, 6.28) }); playFx(fx[0], fx[1], fx[2], HX - 62, HF - 4, HY - 60); }
   syncBar();
 }
+function useUtil(u, k, tgt, fx, hx) {
+  const h = B.hero, onFoe = e => playFx(fx[0], fx[1], fx[2], e.x, e.fy, e.y), tag = (e, txt, col) => float(e.x, e.y - e.hh - 18, txt, col, 17);
+  const dur = e => e.t.boss && u.bt != null ? u.bt : u.t;
+  if (u.m === 'evade') { h.evadeT = u.t; hx(); if (u.heal) { const x = Math.round(Math.min(R.max - R.hp, R.max * u.heal)); heal(R.max * u.heal); float(HX, HY - 90, '+' + x, '#7fd65a', 20); } }
+  if (u.m === 'hide') { h.hideT = u.t; h.ambush = u.x; h.ambT = u.t + 4; hx(); }
+  if (u.m === 'ambush') { h.ambush = u.x; h.ambT = 6; hx(); }
+  if (u.m === 'fear') alive().forEach(e => { e.fearT = dur(e); onFoe(e); tag(e, 'FEARED', '#c08cff'); });
+  if (u.m === 'blind') alive().forEach(e => { e.blindT = dur(e); onFoe(e); tag(e, 'BLINDED', '#cfc6b8'); });
+  if (u.m === 'poly') { const fs = alive(), e = fs[Math.floor(Math.random() * fs.length)]; if (!e) return;
+    e.polyT = dur(e); if (e.cast && !e.t.boss) interrupt(e, 'BAA!'); onFoe(e); tag(e, 'POLYMORPHED', '#ffc6ef'); }
+  if (u.m === 'disarm') { if (!tgt) return; tgt.disarmT = dur(tgt); onFoe(tgt); tag(tgt, 'DISARMED', '#ffd21f'); }
+  if (u.m === 'expose') { if (!tgt) return; tgt.exposeT = u.t; tgt.exposeX = u.x; onFoe(tgt); tag(tgt, 'EXPOSED +' + Math.round(u.x * 100) + '%', '#ff9a6b'); }
+  if (u.m === 'track') { const e = alive().sort((a, b) => a.hp - b.hp)[0]; if (!e) return; h.trackT = u.t; h.trackE = e; h.trackX = u.x; onFoe(e); tag(e, 'TRACKED', '#c9e07a'); }
+  if (u.m === 'rewind') { h.transT = u.t; h.transHp = R.hp; hx(); }
+  if (u.m === 'soul') { h.soulT = u.t; hx(); }
+  if (u.m === 'guard') { h.guardT = u.t; hx(); }
+  if (u.m === 'redeem') { h.redeemT = u.t; hx(); }
+  if (u.m === 'tap') { const cost = Math.min(R.hp - 1, Math.round(R.max * .1)); R.hp -= cost; float(HX, HY - 70, '-' + cost, '#c08cff', 18); hx();
+    for (const o of R.abil) if (o !== k) B.cds[o] = Math.max(0, B.cds[o] - 4); }
+}
 function startCast(e) {
   const c = e.t.cast; e.cast = { ...c, el: 0 };
   if (R.m.kick && !B.hero.kicked) { B.hero.kicked = true; interrupt(e, 'KICKED!'); return; }
@@ -614,17 +672,21 @@ function step(dt) {
   const h = B.hero; B.t += dt;
   for (const k in B.cds) B.cds[k] = Math.max(0, B.cds[k] - dt);
   h.buffT = Math.max(0, h.buffT - dt); h.shieldT = Math.max(0, h.shieldT - dt); if (h.shieldT <= 0) h.shield = 0;
+  for (const k of ['evadeT', 'hideT', 'ambT', 'trackT', 'soulT', 'guardT', 'redeemT']) h[k] = Math.max(0, h[k] - dt);
+  if (h.ambT <= 0) h.ambush = 0;
+  if (h.spiritT > 0 && !B.over) { h.spiritT -= dt; heal(R.max * .12 * dt); }
+  if (h.transT > 0 && !B.over) { h.transT -= dt; if (h.transT <= 0 && R.hp < h.transHp) { const x = Math.round(h.transHp - R.hp); R.hp = h.transHp; float(HX, HY - 100, 'TRANSCENDENCE +' + x, '#7fe0c8', 18); playFx('mystic-teleport', 160, 1, HX, HF, HY); } }
   h.lunge = Math.max(0, h.lunge - dt); h.flash = Math.max(0, h.flash - dt); h.animT += dt; if (B.over === 'lose') h.deadT += dt;
   B.pend = B.pend.filter(p => (p.t -= dt) > 0 || (p.f(), false));
   if (!B.over) {
     h.atkT -= dt * R.m.spd * (h.buffT > 0 ? 1.35 : 1);
-    if (h.atkT <= 0) { h.atkT += R.iv; const t = front();
+    if (h.atkT <= 0) { h.atkT += R.iv; const t = h.trackT > 0 && h.trackE && !h.trackE.dead ? h.trackE : front();
       if (t) { const second = R.m.split && alive().filter(e => e !== t)[0];
         const land = () => { hitFoe(t, R.atk, { auto: 1 }); if (second) hitFoe(second, R.atk * R.m.split); };
         if (R.ranged) B.projs.push({ x: HX + 30, y: HY - 10, tx: t.x, ty: t.y, t: 0, dur: .28, c: CLASSES[R.cls].c, s: 5, on: land }); else { h.lunge = .18; B.pend.push({ t: .12, f: land }); }
         if (h.anim === 'idle' || h.anim === 'hit' || h.anim === 'atk') heroAnim('atk', Math.min(.7, R.iv * .85)); } }
     B.summons = B.summons.filter(s => { s.t -= dt; s.a += dt * 2; s.atkT -= dt; if (s.atkT <= 0) { s.atkT = .8; const t = front(); if (t) { const sx = HX - 50 + Math.cos(s.a) * 20, sy = HY - 70 + Math.sin(s.a) * 10;
-      B.projs.push({ x: sx, y: sy, tx: t.x, ty: t.y, t: 0, dur: .25, c: '#fff3c0', s: 4, on: () => hitFoe(t, s.dmg) }); } } return s.t > 0; });
+      B.projs.push({ x: sx, y: sy, tx: t.x, ty: t.y, t: 0, dur: .25, c: '#fff3c0', s: 4, on: () => hitFoe(t, s.dmg, { sum: 1 }) }); } } return s.t > 0; });
     for (const e of B.foes) {
       e.flash = Math.max(0, e.flash - dt); e.lunge = Math.max(0, e.lunge - dt);
       e.animT += dt;
@@ -634,6 +696,9 @@ function step(dt) {
       if (e.t.boss && e.phase === 0 && e.hp < e.max * .5) { e.phase = 1; float(e.x, e.y - e.hh - 20, 'Vorrak calls for backup!', '#ffb36b', 20);
         [[470, 350], [725, 352]].forEach(sl => { const f = spawn('mushroom', sl[0], sl[1], 1, 90); f.atk = 7; f.atkT = 1.4; B.foes.push(f); burst(f.x, f.y, MON.mushroom.c, 20); }); }
       if (e.t.boss && e.phase === 1 && e.hp < e.max * .25) { e.phase = 2; e.iv *= .6; e.t = { ...e.t, cast: { ...e.t.cast, every: 7 } }; float(e.x, e.y - e.hh - 20, 'ENRAGED!', '#ff5a3c', 26); B.shake = .3; }
+      for (const k of ['disarmT', 'blindT', 'exposeT']) if (e[k] > 0) e[k] -= dt;
+      if (e.polyT > 0) { e.polyT -= dt; continue; }
+      if (e.fearT > 0) { e.fearT -= dt; continue; }
       if (e.stun > 0) { e.stun -= dt; continue; }
       if (e.cast) { e.cast.el += dt; if (e.cast.el >= e.cast.dur) resolveCast(e); continue; }
       if (e.t.cast) { e.castT -= dt; if (e.castT <= 0) { startCast(e); continue; } }
@@ -720,6 +785,9 @@ function drawHero(c, t) {
   if (im && im.complete && im.naturalWidth) {
     c.save(); c.imageSmoothingEnabled = false;
     if (h.buffT > 0) { c.shadowColor = '#ffd21f'; c.shadowBlur = 22; }
+    if (h.spiritT > 0) { c.shadowColor = '#fff3c0'; c.shadowBlur = 26; c.globalAlpha = .7; }
+    else if (h.guardT > 0 || h.soulT > 0 || h.redeemT > 0) { c.shadowColor = h.soulT > 0 ? '#c08cff' : '#fff3c0'; c.shadowBlur = 16; }
+    if (h.hideT > 0) c.globalAlpha = .35; else if (h.evadeT > 0) { c.globalAlpha = .6 + Math.sin(B.t * 30) * .15; c.shadowColor = '#8fd0ff'; c.shadowBlur = 18; }
     if (h.flash > 0) c.filter = 'brightness(2.3)';
     c.drawImage(im, f * A.fw, 0, A.fw, A.fh, Math.round(x - (l + r) / 2 * sc), Math.round(HF - b * sc), Math.round(A.fw * sc), Math.round(A.fh * sc));
     c.restore();
@@ -737,6 +805,13 @@ function artFrame(e) {
   if (e.anim === 'attack' || e.anim === 'hit') { const f = Math.floor(e.animT * FPS[e.anim]); if (f < (n[e.anim] || 0)) return [e.anim, f]; e.anim = 'idle'; }
   return ['idle', Math.floor(B.t * FPS.idle + e.x) % n.idle];
 }
+// Polymorph: a small pixel sheep stands in for the enemy (faces left, toward the hero).
+const SHEEP = ['....wwww........', '..wwwwwwww......', '.wwwwwwwwwwkk...', 'wwwwwwwwwwwkkkk.', 'wwwwwwwwwwwkekk.', 'wwwwwwwwwwwkkkk.', '.wwwwwwwwww.kk..', '..wwwwwwww......', '..k.k...k.k.....', '..k.k...k.k.....'];
+function drawSheep(c, x, fy, t) {
+  const p = 5, w = 16 * p, hop = Math.abs(Math.sin(t * 8)) * 6, col = { w: '#f4f0e4', k: '#3a2f2a', e: '#fff' };
+  c.fillStyle = '#0007'; c.beginPath(); c.ellipse(x, fy + 2, 34, 6, 0, 0, 6.28); c.fill();
+  SHEEP.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '.') return; c.fillStyle = col[ch]; c.fillRect(Math.round(x + w / 2 - (i + 1) * p), Math.round(fy - (SHEEP.length - j) * p - hop), p, p); }));
+}
 function drawFoe(c, e, t) {
   const A = ART[e.t.art], deathLen = (A.anims.death || 0) / FPS.death;
   if (e.dead && e.deadT > deathLen + .6) return;
@@ -744,6 +819,8 @@ function drawFoe(c, e, t) {
   const fly = e.t.fly && !e.dead ? Math.sin(t * 4 + e.x) * 6 - 34 : 0, x = e.x - Math.sin(Math.min(1, e.lunge / .2) * 3.14) * 16, top = e.fy + fly - (b - tp) * sc;
   c.fillStyle = '#0007'; c.beginPath(); c.ellipse(e.x, e.fy + 2, (r - l) * sc * .4, 7, 0, 0, 6.28); c.fill();
   c.save(); if (e.dead) c.globalAlpha = Math.max(0, 1 - Math.max(0, e.deadT - deathLen) / .6);
+  if (e.polyT > 0 && !e.dead) { drawSheep(c, x, e.fy, t); c.restore(); return; }
+  if (e.fearT > 0 && !e.dead) c.translate(Math.sin(t * 60) * 3, 0);
   if (im && im.complete && im.naturalWidth) {
     c.imageSmoothingEnabled = false; c.translate(Math.round(x), Math.round(e.fy + fly)); if (A.fr) c.scale(-1, 1);
     if (e.cast) { c.shadowColor = '#ff4a2a'; c.shadowBlur = 26; } else if (e.phase === 2) { c.shadowColor = '#ff2a10'; c.shadowBlur = 14; }
@@ -751,6 +828,8 @@ function drawFoe(c, e, t) {
     c.drawImage(im, f * A.fw, 0, A.fw, A.fh, Math.round(-(l + r) / 2 * sc), Math.round(-b * sc), A.fw * sc, A.fh * sc);
   }
   c.restore();
+  if (!e.dead) { const st = [e.fearT > 0 && ['FEARED', '#c08cff'], e.blindT > 0 && ['BLIND', '#cfc6b8'], e.disarmT > 0 && ['DISARMED', '#ffd21f'], e.exposeT > 0 && ['EXPOSED', '#ff9a6b'], B.hero.trackT > 0 && B.hero.trackE === e && ['TRACKED', '#c9e07a']].filter(Boolean);
+    st.forEach(([txt, col], i) => { c.font = '800 11px Cinzel'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText(txt, e.x, e.fy + 16 + i * 13); c.fillStyle = col; c.fillText(txt, e.x, e.fy + 16 + i * 13); }); }
   if (e.stun > 0 && !e.dead) { c.fillStyle = '#ffd21f'; for (let i = 0; i < 3; i++) { const a = t * 5 + i * 2.1; c.beginPath(); c.arc(x + Math.cos(a) * 24, top - 4 + Math.sin(a) * 6, 4, 0, 6.28); c.fill(); } }
   if (!e.dead && !e.t.boss) { const by = top - 12;
     bar(c, e.x - 36, by, 72, 7, e.hp / e.max, '#d0442c');
@@ -813,7 +892,7 @@ function showSetup() {
   const slot = t => { const k = picks[t];
     if (t > setup.L) return `<div class="exslot off"><b>Level ${t} ability</b><span>Unlocks at level ${t}</span></div>`;
     if (!k) return `<div class="exslot off"><b>Level ${t} ability</b><span>Not chosen yet. Pick it in your Skill Tree.</span></div>`;
-    return `<div class="exslot"><b>${esc(AB[k][2])}</b><span>${KIND_TXT[AB[k][5]]} · Level ${t}</span></div>`; };
+    const u = UTIL[AB[k][2]]; return `<div class="exslot"><b>${esc(AB[k][2])}</b><span>${abTxt(AB[k])} · Level ${t}</span>${u ? `<span style="font-size:13px;color:#a8946c">${esc(u.d)}</span>` : ''}</div>`; };
   view.innerHTML = `<h1 class="h1">The Backlog Bog</h1>
     <p class="sub">Pick a path through five stops, fight with your hero’s abilities, collect gold, and take on <b>Vorrak, the Burnout Demon</b>. Beat him to bank the gold you found to your hero. A run takes about 3 to 5 minutes.</p>
     <div class="panel" style="display:grid;gap:14px">
@@ -850,7 +929,8 @@ if (/[?&]gallery\b/.test(location.search)) setTimeout(() => {
   Object.keys(ART).filter(k => !k.startsWith('h_')).forEach((k, i) => { const A = ART[k], im = IMG[k + '_idle'], sc = MON[Object.keys(MON).find(m => MON[m].art === k)].sc, x = 130 + i * 205, y = k === 'eye' ? 640 : 700;
     c.save(); c.imageSmoothingEnabled = false; c.translate(x, y); if (A.fr) c.scale(-1, 1); c.drawImage(im, 0, 0, A.fw, A.fh, -(A.bb[0] + A.bb[2]) / 2 * sc, -A.bb[3] * sc, A.fw * sc, A.fh * sc); c.restore(); });
 }, 600);
-if (/[?&]boss\b/.test(location.search)) setTimeout(() => { const q = new URLSearchParams(location.search), cls = CLASSES[q.get('cls')] ? q.get('cls') : 'warrior'; setup = { name: 'Test', cls, L: +q.get('lv') || 1, picks: defaultPicks(cls) }; newRun(); enterNode('boss'); }, 700);
+if (/[?&]boss\b/.test(location.search)) setTimeout(() => { const q = new URLSearchParams(location.search), cls = CLASSES[q.get('cls')] ? q.get('cls') : 'warrior'; const picks = defaultPicks(cls); (q.get('ab') || '').split(',').filter(k => AB[cls + '.' + k]).forEach(k => picks[AB[cls + '.' + k][1]] = cls + '.' + k);
+  setup = { name: 'Test', cls, L: +q.get('lv') || 1, picks }; newRun(); enterNode('boss'); }, 700);
 if (/[?&]sim\b/.test(location.search)) setTimeout(() => {
   // A bot plays full runs: it fires abilities on cooldown, saves stuns/shields for wind-ups and heals when low.
   muted = true; const q = new URLSearchParams(location.search), N = +q.get('n') || 40, out = [];
@@ -861,7 +941,9 @@ if (/[?&]sim\b/.test(location.search)) setTimeout(() => {
       const threat = alive().some(e => e.cast);
       for (const k of R.abil) { if (B.cds[k] > 0 || B.over) continue; const kind = AB[k][5];
         if (lazy) { useAbility(k); continue; }
-        if (['stun', 'stunall', 'shield'].includes(kind) ? threat : kind === 'heal' ? R.hp < R.max * .6 : true) useAbility(k); }
+        const u = UTIL[AB[k][2]], hp = R.hp / R.max;
+        if (u ? (u.bot === 'threat' ? alive().some(e => e.cast && e.cast.dur - e.cast.el < (e.t.boss && u.bt != null ? u.bt : u.t) * .9) : u.bot === 'low' ? hp < .5 : u.bot === 'high' ? hp > .7 : u.bot === 'tap' ? hp > .5 && R.abil.some(o => o !== k && B.cds[o] > 2) : true)
+          : ['stun', 'stunall', 'shield'].includes(kind) ? threat : kind === 'heal' ? R.hp < R.max * .6 : true) useAbility(k); }
       step(.05);
     }
   }
