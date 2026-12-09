@@ -12,6 +12,7 @@
 :root{color-scheme:dark;--bg:#1b120b;--parch:#f0e2bf;--ink:#33200f;--gold:#d6a640;--gold2:#f3cf6e;--yel:#ffd21f;--red:#9e2417;--green:#3f7a2a}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+.exslots{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.exslot{background:#00000033;border:1px solid #6b4a2b;border-radius:8px;padding:10px 12px;display:grid;gap:2px}.exslot b{font:700 15px Cinzel,serif;color:var(--gold2)}.exslot span{font-size:14px;color:#cdb68a}.exslot.off b{color:#a08a64}.exslot.off span{color:#8a7656}
 body.embed{background:transparent;min-height:0}body.embed .top{display:none}body.embed .wrap{padding:0 0 24px;max-width:none}
 body{background:var(--bg);background-image:radial-gradient(ellipse at 50% -10%,#4a2e18 0,transparent 60%);color:var(--parch);font:17px/1.5 Alegreya,Georgia,serif;min-height:100vh;overflow-x:clip}
 h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0;text-wrap:balance}
@@ -666,25 +667,27 @@ async function loadMe() {
   catch (e) { return null; }
 }
 function defaultPicks(cls, real) { const o = {}; TIERS.forEach(t => { const r = real && real.find(p => p.tier === t); o[t] = r ? r.key : Object.keys(AB).find(k => AB[k][0] === cls && AB[k][1] === t); }); return o; }
+// The Expedition always uses the signed-in player's own hero: their class, real level and the abilities they chose in their Skill Tree.
 function showSetup() {
-  if (!setup) { const cls = ME && ME.cls && CLASSES[ME.cls] ? ME.cls : 'warrior'; setup = { name: ME ? ME.name : 'Hero', cls, L: ME ? Math.min(10, Math.max(1, ME.L)) : 1, picks: defaultPicks(cls, ME && ME.picks) }; }
-  const C = CLASSES[setup.cls];
-  const tierSel = t => { const opts = Object.keys(AB).filter(k => AB[k][0] === setup.cls && AB[k][1] === t); const off = t > setup.L;
-    return `<label class="f"><span>Level ${t} ability${off ? ' (needs level ' + t + ')' : ''}</span><select data-tier="${t}" ${off ? 'disabled' : ''}>${opts.map(k => `<option value="${k}" ${setup.picks[t] === k ? 'selected' : ''}>${esc(AB[k][2])} — ${KIND_TXT[AB[k][5]]}</option>`).join('')}</select></label>`; };
+  const home = '<a href="../" target="_top" style="color:var(--gold2)">MediaMinded Quest</a>';
+  if (!ME) { view.innerHTML = `<h1 class="h1">The Backlog Bog</h1><div class="panel"><p style="margin:0">Sign in on ${home} to take your hero on an expedition.</p></div>`; return; }
+  if (!ME.cls || !CLASSES[ME.cls]) { view.innerHTML = `<h1 class="h1">The Backlog Bog</h1><div class="panel"><p style="margin:0">Choose your class on the Hero tab first. Your hero goes on the expedition with the abilities you pick there.</p></div>`; return; }
+  const picks = {}; ME.picks.forEach(p => { if (AB[p.key] && AB[p.key][0] === ME.cls) picks[p.tier] = p.key; });
+  setup = { name: ME.name, cls: ME.cls, L: Math.max(1, ME.L), picks };
+  const C = CLASSES[setup.cls], missing = TIERS.filter(t => t <= setup.L && !picks[t]);
+  const slot = t => { const k = picks[t];
+    if (t > setup.L) return `<div class="exslot off"><b>Level ${t} ability</b><span>Unlocks at level ${t}</span></div>`;
+    if (!k) return `<div class="exslot off"><b>Level ${t} ability</b><span>Not chosen yet. Pick it in your Skill Tree.</span></div>`;
+    return `<div class="exslot"><b>${esc(AB[k][2])}</b><span>${KIND_TXT[AB[k][5]]} · Level ${t}</span></div>`; };
   view.innerHTML = `<h1 class="h1">The Backlog Bog</h1>
-    <p class="sub">A playable prototype of the Expedition. Pick a path through five stops, fight with your hero’s abilities, collect gold, and take on <b>Vorrak, the Burnout Demon</b>. A run takes about 3 to 5 minutes.</p>
+    <p class="sub">Pick a path through five stops, fight with your hero’s abilities, collect gold, and take on <b>Vorrak, the Burnout Demon</b>. A run takes about 3 to 5 minutes.</p>
     <div class="panel" style="display:grid;gap:14px">
-      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="pk"><span class="ai" style="--c:${C.c};width:54px;height:54px">${`<svg viewBox="0 0 64 64" style="width:34px;height:34px;fill:#fff"><path d="${C.s}"/></svg>`}</span></span>
-        <div><div class="cz" style="font-size:22px;color:var(--gold2)">${esc(setup.name)}</div><div style="color:#cdb68a">Level ${setup.L} ${C.n} · ${C.role}${ME ? '' : ' · guest (sign in on the main site to use your hero)'}</div></div></div>
-      <p style="margin:0;color:#e0cca0;font-size:15px">${ME && ME.cls ? 'This is your real hero. For testing, you can also try any class, level and abilities below.' : 'Try any class, level and abilities below.'} Abilities you haven’t picked on the site yet are filled in for testing.</p>
-      <div class="grid"><label class="f"><span>Class</span><select data-cls>${Object.entries(CLASSES).map(([k, c]) => `<option value="${k}" ${k === setup.cls ? 'selected' : ''}>${c.n} (${c.role})</option>`).join('')}</select></label>
-        <label class="f"><span>Hero level (for testing)</span><select data-lvl>${[1, 3, 5, 7, 10].map(l => `<option value="${l}" ${l === setup.L ? 'selected' : ''}>Level ${l}${ME && l === Math.min(10, ME.L) ? ' (yours)' : ''}</option>`).join('')}</select></label></div>
-      <div class="grid">${TIERS.map(tierSel).join('')}</div>
+      <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="pk"><span class="ai" style="--c:${C.c};width:54px;height:54px"><svg viewBox="0 0 64 64" style="width:34px;height:34px;fill:#fff"><path d="${C.s}"/></svg></span></span>
+        <div><div class="cz" style="font-size:22px;color:var(--gold2)">${esc(setup.name)}</div><div style="color:#cdb68a">Level ${setup.L} ${C.n} · ${C.role}</div></div></div>
+      <div class="exslots">${TIERS.map(slot).join('')}</div>
+      ${missing.length ? `<p style="margin:0;color:#ffb36b;font-size:15px">You have ${missing.length === 1 ? 'an ability' : missing.length + ' abilities'} waiting. Choose ${missing.length === 1 ? 'it' : 'them'} in your Skill Tree on the Hero tab to bring ${missing.length === 1 ? 'it' : 'them'} along.</p>` : ''}
       <div><button class="btn" type="button" data-begin>Begin the expedition</button></div></div>
-    <p style="color:#a08a64;font-size:14px;margin-top:14px">Tip: try a level 1 run first, then level 5 or 10, to feel how much stronger quests would make you.</p>`;
-  view.querySelector('[data-cls]').onchange = e => { setup.cls = e.target.value; setup.picks = defaultPicks(setup.cls, ME && ME.cls === setup.cls ? ME.picks : null); showSetup(); };
-  view.querySelector('[data-lvl]').onchange = e => { setup.L = +e.target.value; showSetup(); };
-  view.querySelectorAll('[data-tier]').forEach(s => s.onchange = () => setup.picks[+s.dataset.tier] = s.value);
+    <p style="color:#a08a64;font-size:14px;margin-top:14px">Stuck on Vorrak? Finish quests to level up and unlock stronger abilities.</p>`;
   view.querySelector('[data-begin]').onclick = newRun;
 }
 
@@ -712,7 +715,7 @@ if (/[?&]gallery\b/.test(location.search)) setTimeout(() => {
   Object.keys(ART).filter(k => !k.startsWith('h_')).forEach((k, i) => { const A = ART[k], im = IMG[k + '_idle'], sc = MON[Object.keys(MON).find(m => MON[m].art === k)].sc, x = 130 + i * 205, y = k === 'eye' ? 640 : 700;
     c.save(); c.imageSmoothingEnabled = false; c.translate(x, y); if (A.fr) c.scale(-1, 1); c.drawImage(im, 0, 0, A.fw, A.fh, -(A.bb[0] + A.bb[2]) / 2 * sc, -A.bb[3] * sc, A.fw * sc, A.fh * sc); c.restore(); });
 }, 600);
-if (/[?&]boss\b/.test(location.search)) setTimeout(() => { showSetup(); const q = new URLSearchParams(location.search); if (q.get('cls')) { setup.cls = q.get('cls'); setup.picks = defaultPicks(setup.cls); } if (q.get('lv')) setup.L = +q.get('lv'); newRun(); enterNode('boss'); }, 700);
+if (/[?&]boss\b/.test(location.search)) setTimeout(() => { const q = new URLSearchParams(location.search), cls = CLASSES[q.get('cls')] ? q.get('cls') : 'warrior'; setup = { name: 'Test', cls, L: +q.get('lv') || 1, picks: defaultPicks(cls) }; newRun(); enterNode('boss'); }, 700);
 if (/[?&]sim\b/.test(location.search)) setTimeout(() => {
   // A bot plays full runs: it fires abilities on cooldown, saves stuns/shields for wind-ups and heals when low.
   muted = true; const q = new URLSearchParams(location.search), N = +q.get('n') || 40, out = [];
