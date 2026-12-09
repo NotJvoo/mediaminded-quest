@@ -12,6 +12,7 @@
 :root{color-scheme:dark;--bg:#1b120b;--parch:#f0e2bf;--ink:#33200f;--gold:#d6a640;--gold2:#f3cf6e;--yel:#ffd21f;--red:#9e2417;--green:#3f7a2a}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+body.embed{background:transparent;min-height:0}body.embed .top{display:none}body.embed .wrap{padding:0 0 24px;max-width:none}
 body{background:var(--bg);background-image:radial-gradient(ellipse at 50% -10%,#4a2e18 0,transparent 60%);color:var(--parch);font:17px/1.5 Alegreya,Georgia,serif;min-height:100vh;overflow-x:clip}
 h1,h2,h3,.cz{font-family:Cinzel,Georgia,serif;line-height:1.1;margin:0;text-wrap:balance}
 button,select{font:inherit;color:inherit}
@@ -98,10 +99,11 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 </style>
 </head>
 <body>
+<script>if (/[?&]embed/.test(location.search) || window.top !== window) document.body.classList.add('embed');</script>
 <div class="wrap">
   <div class="top"><a class="brand" href="../">MediaMinded <b>Quest</b></a><span class="proto">EXPEDITION PROTOTYPE</span></div>
   <div id="view"></div>
-  <p class="credits">Art by <a href="https://chierit.itch.io/">chierit</a> (CC BY 4.0): Elementals heroes (Metal Bladekeeper, Fire Knight, Wind Hashashin, Water Priestess, Leaf Ranger, Crystal Mauler, Ground Monk) and the bosses Frost Guardian, Minotaur and Demon Slime. Art by <a href="https://luizmelo.itch.io/">LuizMelo</a> (CC0): Monsters Creatures Fantasy, Huntress 2, Wizard Pack, Evil Wizard 2. CC BY art is used under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; frames were cropped and combined into sprite strips.</p>
+  <p class="credits">Art by <a target="_blank" rel="noopener" href="https://chierit.itch.io/">chierit</a> (CC BY 4.0): Elementals heroes (Metal Bladekeeper, Fire Knight, Wind Hashashin, Water Priestess, Leaf Ranger, Crystal Mauler, Ground Monk) and the bosses Frost Guardian, Minotaur and Demon Slime. Art by <a target="_blank" rel="noopener" href="https://luizmelo.itch.io/">LuizMelo</a> (CC0): Monsters Creatures Fantasy, Huntress 2, Wizard Pack, Evil Wizard 2. CC BY art is used under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; frames were cropped and combined into sprite strips.</p>
 </div>
 <script>
 {

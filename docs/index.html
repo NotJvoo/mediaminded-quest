@@ -63,6 +63,7 @@ nav.tabs a.on{color:#2a1405;background:linear-gradient(#ffe48a,#d6a640);border-c
 main{padding-block:24px 60px}
 .h1{font-size:clamp(30px,4.4vw,46px);font-weight:800;color:var(--gold2);text-shadow:0 2px 0 #000}
 .sub{color:#e0cca0;margin:6px 0 20px;max-width:64ch}
+.expframe{display:block;width:100%;min-height:480px;border:0;background:transparent}
 /* quest log */
 .log{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
 .qlist{display:grid;gap:14px;position:sticky;top:96px;max-height:calc(100vh - 120px);overflow:auto;padding:4px}
@@ -392,7 +393,7 @@ async function load(quiet) {
     const prev = S; S = await api('GET', '/state');
     SKEW = new Date(S.now) - Date.now();
     celebrate(prev); notify();
-    if (quiet && (ovOpen || picking || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
+    if (quiet && (ovOpen || picking || location.hash === '#expedition' || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
 }
@@ -492,7 +493,7 @@ function render() {
   if (!S) { app.innerHTML = '<div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div>'; return; }
   if (!S.me.class || picking) return renderPick();
   let v = (location.hash || '#quests').slice(1);
-  if (!['quests', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || (v === 'guild' && !isAdmin())) v = 'quests';
+  if (!['quests', 'expedition', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || (v === 'guild' && !isAdmin())) v = 'quests';
   const pending = S.quests.filter(q => q.status === 'submitted').length + S.reward_claims.filter(c => !c.delivered_at).length * (isAdmin() ? 1 : 0);
   const rwReady = S.rewards.filter(rewardReady).length;
   const mineReady = S.quests.filter(q => claimableByMe(q) || (q.claimed_by === S.me.id && working(q))).length;
@@ -500,15 +501,17 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="lockt ${v === 'shop' ? 'on' : ''}" aria-label="Shop, locked till level 10">${LOCK}Shop<span class="tip" aria-hidden="true">Locked till Lvl 10</span></a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="lockt ${v === 'shop' ? 'on' : ''}" aria-label="Shop, locked till level 10">${LOCK}Shop<span class="tip" aria-hidden="true">Locked till Lvl 10</span></a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
     </div></header><main class="wrap" id="main"></main>`;
   refreshTop();
   const m = document.getElementById('main');
-  m.innerHTML = v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'rewards' ? viewRewards() : v === 'shop' ? viewShop() : v === 'guild' ? viewGuild() : viewQuests();
+  m.innerHTML = v === 'expedition' ? '<iframe id="expframe" class="expframe" src="expedition/?embed" title="Expedition"></iframe>' : v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'rewards' ? viewRewards() : v === 'shop' ? viewShop() : v === 'guild' ? viewGuild() : viewQuests();
   requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
+  const fr = document.getElementById('expframe');   // the Expedition grows to fit its content, so the page scrolls as one
+  if (fr) fr.onload = () => { try { const d = fr.contentDocument, fit = () => fr.style.height = d.documentElement.scrollHeight + 'px'; new ResizeObserver(fit).observe(d.body); fit(); } catch (e) {} };
 }
 function refreshTop() {
   const el = document.getElementById('mebar'); if (!el || !S) return;
