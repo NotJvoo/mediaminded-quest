@@ -104,7 +104,7 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 <div class="wrap">
   <div class="top"><a class="brand" href="../">MediaMinded <b>Quest</b></a><span class="proto">EXPEDITION PROTOTYPE</span></div>
   <div id="view"></div>
-  <p class="credits">Art by <a target="_blank" rel="noopener" href="https://chierit.itch.io/">chierit</a> (CC BY 4.0): Elementals heroes (Metal Bladekeeper, Fire Knight, Wind Hashashin, Water Priestess, Leaf Ranger, Crystal Mauler, Ground Monk) and the bosses Frost Guardian, Minotaur and Demon Slime. Art by <a target="_blank" rel="noopener" href="https://luizmelo.itch.io/">LuizMelo</a> (CC0): Monsters Creatures Fantasy, Huntress 2, Wizard Pack, Evil Wizard 2. CC BY art is used under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; frames were cropped and combined into sprite strips.</p>
+  <p class="credits">Art by <a target="_blank" rel="noopener" href="https://chierit.itch.io/">chierit</a> (CC BY 4.0): Elementals heroes (Metal Bladekeeper, Fire Knight, Wind Hashashin, Water Priestess, Leaf Ranger, Crystal Mauler, Ground Monk) and the bosses Frost Guardian, Minotaur and Demon Slime. Art by <a target="_blank" rel="noopener" href="https://luizmelo.itch.io/">LuizMelo</a> (CC0): Monsters Creatures Fantasy, Huntress 2, Wizard Pack, Evil Wizard 2. CC BY art is used under <a target="_blank" rel="noopener" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>; frames were cropped and combined into sprite strips. Ability effects from <a target="_blank" rel="noopener" href="https://www.scenario.com/explorations/pixel-vfx-forge/">Pixel VFX Forge</a> by Scenario, some recoloured in the game.</p>
 </div>
 <script>
 {
@@ -184,6 +184,119 @@ Object.assign(ART, {"h_warrior":{"anims":{"idle":8,"atk":6,"sp":11,"def":12,"hit
 const IMG = {};
 Object.entries(ART).forEach(([k, a]) => Object.keys(a.anims).forEach(an => { const im = new Image(); im.src = k.startsWith('h_') ? `art/hero_${k.slice(2)}_${an}.png` : `art/${k}_${an}.png`; IMG[k + '_' + an] = im; }));
 const FPS = { idle: 8, attack: 14, hit: 14, death: 12 };
+
+// ---------- ability effects (Pixel VFX Forge sprite sheets in art/fx) ----------
+// fw/fh: frame size · n: frames · fps · a: 'b' = anchored at the feet, 'c' = centred on the body · sc: base scale · hit: frame the damage lands on
+const FXL = {
+  'aether-beam': { fw: 176, fh: 48, n: 16, fps: 18, a: 'c', sc: 2, hit: 2 },
+  'ashen-poof': { fw: 48, fh: 48, n: 14, fps: 16, a: 'c', sc: 3 },
+  'astral-portal': { fw: 64, fh: 64, n: 16, fps: 14, a: 'c', sc: 2.6 },
+  'blight-cloud': { fw: 64, fh: 64, n: 16, fps: 12, a: 'c', sc: 2.4 },
+  'bloom-heal': { fw: 48, fh: 64, n: 20, fps: 16, a: 'b', sc: 2.6 },
+  'cinder-explosion': { fw: 96, fh: 96, n: 18, fps: 18, a: 'c', sc: 2 },
+  'cyclone-slash': { fw: 64, fh: 64, n: 12, fps: 18, a: 'c', sc: 2.6, hit: 2 },
+  'divine-pillar': { fw: 48, fh: 96, n: 20, fps: 16, a: 'b', sc: 2.5, hit: 2 },
+  'eldritch-magic-circle': { fw: 96, fh: 48, n: 24, fps: 16, a: 'b', sc: 1.8 },
+  'ember-meteor': { fw: 96, fh: 96, n: 26, fps: 18, a: 'b', sc: 2.4, hit: 11 },
+  'ember-projectile': { fw: 64, fh: 32, n: 8, fps: 16, a: 'c', sc: 2 },
+  'flux-shield': { fw: 64, fh: 64, n: 16, fps: 14, a: 'c', sc: 2.6 },
+  'flux-slash': { fw: 64, fh: 64, n: 21, fps: 22, a: 'c', sc: 2.6, hit: 4 },
+  'frost-nova': { fw: 64, fh: 64, n: 16, fps: 18, a: 'c', sc: 2.6, hit: 2 },
+  'frozen-spikes': { fw: 64, fh: 64, n: 27, fps: 20, a: 'b', sc: 2.2, hit: 3 },
+  'mystic-teleport': { fw: 48, fh: 80, n: 20, fps: 18, a: 'b', sc: 2.4 },
+  'night-aura': { fw: 96, fh: 112, n: 16, fps: 14, a: 'b', sc: 1.6 },
+  'pulse-charge': { fw: 48, fh: 48, n: 16, fps: 16, a: 'c', sc: 3 },
+  'razor-slash': { fw: 64, fh: 64, n: 12, fps: 20, a: 'c', sc: 2.6, hit: 2 },
+  'sanguine-claw': { fw: 64, fh: 64, n: 12, fps: 20, a: 'c', sc: 2.6, hit: 2 },
+  'shadow-vortex': { fw: 64, fh: 64, n: 16, fps: 14, a: 'c', sc: 2.4, hit: 3 },
+  'static-impact': { fw: 48, fh: 48, n: 10, fps: 18, a: 'c', sc: 3, hit: 1 },
+  'stone-ground-slam': { fw: 96, fh: 64, n: 18, fps: 18, a: 'b', sc: 2, hit: 3 },
+  'storm-strike': { fw: 64, fh: 96, n: 16, fps: 18, a: 'b', sc: 2.4, hit: 2 },
+};
+Object.keys(FXL).forEach(k => { const im = new Image(); im.src = `art/fx/${k}.png`; IMG['fx_' + k] = im; });
+// Hues (degrees) recolour an effect to fit the class or school: holy 45, nature 105, jade 160, frost 205, shadow 280, blood 0.
+const H_HOLY = 45, H_NATURE = 105, H_JADE = 160, H_FROST = 205, H_SHADOW = 280, H_BLOOD = 0, H_EARTH = 30, H_STEEL = 215;
+// Ability name -> [effect, hue (null keeps the original colours), size, how it travels, impact effect]
+// Travel: 'proj' flies from the hero then plays the impact effect; 'beam' stretches from hero to target. Otherwise effects play
+// on the target (single-target), on every enemy (aoe / stun all), on the hero (heal / shield / buff), or beside the hero (summon).
+const AFX = {
+  // druid
+  'Rejuvenation': ['bloom-heal', null, 1], 'Bear Form': ['flux-shield', H_EARTH, 1], 'Entangling Roots': ['frozen-spikes', H_NATURE, 1],
+  'Starfall': ['ember-meteor', H_FROST, 1], 'Tranquility': ['bloom-heal', null, 1.3], 'Cat Form': ['pulse-charge', H_NATURE, 1],
+  'Convoke the Spirits': ['divine-pillar', H_NATURE, 1], 'Force of Nature': ['eldritch-magic-circle', H_NATURE, 1], 'Incarnation': ['night-aura', H_NATURE, 1],
+  // mage
+  'Fireball': ['ember-projectile', null, 1, 'proj', 'cinder-explosion'], 'Frost Nova': ['frost-nova', null, 1], 'Arcane Intellect': ['pulse-charge', 250, 1],
+  'Blink': ['mystic-teleport', H_FROST, 1], 'Pyroblast': ['ember-projectile', null, 1.6, 'proj', 'cinder-explosion'], 'Polymorph': ['ashen-poof', 320, 1],
+  'Meteor': ['ember-meteor', null, 1.2], 'Time Warp': ['astral-portal', H_FROST, 1], 'Ice Block': ['flux-shield', H_FROST, 1],
+  // monk
+  'Roll': ['ashen-poof', null, 1], 'Tiger Palm': ['static-impact', H_HOLY, 1], 'Soothing Mist': ['bloom-heal', H_JADE, 1],
+  'Fists of Fury': ['static-impact', H_HOLY, 1.1], 'Transcendence': ['mystic-teleport', H_JADE, 1], 'Touch of Death': ['night-aura', H_SHADOW, 1],
+  'Storm, Earth, and Fire': ['pulse-charge', H_EARTH, 1], 'Revival': ['bloom-heal', H_JADE, 1.3], 'Invoke the Ox': ['eldritch-magic-circle', H_JADE, 1],
+  // paladin
+  'Divine Shield': ['flux-shield', H_HOLY, 1], 'Hammer of Justice': ['static-impact', H_HOLY, 1.2], 'Lay on Hands': ['divine-pillar', null, 1.1],
+  'Consecration': ['eldritch-magic-circle', H_HOLY, 1], 'Blessing of Protection': ['flux-shield', H_HOLY, 1], 'Avenging Wrath': ['pulse-charge', H_HOLY, 1.2],
+  'Ashbringer': ['divine-pillar', null, 1.4], 'Divine Storm': ['cyclone-slash', H_HOLY, 1], 'Guardian of Kings': ['flux-shield', H_HOLY, 1.2],
+  // priest
+  'Flash Heal': ['divine-pillar', null, 1], 'Power Word: Shield': ['flux-shield', H_HOLY, 1], 'Holy Fire': ['divine-pillar', null, 1],
+  'Prayer of Mending': ['bloom-heal', null, 1], 'Guardian Spirit': ['mystic-teleport', H_HOLY, 1], 'Mind Vision': ['shadow-vortex', null, 1],
+  'Divine Hymn': ['divine-pillar', null, 1.3], 'Spirit of Redemption': ['mystic-teleport', H_HOLY, 1.2], 'Mass Dispel': ['frost-nova', H_HOLY, 1],
+  // ranger
+  'Hunter’s Mark': ['pulse-charge', H_BLOOD, 1], 'Track Prey': ['blight-cloud', null, 1], 'Animal Companion': ['eldritch-magic-circle', H_NATURE, 1],
+  'Multi-Shot': ['static-impact', H_EARTH, 1], 'Aimed Shot': ['aether-beam', H_HOLY, 1, 'beam', 'static-impact'], 'Camouflage': ['ashen-poof', H_NATURE, 1],
+  'Volley': ['frozen-spikes', H_EARTH, 1], 'Trueshot': ['pulse-charge', H_HOLY, 1], 'Call of the Wild': ['eldritch-magic-circle', H_EARTH, 1],
+  // rogue
+  'Stealth': ['ashen-poof', null, 1], 'Backstab': ['sanguine-claw', null, 1], 'Pick Lock': ['static-impact', H_HOLY, 1],
+  'Vanish': ['ashen-poof', null, 1.2], 'Cheap Shot': ['static-impact', null, 1], 'Blade Flurry': ['razor-slash', null, 1],
+  'Shadow Dance': ['night-aura', null, 1], 'Death Mark': ['shadow-vortex', H_BLOOD, 1], 'Smoke Bomb': ['ashen-poof', null, 1.6],
+  // shaman
+  'Chain Lightning': ['storm-strike', null, 1], 'Healing Stream Totem': ['bloom-heal', H_FROST, 1], 'Ghost Wolf': ['pulse-charge', 190, 1],
+  'Bloodlust': ['pulse-charge', H_BLOOD, 1.2], 'Earth Shield': ['flux-shield', H_EARTH, 1], 'Thunderstorm': ['storm-strike', null, 1.1],
+  'Ascendance': ['night-aura', H_FROST, 1], 'Earth Elemental': ['stone-ground-slam', null, 1], 'Spirit Link Totem': ['bloom-heal', 260, 1],
+  // warlock
+  'Shadow Bolt': ['ember-projectile', H_SHADOW, 1, 'proj', 'cinder-explosion'], 'Summon Imp': ['eldritch-magic-circle', null, 1], 'Life Tap': ['bloom-heal', H_SHADOW, 1],
+  'Fear': ['night-aura', null, 1], 'Soulstone': ['flux-shield', H_SHADOW, 1], 'Rain of Fire': ['ember-meteor', null, 1],
+  'Summon Infernal': ['ember-meteor', null, 1.2], 'Demonic Gateway': ['astral-portal', null, 1], 'Dark Soul': ['night-aura', null, 1.2],
+  // warrior
+  'Shield Wall': ['flux-shield', H_STEEL, 1], 'Charge': ['stone-ground-slam', null, 1], 'Battle Shout': ['pulse-charge', H_EARTH, 1],
+  'Execute': ['flux-slash', H_BLOOD, 1.2], 'Last Stand': ['divine-pillar', H_BLOOD, 1], 'Whirlwind': ['cyclone-slash', H_STEEL, 1],
+  'Avatar': ['night-aura', H_BLOOD, 1], 'Ravager': ['flux-slash', H_STEEL, 1], 'Rallying Cry': ['bloom-heal', null, 1.1],
+};
+const FX_DEFAULT = { nuke: ['static-impact', null, 1.2], execute: ['flux-slash', H_BLOOD, 1], stun: ['static-impact', null, 1], dot: ['blight-cloud', null, 1], aoe: ['cinder-explosion', null, 1], stunall: ['frost-nova', null, 1], shield: ['flux-shield', null, 1], heal: ['bloom-heal', null, 1], buff: ['pulse-charge', null, 1], summon: ['eldritch-magic-circle', null, 1] };
+// Recolour once per effect + hue and cache it: keeps each pixel's brightness and saturation, swaps its hue.
+const FXC = {};
+function fxImg(k, hue) {
+  const im = IMG['fx_' + k]; if (!im || !im.complete || !im.naturalWidth) return null;
+  if (hue == null) return im;
+  const key = k + '@' + hue; if (FXC[key]) return FXC[key];
+  const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight; const c = cv.getContext('2d'); c.drawImage(im, 0, 0);
+  const d = c.getImageData(0, 0, cv.width, cv.height), p = d.data, H = hue / 360;
+  const h2r = (p, q, t) => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  for (let i = 0; i < p.length; i += 4) { if (!p[i + 3]) continue;
+    const r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    let s = mx === mn ? 0 : l > .5 ? (mx - mn) / (2 - mx - mn) : (mx - mn) / (mx + mn);
+    if (l > .92) continue;                                  // keep white-hot highlights white
+    if (l > .12 && l < .85) s = Math.max(s, .45);          // give grey effects (smoke) some of the new colour
+    const q = l < .5 ? l * (1 + s) : l + s - l * s, pp = 2 * l - q;
+    p[i] = h2r(pp, q, H + 1 / 3) * 255; p[i + 1] = h2r(pp, q, H) * 255; p[i + 2] = h2r(pp, q, H - 1 / 3) * 255; }
+  c.putImageData(d, 0, 0); return FXC[key] = cv;
+}
+// Start an effect; returns the delay (seconds) until its impact frame.
+function playFx(k, hue, sc, x, feet, mid, extra) {
+  const F = FXL[k]; if (!F) return 0;
+  B.vfx.push({ k, hue, sc: F.sc * (sc || 1), x, y: F.a === 'b' ? feet : mid, t: 0, ...(extra || {}) });
+  return (F.hit || 0) / F.fps;
+}
+function drawVfx(c) {
+  c.save(); c.imageSmoothingEnabled = false;
+  B.vfx.forEach(v => { const F = FXL[v.k], im = fxImg(v.k, v.hue); if (!im) return; const f = Math.min(F.n - 1, Math.floor(v.t * F.fps));
+    if (v.beam) { const len = Math.max(40, v.tx - v.x), sy = F.fh * v.sc;      // stretch the beam from the hero to the target
+      c.drawImage(im, f * F.fw, 0, F.fw, F.fh, Math.round(v.x), Math.round(v.y - sy / 2), Math.round(len), Math.round(sy)); return; }
+    const w = F.fw * v.sc, h = F.fh * v.sc;
+    if (v.ang) { c.save(); c.translate(v.x, v.y); c.rotate(v.ang); c.drawImage(im, f * F.fw, 0, F.fw, F.fh, Math.round(-w / 2), Math.round(-h / 2), Math.round(w), Math.round(h)); c.restore(); return; }
+    c.drawImage(im, f * F.fw, 0, F.fw, F.fh, Math.round(v.x - w / 2), Math.round(F.a === 'b' ? v.y - h : v.y - h / 2), Math.round(w), Math.round(h)); });
+  c.restore();
+}
+
 
 // ---------- sprites: our own procedural pixel art, auto-outlined ----------
 const SKIN = '#e9b48c', STEEL = '#d5dbe2', WOOD = '#7a4f2a', GOLD = '#e8b84a', DARK = '#1d120a', BONE = '#ece0c2', LEATHER = '#4a2e18';
@@ -392,7 +505,7 @@ function startBattle(n) {
   else { const cnt = d === 1 ? 2 : d === 2 ? pick([2, 3]) : 3; const slots = [[560, 330], [665, 300], [715, 352]];
     foes = Array.from({ length: cnt }, (_, i) => mk(pick(d === 1 ? ['mushroom', 'eye'] : ['mushroom', 'eye', 'goblin', 'skeleton']), slots[i])); }
   B = { node: n, foes, t: 0, over: null, overT: 0, hero: { atkT: .5, stun: 0, shield: 0, shieldT: 0, buffT: 0, buffAmt: 0, lunge: 0, momo: 0, opened: false, wind: false, kicked: false, flash: 0, anim: 'idle', animT: 0, animFps: 10, deadT: 0 },
-    cds: Object.fromEntries(R.abil.map(k => [k, 0])), summons: [], fx: [], floats: [], projs: [], pend: [], shake: 0, slamHits: 0, warned: false, gold: 0 };
+    cds: Object.fromEntries(R.abil.map(k => [k, 0])), summons: [], fx: [], vfx: [], floats: [], projs: [], pend: [], shake: 0, slamHits: 0, warned: false, gold: 0 };
   const C = CLASSES[R.cls];
   view.innerHTML = `${hud(true)}<div class="stage"><canvas id="cv" width="${W}" height="${H}" aria-label="Battle"></canvas>
       <div class="ctrls"><button type="button" data-speed>${speed}x speed</button><button type="button" data-pause>${paused ? 'Resume' : 'Pause'}</button><button type="button" data-mute>${muted ? 'Sound off' : 'Sound on'}</button></div></div>
@@ -462,24 +575,29 @@ function useAbility(k) {
   B.cds[k] = CD[tier] * R.m.cdr; snd('ab'); if (R.m.momo) h.momo++;
   heroAnim(kind === 'shield' ? 'def' : kind === 'heal' ? 'heal' : 'sp', kind === 'shield' ? .8 : 1.1);
   float(HX, HY - 120, a[2], C.c, 17);
-  const tgt = priority();
+  const tgt = priority(), fx = AFX[a[2]] || FX_DEFAULT[kind], hx = (s) => playFx(fx[0], fx[1], (fx[2] || 1) * (s || 1), HX, HF, HY);
   if (kind === 'nuke' || kind === 'execute' || kind === 'stun' || kind === 'dot') {
     if (!tgt) return;
     const col = kind === 'dot' ? '#b77cff' : kind === 'stun' ? '#8fd0ff' : C.c;
-    const land = () => { if (tgt.dead) return; burst(tgt.x, tgt.y, col, 18);
+    const land = () => { if (tgt.dead) return; burst(tgt.x, tgt.y, col, 8);
       if (kind === 'nuke') hitFoe(tgt, R.atk * 6.5 * m);
       if (kind === 'execute') { const low = tgt.hp / tgt.max < .35; hitFoe(tgt, R.atk * 3 * m * (low ? 2.5 : 1)); if (low) float(tgt.x, tgt.y - 90, 'EXECUTE!', '#ff6b52', 20); }
       if (kind === 'stun') { hitFoe(tgt, R.atk * 1.8 * m); stun(tgt, 3); }
       if (kind === 'dot') tgt.dots.push({ dps: R.atk * 8 * m / 6, t: 6, acc: 0 }); };
-    if (R.ranged || kind === 'dot') B.projs.push({ x: HX + 30, y: HY - 10, tx: tgt.x, ty: tgt.y, t: 0, dur: .32, c: col, s: 9, on: land });
-    else { h.lunge = .2; B.pend.push({ t: .25, f: land }); }
+    const [fk, hue, fsc, how, imp] = fx;
+    if (how === 'proj') B.projs.push({ x: HX + 30, y: HY - 10, tx: tgt.x, ty: tgt.y, t: 0, dur: .4, fx: { k: fk, hue, sc: fsc }, on: () => { if (!tgt.dead) playFx(imp, hue, fsc, tgt.x, tgt.fy, tgt.y); land(); } });
+    else if (how === 'beam') { B.vfx.push({ k: fk, hue, sc: FXL[fk].sc * fsc, x: HX + 30, y: HY - 10, tx: tgt.x, t: 0, beam: true });
+      B.pend.push({ t: .3, f: () => { if (!tgt.dead) playFx(imp, hue, 1, tgt.x, tgt.fy, tgt.y); land(); } }); }
+    else { if (!R.ranged) h.lunge = .2; B.pend.push({ t: .25, f: () => { if (tgt.dead) return; B.pend.push({ t: playFx(fk, hue, fsc, tgt.x, tgt.fy, tgt.y), f: land }); } }); }
   }
-  if (kind === 'aoe') { const fs = alive(); const mx = fs.reduce((s, e) => s + e.x, 0) / (fs.length || 1); ring(mx, 255, C.c, 190, .55); fs.forEach(e => { burst(e.x, e.y, C.c, 10); hitFoe(e, R.atk * (fs.length > 1 ? 2.8 : 5.5) * m); }); }
-  if (kind === 'stunall') { ring(560, 255, '#8fd0ff', 260, .6); alive().forEach(e => { burst(e.x, e.y, '#8fd0ff', 10); hitFoe(e, R.atk * .6 * m); stun(e, 2); }); }
-  if (kind === 'shield') { h.shield = R.max * .2 * m; h.shieldT = 6; ring(HX, HY, '#8fd0ff', 70, .4); if (R.m.bulwark) heal(R.max * .2); }
-  if (kind === 'heal') { const x = Math.round(Math.min(R.max - R.hp, R.max * .18 * m)); heal(R.max * .18 * m); float(HX, HY - 90, '+' + x, '#7fd65a', 22); for (let i = 0; i < 16; i++) B.fx.push({ k: 'p', x: HX + rnd(-30, 30), y: HY + rnd(0, 30), vx: 0, vy: rnd(-90, -40), life: rnd(.6, 1), c: '#7fd65a', s: rnd(3, 5), plus: 1 }); }
-  if (kind === 'buff') { h.buffT = 7; h.buffAmt = .6 * Math.sqrt(m); ring(HX, HY, '#ffd21f', 90, .5); burst(HX, HY, '#ffd21f', 20); }
-  if (kind === 'summon') { B.summons.push({ name: a[2], t: 10, atkT: .3, dmg: R.atk * .55 * m, a: rnd(0, 6.28) }); burst(HX - 40, HY - 60, C.c, 22); }
+  // area hits: the effect plays on every enemy and each one takes damage on the effect's impact frame
+  if (kind === 'aoe') { const fs = alive(), dmg = R.atk * (fs.length > 1 ? 2.8 : 5.5) * m; fs.forEach((e, i) => { const d = playFx(fx[0], fx[1], fx[2], e.x + rnd(-6, 6), e.fy, e.y);
+    B.pend.push({ t: d + i * .04, f: () => { if (!e.dead) { burst(e.x, e.y, C.c, 6); hitFoe(e, dmg); } } }); }); }
+  if (kind === 'stunall') { alive().forEach(e => { const d = playFx(fx[0], fx[1], fx[2], e.x, e.fy, e.y); B.pend.push({ t: Math.min(d, .15), f: () => { if (!e.dead) { hitFoe(e, R.atk * .6 * m); stun(e, 2); } } }); }); }
+  if (kind === 'shield') { h.shield = R.max * .2 * m; h.shieldT = 6; hx(); if (R.m.bulwark) heal(R.max * .2); }
+  if (kind === 'heal') { const x = Math.round(Math.min(R.max - R.hp, R.max * .18 * m)); heal(R.max * .18 * m); float(HX, HY - 90, '+' + x, '#7fd65a', 22); hx(); }
+  if (kind === 'buff') { h.buffT = 7; h.buffAmt = .6 * Math.sqrt(m); hx(); }
+  if (kind === 'summon') { B.summons.push({ name: a[2], t: 10, atkT: .3, dmg: R.atk * .55 * m, a: rnd(0, 6.28) }); playFx(fx[0], fx[1], fx[2], HX - 62, HF - 4, HY - 60); }
   syncBar();
 }
 function startCast(e) {
@@ -528,6 +646,7 @@ function step(dt) {
     if (B.overT > (B.over === 'win' && B.node.type === 'boss' ? 2.4 : B.over === 'lose' ? 2 : 1.1)) { const o = B.over; B.over = 'done'; finishBattle(o); return; }
   }
   B.projs = B.projs.filter(p => { p.t += dt; if (p.t >= p.dur) { p.on(); return false; } return true; });
+  B.vfx = B.vfx.filter(v => (v.t += dt) < FXL[v.k].n / FXL[v.k].fps);
   B.fx = B.fx.filter(f => { f.life -= dt; if (f.k === 'p') { f.x += f.vx * dt; f.y += f.vy * dt; if (!f.plus) f.vy += 300 * dt; } if (f.k === 'r') f.r += (f.max - f.r) * Math.min(1, dt * 9); return f.life > 0; });
   B.floats = B.floats.filter(f => { f.life -= dt; f.y -= 40 * dt; return f.life > 0; });
   B.shake = Math.max(0, B.shake - dt);
@@ -573,8 +692,11 @@ function draw() {
     drawSpr(c, S, x, y + 18, 3, { glow: CLASSES[R.cls].c, blur: 14 }); c.fillStyle = '#fff'; c.font = '700 10px Cinzel'; c.textAlign = 'center'; c.fillText(s.name, x, y - 22); });
   drawHero(c, t);
   B.foes.slice().sort((a, b) => a.fy - b.fy).forEach(e => drawFoe(c, e, t));
-  B.projs.forEach(p => { const k = p.t / p.dur, x = p.x + (p.tx - p.x) * k, y = p.y + (p.ty - p.y) * k - Math.sin(k * 3.14) * 30;
+  B.projs.forEach(p => { const k = p.t / p.dur, arc = p.fx ? 14 : 30, x = p.x + (p.tx - p.x) * k, y = p.y + (p.ty - p.y) * k - Math.sin(k * 3.14) * arc;
+    if (p.fx) { const F = FXL[p.fx.k], im = fxImg(p.fx.k, p.fx.hue), sc = F.sc * (p.fx.sc || 1), ang = Math.atan2(p.ty - p.y - Math.cos(k * 3.14) * arc * 3.14, p.tx - p.x);
+      if (im) { c.save(); c.imageSmoothingEnabled = false; c.translate(x, y); c.rotate(ang); c.drawImage(im, (Math.floor(p.t * F.fps) % F.n) * F.fw, 0, F.fw, F.fh, -F.fw * sc / 2, -F.fh * sc / 2, F.fw * sc, F.fh * sc); c.restore(); } return; }
     c.fillStyle = p.c; c.shadowColor = p.c; c.shadowBlur = 14; c.beginPath(); c.arc(x, y, p.s, 0, 6.28); c.fill(); c.shadowBlur = 0; });
+  drawVfx(c);
   B.fx.forEach(f => { c.globalAlpha = Math.max(0, Math.min(1, f.life * 2));
     if (f.k === 'p') { c.fillStyle = f.c; if (f.plus) { c.fillRect(f.x - f.s, f.y - 1, f.s * 2, 2.5); c.fillRect(f.x - 1, f.y - f.s, 2.5, f.s * 2); } else c.fillRect(f.x, f.y, f.s, f.s); }
     else { c.strokeStyle = f.c; c.lineWidth = 6 * (f.life / f.l0); c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.28); c.stroke(); } });

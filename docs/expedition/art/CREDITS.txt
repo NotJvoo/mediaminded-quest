@@ -29,3 +29,8 @@ hero_warrior_*, hero_paladin_*, hero_rogue_*, hero_priest_*, hero_druid_*, hero_
 hero_ranger_*   "Huntress 2" by LuizMelo - https://luizmelo.itch.io/huntress-2 (CC0)
 hero_mage_*     "Wizard Pack" by LuizMelo - https://luizmelo.itch.io/wizard-pack (CC0)
 hero_warlock_*  "EVil Wizard 2" by LuizMelo - https://luizmelo.itch.io/evil-wizard-2 (CC0)
+
+fx/*.png        Ability effect sprite sheets from "Pixel VFX Forge" by Scenario
+                https://www.scenario.com/explorations/pixel-vfx-forge/
+                Downloaded as offered (PNG, one row of frames). No license is stated on the page.
+                Some effects are recoloured in the browser at run time.
