@@ -18,3 +18,14 @@ mino_*
   "Boss: Minotaur" (free version) by chierit - https://chierit.itch.io/boss-minotaur
   License: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
   Changes: individual frames combined into one horizontal strip per animation.
+
+hero_warrior_*, hero_paladin_*, hero_rogue_*, hero_priest_*, hero_druid_*, hero_shaman_*, hero_monk_*
+  chierit "Elementals" series, free versions: Metal Bladekeeper (warrior), Fire Knight (paladin),
+  Wind Hashashin (rogue), Water Priestess (priest), Leaf Ranger (druid), Crystal Mauler (shaman),
+  Ground Monk (monk) - https://chierit.itch.io/
+  License: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+  Changes: frames cropped and combined into one horizontal strip per animation.
+
+hero_ranger_*   "Huntress 2" by LuizMelo - https://luizmelo.itch.io/huntress-2 (CC0)
+hero_mage_*     "Wizard Pack" by LuizMelo - https://luizmelo.itch.io/wizard-pack (CC0)
+hero_warlock_*  "EVil Wizard 2" by LuizMelo - https://luizmelo.itch.io/evil-wizard-2 (CC0)
