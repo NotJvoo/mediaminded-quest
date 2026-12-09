@@ -257,6 +257,8 @@ nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
 .ab .ai svg{width:26px;height:26px;fill:#fff;filter:drop-shadow(0 1px 0 #0008)}
 .ab b{grid-column:2;align-self:end;font:800 15px Cinzel,serif;color:var(--gold2);line-height:1.15}
 .ab span{font-size:14px;color:#d9c49a;line-height:1.35;grid-column:2}
+.ab span.fx{grid-column:1 / -1;margin-top:6px;padding-top:7px;border-top:1px solid #5c402780;font-size:13.5px;color:#f1dfb4}
+.ab span.fx i{display:block;font:800 10.5px Cinzel,serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-style:normal;margin-bottom:2px}
 .ab.avail{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold2),0 0 22px #ffb30033;animation:glow 2.4s ease-in-out infinite}
 .ab.picked{border-color:var(--gold2);background:linear-gradient(color-mix(in srgb,var(--c) 30%,#2e1d11),#20140b);box-shadow:0 0 0 2px var(--gold2),0 0 26px color-mix(in srgb,var(--c) 50%,transparent)}
 .ab.picked::after{content:"Learned";position:absolute;top:-9px;right:10px;background:var(--gold2);color:#2a1405;font:800 11px Cinzel,serif;padding:2px 8px;border-radius:10px;border:1px solid #000}
@@ -284,6 +286,7 @@ nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
 </head>
 <body>
 <div id="app"><div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div></div>
+<script src="expedition/skills.js"></script>
 <script>
 {
 const API = 'https://br-delicate-truth-be1xby56-api.compute.c-9.us-east-2.aws.neon.tech';
@@ -664,8 +667,8 @@ function skillTree(p) {
       `<div class="ab mystery" aria-label="Hidden ability. Unlock level ${tiers[i - 1]} to view."><span class="lk">${LOCK.replace('class="lockico"', '')}</span><b>???</b><span>Unlock level ${tiers[i - 1]} to view</span></div>`).join('')
       : S.abilities.filter(a => a.class === p.class && a.tier === t).map(a => {
       const cls = pick ? (pick.key === a.key ? 'picked' : 'dim') : open ? 'avail' : '';
-      return `<button type="button" class="ab ${cls}" style="--c:${C.c}" ${open ? `data-learn="${esc(a.key)}"` : 'disabled'} aria-label="${esc(a.name)}: ${esc(a.detail)}${pick && pick.key === a.key ? ' (learned)' : ''}">
-        <span class="ai">${icon(a.icon)}</span><b>${esc(a.name)}</b><span>${esc(a.detail)}</span></button>`; }).join('');
+      return `<button type="button" class="ab ${cls}" style="--c:${C.c}" ${open ? `data-learn="${esc(a.key)}"` : 'disabled'} aria-label="${esc(a.name)}: ${esc(a.detail)} In battle: ${esc(SKILLS.effect(a.key))}${pick && pick.key === a.key ? ' (learned)' : ''}">
+        <span class="ai">${icon(a.icon)}</span><b>${esc(a.name)}</b><span>${esc(a.detail)}</span>${SKILLS.effect(a.key) ? `<span class="fx"><i>In battle</i>${esc(SKILLS.effect(a.key))}</span>` : ''}</button>`; }).join('');
     const note = pick ? '' : hidden ? `<p class="tnote">${LOCK} Reach level ${tiers[i - 1]} to see these abilities. They unlock at level ${t}.</p>` : open ? `<p class="tnote">Choose one. Your choice is permanent for your ${esc(C.n)}.</p>`
       : locked ? `<p class="tnote">${LOCK} Unlocks at level ${t} (${fmt(need(t) - p.xp)} XP to go)</p>` : `<p class="tnote">Learn your level ${tiers[i - 1]} ability first.</p>`;
     const nextLocked = i < tiers.length - 1 && L < tiers[i + 1];
