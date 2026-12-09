@@ -236,6 +236,152 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 nav.tabs a.lockt{position:relative;color:#a08a64}
 nav.tabs a.lockt .tip{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);background:#140c06;border:2px solid var(--gold);color:var(--gold2);font:700 13px Cinzel,serif;padding:6px 10px;border-radius:6px;white-space:nowrap;box-shadow:0 6px 18px #000a;opacity:0;pointer-events:none;transition:opacity .15s;z-index:30}
 nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
+/* ---------- shop: casino, loot boxes, armory ---------- */
+.r-common{--rc:#b4b4b4}.r-uncommon{--rc:#1eff00}.r-rare{--rc:#2f8dff}.r-epic{--rc:#b65cff}.r-legendary{--rc:#ff8000}.r-radiant{--rc:#ffffff}.r-mystique{--rc:#ff2a2a}
+.rt{color:var(--rc);font-weight:800}
+.r-radiant .rt,.rt.r-radiant{background:linear-gradient(100deg,#fff 20%,#bfe3ff 35%,#fff 50%,#ffe9b0 65%,#fff 80%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 2.4s linear infinite;text-shadow:none;filter:drop-shadow(0 0 6px #ffffffaa)}
+.r-mystique .rt,.rt.r-mystique{text-shadow:0 0 10px #ff2a2a99;animation:mystic 1.6s ease-in-out infinite}
+@keyframes shine{to{background-position:-250% 0}}
+@keyframes mystic{50%{text-shadow:0 0 18px #ff2a2aee,0 0 4px #ff9a9a}}
+.fxc{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:68}
+.flash{position:fixed;inset:0;z-index:66;pointer-events:none;background:var(--fc);animation:flash .8s ease-out forwards}
+@keyframes flash{from{opacity:var(--fo)}to{opacity:0}}
+.bloodv{position:fixed;inset:0;z-index:67;pointer-events:none;background:radial-gradient(circle,transparent 30%,#b00000d9);animation:bloodv 2.2s ease-out forwards}
+@keyframes bloodv{0%{opacity:0}12%{opacity:1}35%{opacity:.5}50%{opacity:1}100%{opacity:0}}
+.quake{animation:quake .45s}.quake2{animation:quake2 .9s}
+@keyframes quake{20%{transform:translate(-5px,3px)}40%{transform:translate(5px,-3px)}60%{transform:translate(-3px,-2px)}80%{transform:translate(3px,2px)}}
+@keyframes quake2{10%{transform:translate(-12px,6px) rotate(-1deg)}20%{transform:translate(12px,-8px) rotate(1deg)}30%{transform:translate(-10px,-6px)}40%{transform:translate(10px,8px)}55%{transform:translate(-6px,4px)}70%{transform:translate(5px,-3px)}85%{transform:translate(-2px,2px)}}
+/* the cabinet */
+.casino{position:relative;margin:6px auto 30px;max-width:640px;padding:14px clamp(14px,4vw,30px) 16px;border-radius:24px;text-align:center;background:radial-gradient(ellipse at 50% 0%,#8a1d1d,#3a0909 60%,#1f0505);border:5px solid var(--gold);box-shadow:0 0 0 4px #2a1405,0 18px 50px #000,inset 0 0 40px #0009,0 0 70px -6px var(--glow,#ffb30033);transition:box-shadow .12s}
+.casino .lights{display:flex;justify-content:space-between;padding:0 4px}
+.casino .lights i{width:11px;height:11px;border-radius:50%;background:#5a3a10;animation:chase 1.2s steps(1) infinite}
+.casino .lights i:nth-child(3n+1){animation-delay:-.4s}.casino .lights i:nth-child(3n+2){animation-delay:-.8s}
+@keyframes chase{0%{background:#ffd21f;box-shadow:0 0 10px #ffd21f}33%{background:#5a3a10;box-shadow:none}}
+.casino.go .lights i{animation-duration:.3s}.casino.go .lights i:nth-child(3n+1){animation-delay:-.1s}.casino.go .lights i:nth-child(3n+2){animation-delay:-.2s}
+.casino.tense{animation:tense .45s ease-in-out infinite}
+@keyframes tense{50%{transform:scale(1.015)}}
+.casino .marq{font:900 clamp(24px,5.5vw,38px) Cinzel,serif;margin:8px 0 10px;background:linear-gradient(#fff6c0,#ffd21f 45%,#c27a00);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000) drop-shadow(0 0 14px #ff9d0088);letter-spacing:.05em}
+.mach{position:relative}
+.reels{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:10px 12px 12px;border-radius:16px;background:#140505;border:3px solid #2a1405;box-shadow:inset 0 0 20px #000}
+.reelw{display:grid;gap:6px}.reelw small{font:700 12px Cinzel,serif;color:#e8c98a;letter-spacing:.12em;text-transform:uppercase}
+.win{position:relative;height:126px;overflow:hidden;border-radius:10px;background:linear-gradient(90deg,#cdb27a,#fff8e6 28%,#fff8e6 72%,#cdb27a);border:3px solid #000}
+.win::after{content:'';position:absolute;inset:0;background:linear-gradient(#000d,#0000 30%,#0000 70%,#000d);pointer-events:none;z-index:2}
+.win::before{content:'';position:absolute;left:0;right:0;top:50%;border-top:2px solid #c0181855;z-index:3;pointer-events:none}
+.strip{will-change:transform;transform:translateY(21px)}
+.cell{height:84px;display:grid;place-items:center;color:#2a1405;font:800 clamp(16px,3.6vw,22px) Cinzel,serif;padding:0 6px}
+.cell .ri{display:flex;align-items:center;gap:8px;justify-content:center}
+.cell .ri svg{width:32px;height:32px;flex:none;fill:currentColor}
+.cell .rt{background-color:#1b120b;padding:6px 12px;border-radius:8px}
+.cell .rt.r-radiant{background-color:#1b120b;background-image:linear-gradient(100deg,#9a8a6a 20%,#fff 35%,#9a8a6a 50%,#ffe9b0 65%,#9a8a6a 80%)}
+.strip.looping{animation:sloop .42s linear infinite;filter:blur(1.6px)}
+@keyframes sloop{from{transform:translateY(21px)}to{transform:translateY(var(--loop))}}
+.win.land{animation:landf .7s ease-out}
+@keyframes landf{0%{box-shadow:0 0 0 3px #fff,0 0 46px 14px var(--lc,#ffd21f)}100%{box-shadow:0 0 0 0 transparent}}
+.win.land .cell.final{animation:cellpop .5s cubic-bezier(.2,1.8,.4,1)}
+@keyframes cellpop{from{transform:scale(1.3)}}
+.winb{position:absolute;left:0;right:0;top:56%;transform:translateY(-50%);z-index:5;pointer-events:none;text-align:center;font:900 clamp(30px,8vw,58px) Cinzel,serif;line-height:1}
+.winb span{display:inline-block;animation:slam .6s cubic-bezier(.2,1.7,.4,1) both;text-shadow:0 4px 0 #000,0 0 8px #000,0 0 34px var(--rc)}
+.winb.r-radiant span{filter:drop-shadow(0 3px 0 #000) drop-shadow(0 0 16px #fff)}
+@keyframes slam{from{transform:scale(3.2) rotate(-6deg);opacity:0}}
+.lever{position:absolute;right:-62px;top:-6px;width:40px;height:176px;background:none;border:0;padding:0;cursor:pointer}
+.lever .base{position:absolute;left:4px;bottom:0;width:32px;height:46px;border-radius:9px;background:linear-gradient(90deg,#7a5414,#f3cf6e,#7a5414);border:3px solid #2a1405}
+.lever .arm{position:absolute;left:15px;bottom:30px;width:10px;height:130px;transform-origin:50% 100%}
+.lever .arm::before{content:'';position:absolute;inset:18px 0 0;border-radius:5px;background:linear-gradient(90deg,#666,#eee,#555);border:2px solid #222}
+.lever .arm::after{content:'';position:absolute;left:-12px;top:-8px;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff9a9a,#d01010 55%,#6a0000);border:2px solid #2a0000;box-shadow:0 0 14px #ff2a2a99}
+.lever:not(:disabled):hover .arm{transform:rotate(-6deg)}
+.lever.pull .arm{animation:pull .75s cubic-bezier(.3,1.4,.5,1)}
+@keyframes pull{30%{transform:scaleY(-.5)}100%{transform:scaleY(1)}}
+.lever:disabled{cursor:default;filter:grayscale(.6) brightness(.8)}
+@media(max-width:780px){.lever{display:none}}
+.casino .cbar{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;margin:16px 0 12px}
+.casino .purse{font:700 16px Cinzel,serif;color:#f0e2bf}.casino .purse b{color:var(--yel)}
+.btn.spin{font-size:21px;padding:14px 34px;background:linear-gradient(#ffe27a,#e0a526 55%,#a8700f);color:#2a1405;border:3px solid #2a1405;box-shadow:0 5px 0 #2a1405,0 0 24px #ffb30066}
+.btn.spin:not(:disabled){animation:attract 1.4s ease-in-out infinite}
+@keyframes attract{50%{box-shadow:0 5px 0 #2a1405,0 0 42px #ffd21fcc;transform:scale(1.05)}}
+.btn.spin:not(:disabled):hover{filter:brightness(1.12)}
+.btn.spin:not(:disabled):active{transform:translateY(3px);box-shadow:0 2px 0 #2a1405}
+.casino .need{margin:0;color:#e8c98a;font-size:15px}
+.odds{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:10px}
+.odds span{font:700 12px Cinzel,serif;padding:4px 8px;border-radius:999px;background:#1b0707;border:1px solid var(--rc);color:var(--rc)}
+.odds span.r-radiant{color:#fff;box-shadow:0 0 6px #fff8}
+/* lists */
+.shoph{font:800 24px Cinzel,serif;color:var(--gold2);margin:30px 0 4px}
+.shops{margin:0 0 14px;color:#d8c49a}
+.boxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.lbox{display:grid;justify-items:center;gap:4px;padding:12px 10px;border-radius:12px;background:#24170d;border:2px solid var(--rc);box-shadow:0 0 14px color-mix(in srgb,var(--rc) 30%,transparent);color:var(--parch);font:inherit;cursor:pointer;text-align:center;animation:boxidle 2.2s ease-in-out infinite}
+.lbox:hover{transform:translateY(-3px) scale(1.03);box-shadow:0 0 26px color-mix(in srgb,var(--rc) 60%,transparent)}
+@keyframes boxidle{50%{box-shadow:0 0 24px color-mix(in srgb,var(--rc) 50%,transparent)}}
+.lbox svg{width:84px}.lbox b{font:800 14px Cinzel,serif}.lbox small{color:#cdb88e}
+.chest-art .wood{fill:#6b3d1c;stroke:#000;stroke-width:5}.chest-art .wood2{fill:#4a2a12;stroke:#000;stroke-width:5}.chest-art .band{fill:var(--rc);stroke:#000;stroke-width:4}.chest-art .lockp{fill:#1b120b}
+.chest-art .glow{fill:var(--rc);opacity:0;transition:opacity .25s}
+.chest-art .ck{fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .12s}
+.chest-art .ckg{stroke:var(--rc);stroke-width:10;stroke-opacity:.55}.chest-art .ckw{stroke:#fff;stroke-width:3.5}
+.armory{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.spot{display:grid;grid-template-columns:40px minmax(0,1fr);gap:4px 10px;align-items:center;padding:10px;border-radius:10px;background:#24170d;border:2px solid #4a3220;min-height:74px}
+.spot.has{border-color:var(--rc);box-shadow:inset 0 0 18px color-mix(in srgb,var(--rc) 18%,transparent)}
+.spot .gic{grid-row:1 / span 2}
+.spot small{color:#9c8664;font:700 11px Cinzel,serif;text-transform:uppercase;letter-spacing:.08em}
+.spot b{font-size:14px;line-height:1.2}
+.spot .link{justify-self:start;font-size:13px;padding:0}
+.gic{width:40px;height:40px;border-radius:8px;display:grid;place-items:center;background:#140c06;border:2px solid var(--rc,#4a3220);color:var(--rc,#6b5638)}
+.gic svg{width:24px;height:24px;fill:currentColor}
+.gsum{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:#140c06;border:1px solid #5c4027;color:#e8d6ad;font-size:15px}
+.gsum b{color:var(--gold2)}
+.bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.gi{display:grid;gap:6px;align-content:start;padding:14px;border-radius:12px;background:#1d130b;border:2px solid var(--rc);box-shadow:0 0 16px color-mix(in srgb,var(--rc) 25%,transparent);text-align:left;color:var(--parch)}
+.gi .top{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center}
+.gi .top b{font:800 16px Cinzel,serif;line-height:1.2}
+.gi .top small{display:block;color:#bfa97f;font-size:13px}
+.gi ul{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:14px;color:#a6e08a}
+.gi .sp{margin:0;font-size:14px;color:#ff9a9a;font-style:italic}
+.gi .now{margin:0;font-size:12.5px;color:#9c8664}
+.gi .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.gi .btn.sell.sure{background:#9e2417;color:#fff}
+.gi.stag li,.gi.stag .sp{opacity:0;animation:statin .35s cubic-bezier(.2,1.6,.4,1) forwards;animation-delay:var(--d)}
+@keyframes statin{from{opacity:0;transform:translateX(-14px) scale(1.2)}to{opacity:1;transform:none}}
+/* the loot box overlay */
+.ov.loot{overflow:hidden;background:radial-gradient(circle at 50% 45%,#1f140bf0,#050302f7 70%)}
+.ov.loot.r-mystique{background:radial-gradient(circle at 50% 45%,#2a0303f2,#000000fa 70%)}
+.loot .raysw{position:fixed;left:50%;top:var(--ry,50%);width:1100px;height:1100px;margin:-550px 0 0 -550px;pointer-events:none;opacity:var(--ro,0);transform:scale(var(--rs,.4));transition:opacity .4s,transform .8s cubic-bezier(.2,1.5,.4,1)}
+.loot .rays{width:100%;height:100%;border-radius:50%;background:repeating-conic-gradient(var(--rc) 0deg 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 6%,transparent 62%);mask:radial-gradient(circle,#000 6%,transparent 62%);animation:spinr 18s linear infinite;opacity:.5}
+.loot.revealed .rays{animation-duration:7s;opacity:.65}
+@keyframes spinr{to{transform:rotate(360deg)}}
+.loot .box{position:relative;z-index:1;display:grid;justify-items:center;gap:8px;width:min(440px,100%)}
+.loot .lk{font:900 clamp(26px,6vw,40px) Cinzel,serif;margin:0;color:var(--yel);text-shadow:0 3px 0 #000,0 0 24px #ff9d00;animation:slam .6s cubic-bezier(.2,1.7,.4,1) both}
+.loot .lk2{font:800 19px Cinzel,serif;margin:0}
+.loot .stage{display:grid;place-items:center;min-height:150px}
+.loot .chest{background:none;border:0;padding:0;cursor:pointer;width:min(230px,60vw);filter:drop-shadow(0 0 22px color-mix(in srgb,var(--rc) 55%,transparent));transition:width .5s}
+.loot .chest:disabled{cursor:default}
+.loot .chest svg{width:100%;overflow:visible}
+.loot .chest .lid{transform-box:fill-box;transform-origin:0% 100%;transition:transform .8s cubic-bezier(.2,.8,.3,1),opacity .6s .25s}
+.loot .chest.drop{animation:drop .8s cubic-bezier(.3,1.45,.5,1) both}
+@keyframes drop{from{transform:translateY(-110vh) rotate(-10deg)}}
+.loot .chest.idle{animation:bob 1.5s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-8px) rotate(2deg)}}
+.loot .chest.hit{animation:squash .32s cubic-bezier(.3,1.6,.5,1)}
+@keyframes squash{0%{transform:scale(1.2,.78)}45%{transform:scale(.9,1.14) rotate(var(--tw,4deg))}100%{transform:none}}
+.loot .chest.c1 .k1,.loot .chest.c2 .k2,.loot .chest.c3 .k3{opacity:1}
+.loot .chest.c1 .glow{opacity:.3}.loot .chest.c2 .glow{opacity:.55}.loot .chest.c3 .glow{opacity:.8}
+.loot .chest.charge{animation:charge .05s linear infinite;filter:drop-shadow(0 0 40px var(--rc)) brightness(1.25)}
+.loot .chest.charge .glow{opacity:1}
+@keyframes charge{0%{transform:translate(-4px,2px) rotate(-2deg)}50%{transform:translate(4px,-2px) rotate(2deg)}100%{transform:translate(-3px,-1px)}}
+.loot .chest.burst{width:min(130px,36vw)}
+.loot .chest.burst .lid{transform:translate(-40%,-260%) rotate(-70deg);opacity:0}
+.loot .chest.burst .glow{opacity:1}
+.loot .pips{display:flex;gap:10px}
+.loot .pips i{width:16px;height:16px;border-radius:50%;border:2px solid var(--rc);background:#0006;transition:all .15s}
+.loot .pips i.on{background:var(--rc);box-shadow:0 0 14px var(--rc);transform:scale(1.25)}
+.loot .hint{margin:0;color:#e8d6ad;font:700 17px Cinzel,serif}
+.loot .rbig{margin:0;font:900 clamp(38px,10vw,72px) Cinzel,serif;line-height:1}
+.loot .rbig span{display:inline-block;animation:slam .65s cubic-bezier(.2,1.7,.4,1) both;text-shadow:0 4px 0 #000,0 0 10px #000,0 0 40px var(--rc)}
+.loot .rbig.r-radiant span,.loot.r-radiant .rbig span{filter:drop-shadow(0 4px 0 #000) drop-shadow(0 0 20px #fff)}
+.loot .gi{width:min(380px,100%);animation:flipin .75s cubic-bezier(.2,1.4,.4,1) .15s both}
+.loot.revealed .gi{box-shadow:0 0 24px var(--rc),0 0 80px color-mix(in srgb,var(--rc) 35%,transparent)}
+@keyframes flipin{from{transform:perspective(700px) rotateY(95deg) scale(.4);opacity:0}}
+.loot .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;animation:fade .3s}.loot .row[hidden]{display:none}
+.loot .btn.spin{font-size:16px;padding:10px 18px}
+.ev .dot.loot{background:#ff8000}
+@media(prefers-reduced-motion:reduce){.strip.looping{filter:none}.casino.tense,.btn.spin,.lbox,.loot .chest.idle,.loot .rays{animation:none}}
 .vault{display:grid;place-items:center;text-align:center;gap:14px;padding:clamp(30px,7vw,80px) 16px;border-radius:14px;background:radial-gradient(ellipse at 50% 30%,#3a2414,#1b120b 70%);border:2px solid #5c4027}
 .biglock{position:relative;width:min(220px,50vw);cursor:help}
 .biglock svg{width:100%;filter:drop-shadow(0 8px 24px #000) drop-shadow(0 0 30px #ffb30033)}
@@ -418,7 +564,7 @@ async function load(quiet) {
     const prev = S; S = await api('GET', '/state');
     SKEW = new Date(S.now) - Date.now();
     celebrate(prev); notify();
-    if (quiet && (ovOpen || picking || location.hash === '#expedition' || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
+    if (quiet && (ovOpen || shopBusy || picking || location.hash === '#expedition' || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
 }
@@ -526,7 +672,7 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="lockt ${v === 'shop' ? 'on' : ''}" aria-label="Shop, locked till level 10">${LOCK}Shop<span class="tip" aria-hidden="true">Locked till Lvl 10</span></a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}${shopOpen() ? tab('shop', 'Shop', unopened().length) : `<a href="#shop" class="lockt ${v === 'shop' ? 'on' : ''}" aria-label="Shop, locked till level 10">${LOCK}Shop<span class="tip" aria-hidden="true">Locked till Lvl 10</span></a>`}${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
@@ -694,7 +840,269 @@ function viewRewards() {
   return `<h1 class="h1">Rewards</h1><p class="sub">${adm ? 'Heroes unlock these by leveling up and can claim each one once. You get a pop-up when one is claimed; mark it delivered from the Guild Hall.' : `You are level ${L}. Each reward unlocks at its level and can be claimed once. Claim it and the Guildmaster will set it up.`}</p>
     <div class="rwds">${cards || '<p class="empty">No rewards yet.</p>'}</div>`;
 }
+// ---------- shop: casino spins, loot boxes and gear ----------
+const RAR = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'radiant', 'mystique'];
+const RN = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', epic: 'Epic', legendary: 'Legendary', radiant: 'Radiant', mystique: 'Mystique' };
+const RC = { common: '#d0d0d0', uncommon: '#1eff00', rare: '#2f8dff', epic: '#b65cff', legendary: '#ff8000', radiant: '#ffffff', mystique: '#ff2a2a' };
+const PAL = { common: ['#e0e0e0', '#9d9d9d'], uncommon: ['#1eff00', '#b6ff9e', '#ffffff'], rare: ['#2f8dff', '#9fd0ff', '#ffffff'],
+  epic: ['#b65cff', '#e2b8ff', '#ff7cf2', '#ffffff'], legendary: ['#ff8000', '#ffd21f', '#fff3a0', '#ff5a00'],
+  radiant: ['#ffffff', '#e8f6ff', '#fff1c4', '#d9e7ff', '#ffd6f5'], mystique: ['#ff2a2a', '#ff8080', '#8a0000', '#ffffff'] };
+const WINTXT = { common: 'Common', uncommon: 'Uncommon!', rare: 'Rare!', epic: 'EPIC!!', legendary: 'LEGENDARY!!!', radiant: 'RADIANT!!!', mystique: 'MYSTIQUE!!!' };
+const RODDS = { common: 45, uncommon: 27, rare: 15, epic: 8, legendary: 3.5, radiant: 1.2, mystique: .3 };
+const SELL = { common: 10, uncommon: 15, rare: 25, epic: 40, legendary: 75, radiant: 120, mystique: 200 };
+const SLOTN = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Head', chest: 'Chest', legs: 'Legs', hands: 'Hands', feet: 'Feet', neck: 'Neck', ring: 'Ring' };
+const SPOTS = [['weapon', 'Weapon'], ['offhand', 'Off-hand'], ['head', 'Head'], ['neck', 'Neck'], ['chest', 'Chest'], ['hands', 'Hands'], ['legs', 'Legs'], ['feet', 'Feet'], ['ring1', 'Ring'], ['ring2', 'Ring']];
+const STATN = { hp: 'max health', atk: 'damage', spd: 'attack speed', cdr: 'faster cooldowns', crit: 'crit chance', leech: 'lifesteal', gold: 'Expedition gold' };
+const SPECN = {
+  cleave: 'Cleave: your attacks also hit a second enemy for 40% damage.',
+  thorns: 'Thorns: attackers take 25% of the damage they deal to you.',
+  kick: 'Iron Will: the first enemy cast in each fight is interrupted.',
+  wind: 'Second Wind: once per fight, dropping under 30% health heals you 35%.',
+  bulwark: 'Bulwark: your shields also heal you for 20% of max health.',
+  gambit: 'Gambit: your first attack in each fight hits for triple damage.',
+  momentum: 'Momentum: every ability you use adds 6% damage for the rest of the fight.',
+  giant: 'Giant Slayer: 25% more damage to elites and bosses.',
+  vampire: 'Vampire: heal for 8% of all damage you deal.' };
+const GICO = {
+  weapon: 'M20.5 2H22v1.5L12.6 13l-2.1-2.1zM5 12.4l1.4-1.4 6.6 6.6-1.4 1.4-1.5-1.5-3 3L4.7 18l3-3z',
+  offhand: 'M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z',
+  head: 'M12 3C7 3 4 7 4 12v7h6v-6h4v6h6v-7c0-5-3-9-8-9z',
+  chest: 'M8 3l4 2 4-2 5 3-2 5-2-1v11H7V10l-2 1-2-5z',
+  legs: 'M6 3h12l1 18h-5.5L12 10l-1.5 11H5z',
+  hands: 'M8 22c-2 0-3-2-3-4v-5L3 10l1.5-1.5L7 11V5a1.5 1.5 0 0 1 3 0v5V3.5a1.5 1.5 0 0 1 3 0V10V4.5a1.5 1.5 0 0 1 3 0V11V7a1.5 1.5 0 0 1 3 0v9c0 3.5-2.5 6-6 6z',
+  feet: 'M6 2h7v10l6 3c1.5.8 2 1.8 2 3v2H3v-4l3-2z',
+  neck: 'M5 2h2c0 4 2 7 5 8 3-1 5-4 5-8h2c0 5-3 9-7 10-4-1-7-5-7-10zM12 13l3 4-3 4-3-4z',
+  ring: 'M12 8a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm0 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM9 2h6l-3 4.5z' };
+const gIcon = slot => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${GICO[slot] || GICO.ring}"/></svg>`;
+const CRACKS = ['M64 98l12 14-7 12 10 18', 'M138 94l-9 18 11 10-6 22', 'M100 112l-16 9 5 15-11 12M100 112l13 11-5 19'];
+const chestSvg = () => `<svg class="chest-art" viewBox="0 0 200 170" aria-hidden="true"><ellipse class="glow" cx="100" cy="74" rx="96" ry="48"/>
+  <rect class="wood" x="20" y="78" width="160" height="82" rx="8"/><rect class="band" x="20" y="78" width="160" height="14"/><rect class="band" x="40" y="78" width="16" height="82"/><rect class="band" x="144" y="78" width="16" height="82"/>
+  ${CRACKS.map((d, i) => `<path class="ck ckg k${i + 1}" d="${d}"/><path class="ck ckw k${i + 1}" d="${d}"/>`).join('')}
+  <g class="lid"><path class="wood2" d="M20 80V62Q100 4 180 62v18z"/><path class="band" d="M40 80V48l16-8v40zM144 80V40l16 8v32z"/></g>
+  <rect class="band" x="86" y="70" width="28" height="34" rx="5"/><circle class="lockp" cx="100" cy="84" r="5"/><path class="lockp" d="M97 86h6l2 11h-10z"/></svg>`;
+const myGear = () => (S && S.gear) || [];
+const unopened = () => myGear().filter(g => !g.opened);
+const shopWait = ms => new Promise(r => setTimeout(r, ms));
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function gearTotals(items) {
+  const t = {}; items.forEach(g => Object.entries(g.stats || {}).forEach(([k, v]) => t[k] = Math.round(((t[k] || 0) + +v) * 10) / 10));
+  return t;
+}
+function itemCard(g, acts, stag) {
+  const wearing = !g.equipped && myGear().find(x => x.equipped && x.slot === g.slot && x.id !== g.id);
+  const st = Object.entries(g.stats || {});
+  return `<div class="gi r-${g.rarity}${stag ? ' stag' : ''}"><div class="top"><div class="gic">${gIcon(g.slot)}</div><div><b class="rt">${esc(g.name)}</b><small>${RN[g.rarity]} ${SLOTN[g.slot]}${g.equipped ? ' · equipped' : ''}</small></div></div>
+    <ul>${st.map(([k, v], i) => `<li style="--d:${(.55 + i * .2).toFixed(2)}s">+${v}% ${STATN[k] || k}</li>`).join('')}</ul>
+    ${g.special ? `<p class="sp" style="--d:${(.6 + st.length * .2).toFixed(2)}s">${esc(SPECN[g.special] || g.special)}</p>` : ''}
+    ${acts && wearing && g.slot !== 'ring' ? `<p class="now">Now wearing: ${esc(wearing.name)}</p>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+}
+
+// --- sound: little synth effects (respects the sound toggle) ---
+const SFX = (() => {
+  let A = null, noise = null, lastTick = 0;
+  const ctx = () => { if (!sound) return null;
+    try { A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()); if (A.state === 'suspended') A.resume(); return A; } catch (e) { return null; } };
+  const tone = (f, t0, dur, type = 'triangle', vol = .15, f2) => { const a = ctx(); if (!a) return;
+    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = type; o.frequency.setValueAtTime(f, t);
+    if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .03); };
+  const nz = (t0, dur, vol, f1, f2, q = 1, rise) => { const a = ctx(); if (!a) return;
+    if (!noise) { noise = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime + t0;
+    s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
+    if (rise) { g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur); } else { g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); }
+    s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + dur + .03); };
+  const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637];
+  return {
+    tick(p = 0) { const n = performance.now(); if (n - lastTick < 30) return; lastTick = n; tone(1300 + p * 900, 0, .035, 'square', .03); },
+    lever() { nz(0, .3, .3, 900, 200, 2); tone(140, 0, .25, 'sine', .3, 55); },
+    thunk(hi) { tone(hi ? 220 : 170, 0, .2, 'sine', .4, 70); nz(0, .09, .25, 2400, 400, 1); },
+    riser(d) { tone(180, 0, d, 'sawtooth', .045, 1400); tone(182, 0, d, 'square', .03, 1410); nz(0, d, .12, 300, 7000, 2, true); },
+    crack(i) { nz(0, .22, .45, 2500 + i * 1500, 700, .8); tone(260 + i * 160, 0, .16, 'square', .08, 120); tone(880 * i, .02, .12, 'triangle', .06); },
+    boom() { nz(0, 1.2, .7, 6000, 60, .5); tone(95, 0, .9, 'sine', .55, 32); },
+    stat(i) { tone(988 + i * 160, 0, .1, 'triangle', .11); tone(1976 + i * 320, .02, .08, 'sine', .04); },
+    win(rank) {
+      for (let i = 0; i < 2 + rank; i++) tone(scale[i % 8], i * .085, .45, 'triangle', .15);
+      if (rank >= 3) for (let i = 0; i < 8 + rank * 7; i++) tone(2200 + Math.random() * 2600, .35 + i * .045, .12, 'sine', .045);
+      if (rank >= 4) [523, 659, 784, 1047].forEach(f => { tone(f, .95, 1.4, 'sawtooth', .045); tone(f * 2, .95, 1.4, 'triangle', .05); });
+      if (rank === 6) { tone(55, 0, 1.8, 'sawtooth', .18, 41); tone(82, 0, 1.8, 'sawtooth', .12, 61); }
+    } };
+})();
+
+// --- particles: sparks, confetti and gold coins on a full-screen canvas ---
+const FXP = { c: null, x: null, p: [], on: false, t: 0 };
+function fxCtx() {
+  if (!FXP.c) { const c = FXP.c = document.createElement('canvas'); c.className = 'fxc'; c.setAttribute('aria-hidden', 'true'); FXP.x = c.getContext('2d');
+    const sz = () => { const r = devicePixelRatio || 1; c.width = innerWidth * r; c.height = innerHeight * r; FXP.x.setTransform(r, 0, 0, r, 0, 0); }; addEventListener('resize', sz); sz(); }
+  if (!FXP.c.isConnected) document.body.appendChild(FXP.c);
+  return FXP.x;
+}
+function fxAdd(o) { FXP.p.push(o); if (!FXP.on) { FXP.on = true; FXP.t = performance.now(); requestAnimationFrame(fxLoop); } }
+function fxBurst(x, y, n, colors, kinds = ['spark'], power = 1) {
+  fxCtx(); n = Math.round(n * (RM ? .3 : 1));
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = (180 + Math.random() * 620) * power, k = kinds[i % kinds.length];
+    fxAdd({ k, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 260 * power, c: colors[i % colors.length], s: k === 'coin' ? 7 + Math.random() * 5 : k === 'conf' ? 4 + Math.random() * 5 : 1.6 + Math.random() * 2.8,
+      r: Math.random() * 6, vr: (Math.random() - .5) * 14, life: 0, max: 1.1 + Math.random() * 1.4, g: k === 'spark' ? 420 : 900, drag: k === 'conf' ? 2.2 : 1.1 }); }
+}
+function fxRain(sec, colors, kinds = ['conf']) {
+  fxCtx(); const end = performance.now() + sec * 1000;
+  const drop = () => { for (let i = 0; i < (RM ? 1 : 4); i++) { const k = kinds[Math.random() * kinds.length | 0];
+      fxAdd({ k, x: Math.random() * innerWidth, y: -20, vx: (Math.random() - .5) * 120, vy: 120 + Math.random() * 260, c: colors[Math.random() * colors.length | 0],
+        s: k === 'coin' ? 8 + Math.random() * 5 : 5 + Math.random() * 5, r: Math.random() * 6, vr: (Math.random() - .5) * 10, life: 0, max: 6, g: 320, drag: k === 'conf' ? 1.2 : .3 }); }
+    if (performance.now() < end) setTimeout(drop, 40); };
+  drop();
+}
+function fxLoop(now) {
+  const x = FXP.x, dt = Math.min(.05, (now - FXP.t) / 1000); FXP.t = now;
+  x.clearRect(0, 0, innerWidth, innerHeight);
+  FXP.p = FXP.p.filter(p => (p.life += dt) < p.max && p.y < innerHeight + 40);
+  for (const p of FXP.p) {
+    p.vx *= 1 - p.drag * dt; p.vy = p.vy * (1 - p.drag * dt) + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+    const fade = Math.min(1, (p.max - p.life) * 2.5); x.globalAlpha = fade;
+    if (p.k === 'spark') { x.globalCompositeOperation = 'lighter'; x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, p.s, 0, 6.283); x.fill();
+      x.globalAlpha = fade * .22; x.beginPath(); x.arc(p.x, p.y, p.s * 3.2, 0, 6.283); x.fill(); x.globalCompositeOperation = 'source-over'; }
+    else if (p.k === 'conf') { x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.scale(1, Math.cos(p.r * 1.7)); x.fillStyle = p.c; x.fillRect(-p.s, -p.s * .5, p.s * 2, p.s); x.restore(); }
+    else { x.save(); x.translate(p.x, p.y); x.scale(Math.abs(Math.cos(p.r)) + .12, 1); x.fillStyle = '#ffd21f'; x.strokeStyle = '#8a5a00'; x.lineWidth = 2;
+      x.beginPath(); x.arc(0, 0, p.s, 0, 6.283); x.fill(); x.stroke(); x.fillStyle = '#fff6b0'; x.beginPath(); x.arc(-p.s * .3, -p.s * .3, p.s * .3, 0, 6.283); x.fill(); x.restore(); }
+  }
+  x.globalAlpha = 1;
+  if (FXP.p.length) requestAnimationFrame(fxLoop); else { FXP.on = false; x.clearRect(0, 0, innerWidth, innerHeight); }
+}
+function flash(c, o = .85) { const f = document.createElement('div'); f.className = 'flash'; f.style.cssText = `--fc:${c};--fo:${RM ? o * .4 : o}`; document.body.appendChild(f); setTimeout(() => f.remove(), 900); }
+function quake(el, big) { if (RM || !el) return; el.classList.remove('quake', 'quake2'); void el.offsetWidth; el.classList.add(big ? 'quake2' : 'quake'); setTimeout(() => el.classList.remove('quake', 'quake2'), 950); }
+function bloodPulse() { const v = document.createElement('div'); v.className = 'bloodv'; document.body.appendChild(v); setTimeout(() => v.remove(), 2300); }
+function boom(r, x, y, big) {   // the payoff, scaled by rarity
+  const rank = RAR.indexOf(r), pal = PAL[r];
+  fxBurst(x, y, (big ? 40 : 14) + rank * (big ? 32 : 22), pal, rank >= 4 ? ['spark', 'conf', 'coin'] : rank >= 1 ? ['spark', 'conf'] : ['spark'], (big ? .9 : .6) + rank * .13);
+  if (rank >= 2) flash(rank >= 5 ? '#fff' : RC[r], [0, 0, .3, .45, .65, .85, .75][rank]);
+  if (rank >= 3) fxRain(.6 + rank * .7, pal, rank >= 4 ? ['conf', 'coin', 'conf'] : ['conf']);
+  if (rank === 6) bloodPulse();
+}
+
+// --- the slot machine ---
+let shopBusy = false, lastSpin = null;
+const CELL = 84, PAD = 21;
+const slotFace = k => `<span class="ri">${gIcon(k)}${SLOTN[k]}</span>`;
+const rarFace = r => `<span class="ri"><span class="rt r-${r}">${RN[r]}</span></span>`;
+function Reel(win, face, colorOf) { this.win = win; this.strip = win.querySelector('.strip'); this.face = face; this.colorOf = colorOf; }
+Reel.prototype.loop = function (pool) {
+  this.pool = pool; const seq = Array.from({ length: 12 }, () => pool[Math.random() * pool.length | 0]);
+  this.strip.innerHTML = seq.concat(seq).map(k => `<div class="cell">${this.face(k)}</div>`).join('');
+  this.strip.style.setProperty('--loop', (PAD - 12 * CELL) + 'px'); this.strip.className = 'strip looping';
+  this.tk = setInterval(() => SFX.tick(0), 70);
+};
+Reel.prototype.stopNow = function () { clearInterval(this.tk); this.strip.className = 'strip'; };
+// Rebuilds the strip ending on `final` and decelerates onto it; `near` puts tempting values right around the result.
+Reel.prototype.land = function (final, ms, near, onCell) {
+  clearInterval(this.tk);
+  const F = 24 + Math.round(ms / 110), keys = Array.from({ length: F + 3 }, () => this.pool[Math.random() * this.pool.length | 0]);
+  keys[F] = final; if (near) { if (near[0]) keys[F - 1] = near[0]; if (near[1]) keys[F + 1] = near[1]; }
+  this.strip.className = 'strip';
+  this.strip.innerHTML = keys.map((k, i) => `<div class="cell${i === F ? ' final' : ''}">${this.face(k)}</div>`).join('');
+  const end = PAD - F * CELL;
+  const anim = this.strip.animate([
+    { transform: `translateY(${PAD}px)`, filter: 'blur(1.6px)', easing: 'cubic-bezier(.25,.5,.2,1)' },
+    { transform: `translateY(${end - CELL * .38}px)`, filter: 'blur(0px)', offset: .9, easing: 'ease-in-out' },
+    { transform: `translateY(${end}px)`, filter: 'blur(0px)' }], { duration: RM ? 400 : ms, fill: 'forwards' });
+  return new Promise(res => {
+    let last = -1, done = false;
+    const watch = () => { if (done) return; const ty = new DOMMatrix(getComputedStyle(this.strip).transform).m42, i = Math.round((PAD - ty) / CELL);
+      if (i !== last) { last = i; SFX.tick(Math.min(1, i / F)); if (onCell && keys[i]) onCell(keys[i], i, F); } requestAnimationFrame(watch); };
+    requestAnimationFrame(watch);
+    anim.onfinish = () => { done = true; this.win.style.setProperty('--lc', this.colorOf ? this.colorOf(final) : '#ffd21f');
+      this.win.classList.remove('land'); void this.win.offsetWidth; this.win.classList.add('land'); res(); };
+  });
+};
+async function doSpin() {
+  const btn = document.getElementById('spin'); if (shopBusy || !btn || btn.disabled) return;
+  shopBusy = true; btn.disabled = true;
+  const cas = document.getElementById('casino'), lever = document.getElementById('lever'), wb = document.getElementById('winb');
+  if (lever) { lever.disabled = true; lever.classList.remove('pull'); void lever.offsetWidth; lever.classList.add('pull'); }
+  SFX.lever(); wb.className = 'winb'; wb.innerHTML = ''; cas.style.removeProperty('--glow'); cas.classList.add('go');
+  let box = null, failed = null;
+  const req = api('POST', '/shop/spin').then(j => { box = lastSpin = j.box; const pb = cas.querySelector('.purse b'); if (pb && j.gold != null) pb.textContent = fmt(j.gold) + 'g'; load(true); }).catch(e => failed = e);
+  const r1 = new Reel(document.getElementById('reel-slot'), slotFace), r2 = new Reel(document.getElementById('reel-rar'), rarFace, r => RC[r]);
+  r1.loop(Object.keys(SLOTN));
+  r2.loop(RAR.flatMap((r, i) => Array(Math.max(1, 7 - i)).fill(r)));   // rare colours flash by now and then
+  await Promise.all([req, shopWait(600)]);
+  if (failed) { r1.stopNow(); r2.stopNow(); cas.classList.remove('go'); shopBusy = false; btn.disabled = false; if (lever) lever.disabled = false; toast(failed.message, true); return; }
+  const rank = RAR.indexOf(box.rarity);
+  await r1.land(box.slot, 1300 + Math.random() * 300);
+  SFX.thunk(); quake(r1.win, false);
+  // the rarity reel keeps going, longer and tenser the better the result, and teases the tier above
+  cas.classList.add('tense');
+  const d = 2000 + rank * 420, up = RAR[Math.min(6, rank + 1 + (Math.random() < .5 ? 1 : 0))];
+  SFX.riser(d / 1000 * .85);
+  await r2.land(box.rarity, d, rank < 6 ? [RAR[Math.min(6, rank + 1 + (Math.random() * 3 | 0))], up] : null,
+    (k, i, F) => { if (i > F - 8) cas.style.setProperty('--glow', RC[k]); });
+  cas.classList.remove('go', 'tense'); cas.style.setProperty('--glow', RC[box.rarity]);
+  SFX.thunk(true); SFX.win(rank);
+  wb.className = `winb r-${box.rarity}`; wb.innerHTML = `<span class="rt">${WINTXT[box.rarity]}</span>`;
+  const b = r2.win.getBoundingClientRect(); boom(box.rarity, b.left + b.width / 2, b.top + b.height / 2, false);
+  if (rank >= 3) quake(cas, rank >= 4);
+  await shopWait(rank >= 4 ? 2100 : rank >= 2 ? 1300 : 850);
+  shopBusy = false; openBox(box, true);
+}
+
+// --- the loot box: tap it three times to crack it, then it bursts open ---
+function openBox(g, won) {
+  ovOpen = true;
+  const rank = RAR.indexOf(g.rarity), label = `${RN[g.rarity]} ${SLOTN[g.slot]} loot box`;
+  const o = document.createElement('div'); o.className = `ov loot r-${g.rarity}`; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', label);
+  o.innerHTML = `<div class="raysw"><div class="rays"></div></div><div class="box">
+    ${won ? `<p class="lk">${rank >= 4 ? 'JACKPOT!' : rank >= 2 ? 'Big win!' : 'You won!'}</p>` : ''}<p class="lk2"><span class="rt">${label}</span></p>
+    <div class="stage"><button class="chest drop" type="button" aria-label="Hit the ${label} to crack it open">${chestSvg()}</button></div>
+    <div class="pips" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p class="hint" aria-live="polite">Hit the box 3 times to crack it open</p>
+    <div class="row"><button class="link" type="button" data-close>${won ? 'Open it later' : 'Not now'}</button></div></div>`;
+  const c = o.querySelector('.chest'), rw = o.querySelector('.raysw');
+  let taps = 0, req = null, done = false;
+  c.addEventListener('animationend', e => { if (e.animationName === 'drop') { c.classList.remove('drop'); if (!taps) c.classList.add('idle'); } });
+  const at = () => { const b = c.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * .55]; };
+  const close = () => { o.remove(); ovOpen = false; load(); };
+  async function tap() {
+    if (taps >= 3) return; taps++;
+    if (taps === 1) { req = api('POST', `/gear/${g.id}/open`); req.catch(() => {}); o.querySelector('.row').hidden = true; }
+    c.classList.remove('idle', 'drop', 'hit'); c.style.setProperty('--tw', (taps % 2 ? 5 : -5) + 'deg'); void c.offsetWidth; c.classList.add('hit', 'c' + taps);
+    o.querySelectorAll('.pips i')[taps - 1].className = 'on';
+    const [x, y] = at(); SFX.crack(taps); fxBurst(x, y, 8 + taps * 10, PAL[g.rarity], ['spark'], .45 + taps * .18);
+    rw.style.setProperty('--ry', y + 'px'); rw.style.setProperty('--ro', (.15 + taps * .2).toFixed(2)); rw.style.setProperty('--rs', (.45 + taps * .18).toFixed(2));
+    quake(o.querySelector('.box'), false);
+    o.querySelector('.hint').textContent = ['', 'Again!', 'One more!', 'Here it comes...'][taps];
+    if (taps < 3) return;
+    c.disabled = true; c.classList.add('charge');
+    const d = .65 + rank * .17; SFX.riser(d);
+    let j; try { [j] = await Promise.all([req, shopWait(d * 1000)]); } catch (err) { toast(err.message, true); close(); return; }
+    reveal(j.item);
+  }
+  function reveal(it) {
+    done = true; c.classList.remove('charge', 'hit'); c.classList.add('burst'); o.classList.add('revealed');
+    const [x, y] = at(); SFX.boom(); setTimeout(() => SFX.win(rank), 120);
+    boom(it.rarity, x, y, true); quake(o.querySelector('.box'), rank >= 3);
+    rw.style.setProperty('--ro', 1); rw.style.setProperty('--rs', (1.25 + rank * .1).toFixed(2));
+    o.querySelector('.pips').remove();
+    o.querySelector('.hint').outerHTML = `<p class="rbig r-${it.rarity}"><span class="rt">${WINTXT[it.rarity]}</span></p>` + itemCard(it, null, true);
+    const n = Object.keys(it.stats || {}).length + (it.special ? 1 : 0);
+    for (let i = 0; i < n; i++) setTimeout(() => SFX.stat(i), 550 + i * 200);
+    setTimeout(() => { const row = o.querySelector('.row'); row.hidden = false;
+      const again = !isAdmin() && meP().gold >= 100;
+      row.innerHTML = `<button class="btn" type="button" data-eqnow="${it.id}">Equip it</button><button class="btn dark" type="button" data-close>Put it in my bag</button>${again ? '<button class="btn spin" type="button" data-again>Spin again · 100g</button>' : ''}`;
+      row.querySelector('button').focus(); }, 650 + n * 200);
+  }
+  o.addEventListener('click', async e => {
+    const eq = e.target.closest('[data-eqnow]');
+    if (eq) { eq.disabled = true; try { await api('POST', `/gear/${eq.dataset.eqnow}/equip`); toast('Equipped'); } catch (err) { toast(err.message, true); } close(); return; }
+    if (e.target.closest('[data-again]')) { o.remove(); ovOpen = false; render(); document.getElementById('casino')?.scrollIntoView({ block: 'center' }); setTimeout(doSpin, 250); return; }
+    if (e.target.closest('[data-close]') || (e.target === o && (!taps || done))) { close(); return; }
+    if (e.target.closest('.chest')) tap();
+  });
+  o.addEventListener('keydown', e => { if (e.key === 'Escape' && (!taps || done)) close(); });
+  document.body.appendChild(o); c.focus();
+}
+function shopOpen() { return isAdmin() || lvl(meP().xp) >= 10; }
 function viewShop() {
+  if (shopOpen()) return viewCasino();
   return `<h1 class="h1">Shop</h1><p class="sub">Spend your gold on loot from the guild vault.</p>
     <div class="vault"><div class="biglock" tabindex="0" aria-label="Locked till level 10"><span class="tip">Locked till Lvl 10</span>
       <svg viewBox="0 0 200 230" aria-hidden="true"><defs><linearGradient id="lb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe48a"/><stop offset=".55" stop-color="#d6a640"/><stop offset="1" stop-color="#7a5414"/></linearGradient>
@@ -704,7 +1112,34 @@ function viewShop() {
         <rect x="32" y="106" width="136" height="104" rx="12" fill="none" stroke="#fff3c0" stroke-opacity=".5" stroke-width="3"/>
         <circle cx="100" cy="148" r="16" fill="#2a1405"/><path d="M92 156h16l5 34H87z" fill="#2a1405"/></svg></div>
       <h2 class="cz" style="font-size:clamp(24px,4vw,34px);color:var(--gold2)">The vault is sealed</h2>
-      <p style="margin:0;color:#e0cca0;max-width:46ch">Locked till Lvl 10. Keep questing and stacking gold.</p></div>`;
+      <p style="margin:0;color:#e0cca0;max-width:46ch">Locked till Lvl 10. Then the guild casino opens: 100 gold a spin for a loot box of gear, from Common to Mystique. Keep questing and stacking gold.</p></div>`;
+}
+function viewCasino() {
+  const p = meP(), adm = isAdmin(), gear = myGear(), boxes = unopened(), eq = gear.filter(g => g.equipped);
+  const bag = gear.filter(g => g.opened && !g.equipped).sort((a, b) => RAR.indexOf(b.rarity) - RAR.indexOf(a.rarity) || b.id - a.id);
+  const tot = gearTotals(eq), specs = eq.filter(g => g.special);
+  const bulbs = '<i></i>'.repeat(16);
+  const spot = ([k, n]) => { const g = eq.find(x => x.equipped === k);
+    return g ? `<div class="spot has r-${g.rarity}"><div class="gic">${gIcon(g.slot)}</div><b class="rt" title="${esc(Object.entries(g.stats).map(([s, v]) => '+' + v + '% ' + STATN[s]).join(', '))}">${esc(g.name)}</b><button class="link" type="button" data-unequip="${g.id}">Take off</button></div>`
+             : `<div class="spot"><div class="gic">${gIcon(k.startsWith('ring') ? 'ring' : k)}</div><small>${n}</small><span style="color:#6b5638;font-size:13px">Empty</span></div>`; };
+  return `<h1 class="h1">Shop</h1><p class="sub">Spin the guild casino. Every spin wins a loot box: the first reel picks the gear, the second picks the rarity.</p>
+    <div class="casino" id="casino"><div class="lights" aria-hidden="true">${bulbs}</div><p class="marq">The Gilded Gamble</p>
+      <div class="mach"><div class="reels">
+        <div class="reelw"><small>Gear</small><div class="win" id="reel-slot"><div class="strip"><div class="cell">${lastSpin ? slotFace(lastSpin.slot) : `<span class="ri">${gIcon('weapon')}?</span>`}</div></div></div></div>
+        <div class="reelw"><small>Rarity</small><div class="win" id="reel-rar"><div class="strip"><div class="cell">${lastSpin ? rarFace(lastSpin.rarity) : '<span class="ri">?</span>'}</div></div></div></div></div>
+        <div class="winb" id="winb" aria-live="polite"></div>
+        ${adm ? '' : `<button class="lever" id="lever" type="button" aria-label="Pull the lever to spin for 100 gold" ${p.gold < 100 ? 'disabled' : ''}><span class="base"></span><span class="arm"></span></button>`}</div>
+      <div class="cbar">${adm ? '<p class="need">Heroes spin the wheel. The Guildmaster runs the house.</p>' : `<span class="purse">You have <b>${fmt(p.gold)}g</b></span>
+        <button class="btn spin" id="spin" type="button" ${p.gold < 100 ? 'disabled' : ''}>Spin · 100g</button>`}</div>
+      ${!adm && p.gold < 100 ? `<p class="need" style="margin-bottom:12px">You need ${fmt(100 - p.gold)} more gold to spin. Quests and Expedition boss wins pay gold.</p>` : ''}
+      <div class="odds" aria-label="Odds per spin">${RAR.map(r => `<span class="r-${r}">${RN[r]} ${RODDS[r]}%</span>`).join('')}</div><div class="lights" aria-hidden="true">${bulbs}</div></div>
+    ${adm ? '' : `<h2 class="shoph">Loot boxes</h2><p class="shops">${boxes.length ? 'Click a box to open it.' : 'No unopened boxes. Spin the casino to win one.'}</p>
+    ${boxes.length ? `<div class="boxes">${boxes.map(g => `<button class="lbox r-${g.rarity}" type="button" data-openbox="${g.id}" aria-label="Open the ${RN[g.rarity]} ${SLOTN[g.slot]} loot box"><span class="chest">${chestSvg()}</span><b class="rt">${RN[g.rarity]}</b><small>${SLOTN[g.slot]} box</small></button>`).join('')}</div>` : ''}
+    <h2 class="shoph">Armory</h2><p class="shops">What you wear powers up your hero in the Expedition.</p>
+    <div class="armory">${SPOTS.map(spot).join('')}</div>
+    <div class="gsum">${eq.length ? `In battle your gear gives <b>${Object.entries(tot).map(([k, v]) => '+' + v + '% ' + STATN[k]).join(', ')}</b>.${specs.map(g => ' ' + esc(SPECN[g.special])).join('')}` : 'Nothing equipped yet. Open a loot box and equip what drops.'}</div>
+    <h2 class="shoph">Bag</h2><p class="shops">${bag.length ? 'Gear you own but are not wearing. Selling gives back some gold.' : 'Your bag is empty.'}</p>
+    ${bag.length ? `<div class="bag">${bag.map(g => itemCard(g, `<button class="btn sm" type="button" data-equip="${g.id}">Equip</button><button class="btn sm dark sell" type="button" data-sell="${g.id}" data-price="${SELL[g.rarity]}">Sell for ${SELL[g.rarity]}g</button>`)).join('')}</div>` : ''}`}`;
 }
 function renderPick() {
   const first = !S.me.class; pickSel = pickSel || S.me.class;
@@ -856,6 +1291,12 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return;
   const d = t.dataset;
   if ('dismiss' in d) t.closest('.note')?.remove();
+  if (t.id === 'spin' || t.id === 'lever') { doSpin(); return; }
+  if (d.openbox) { const g = myGear().find(x => x.id == d.openbox); if (g) openBox(g); return; }
+  if (d.equip || d.unequip) { t.disabled = true; try { await api('POST', `/gear/${d.equip || d.unequip}/${d.equip ? 'equip' : 'unequip'}`); toast(d.equip ? 'Equipped' : 'Taken off'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
+  if (d.sell) {
+    if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = `Sure? Sell for ${d.price}g`; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = `Sell for ${d.price}g`; } }, 4000); return; }
+    t.disabled = true; try { const j = await api('POST', `/gear/${d.sell}/sell`); toast(`Sold for ${j.gold} gold`); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
   if (t.id === 'snd') { sound = !sound; ls.set('mmq-sound', sound); render(); if (sound) chime(); return; }
   if (t.id === 'bell') { try { await Notification.requestPermission(); } catch (err) {} render(); if (Notification.permission === 'granted') toast('Desktop alerts are on'); return; }
   if (d.claim) { t.disabled = true; try { await api('POST', `/quests/${d.claim}/claim`); chime(true); selQ = +d.claim; toast('Quest claimed. The clock is ticking!'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; await load(true); } return; }

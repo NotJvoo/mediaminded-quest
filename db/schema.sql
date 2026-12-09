@@ -232,3 +232,21 @@ insert into quest.abilities(key, class, tier, name, detail, icon, sort) values
   ('monk.invoke_the_ox', 'monk', 10, 'Invoke the Ox', 'A celestial ox steps in and takes the hits for you.', 'shield', 2)
 on conflict (key) do update set class = excluded.class, tier = excluded.tier, name = excluded.name,
   detail = excluded.detail, icon = excluded.icon, sort = excluded.sort;
+
+-- Shop and gear (added 2026-12-09): a casino spin (100 gold, level 10+) rolls a gear slot and a rarity and
+-- gives a loot box; opening the box rolls the item's name and stats. Boxes and items share this table.
+create table if not exists quest.gear (
+  id         bigserial primary key,
+  player_id  uuid not null references quest.players(id) on delete cascade,
+  slot       text not null check (slot in ('weapon','offhand','head','chest','legs','hands','feet','neck','ring')),
+  rarity     text not null check (rarity in ('common','uncommon','rare','epic','legendary','radiant','mystique')),
+  opened     boolean not null default false,
+  name       text not null default '',
+  stats      jsonb not null default '{}',
+  special    text not null default '',
+  equipped   text check (equipped in ('weapon','offhand','head','chest','legs','hands','feet','neck','ring1','ring2')),
+  created_at timestamptz not null default now(),
+  opened_at  timestamptz
+);
+create index if not exists gear_player on quest.gear(player_id);
+create unique index if not exists gear_one_per_spot on quest.gear(player_id, equipped) where equipped is not null;

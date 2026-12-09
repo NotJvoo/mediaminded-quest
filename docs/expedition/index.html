@@ -385,11 +385,37 @@ function heroBase(cls, L) {
   else if (role === 'Healer') hp *= 1.1; else if (role === 'Support') { hp *= 1.05; atk *= 1.05; } else atk *= 1.15;
   return { max: Math.round(hp), atk, iv: C.r ? 1.3 : 1.1, ranged: !!C.r };
 }
+// Gear from the Shop: stat values are percentages; Mystique pieces switch on a special effect.
+const GSTAT = { hp: 'max health', atk: 'damage', spd: 'attack speed', cdr: 'faster cooldowns', crit: 'crit chance', leech: 'lifesteal', gold: 'gold' };
+const GSPEC = { cleave: 'Cleave', thorns: 'Thorns', kick: 'Iron Will', wind: 'Second Wind', bulwark: 'Bulwark', gambit: 'Gambit', momentum: 'Momentum', giant: 'Giant Slayer', vampire: 'Vampire' };
+function gearSum(gear) { const t = {}; (gear || []).forEach(g => Object.entries(g.stats || {}).forEach(([k, v]) => t[k] = Math.round(((t[k] || 0) + +v) * 10) / 10)); return t; }
+function gearText(gear) { const sp = (gear || []).map(g => GSPEC[g.special]).filter(Boolean);
+  return Object.entries(gearSum(gear)).map(([k, v]) => `+${v}% ${GSTAT[k] || k}`).concat(sp).join(', '); }
+function applyGear(R, gear) {
+  const t = gearSum(gear), sp = new Set((gear || []).map(g => g.special).filter(Boolean));
+  if (t.hp) { R.max = Math.round(R.max * (1 + t.hp / 100)); R.hp = R.max; }
+  if (t.atk) R.m.dmg *= 1 + t.atk / 100;
+  if (t.spd) R.m.spd *= 1 + t.spd / 100;
+  if (t.cdr) R.m.cdr *= Math.max(.5, 1 - t.cdr / 100);
+  if (t.crit) R.m.crit += t.crit / 100;
+  if (t.leech) R.m.leech += t.leech / 100;
+  if (t.gold) R.m.gold *= 1 + t.gold / 100;
+  if (sp.has('cleave')) R.m.split = Math.max(R.m.split, .4);
+  if (sp.has('thorns')) R.m.thorns += .25;
+  if (sp.has('kick')) R.m.kick = true;
+  if (sp.has('wind')) R.m.wind = true;
+  if (sp.has('bulwark')) R.m.bulwark = true;
+  if (sp.has('gambit')) R.m.open = true;
+  if (sp.has('momentum')) R.m.momo = true;
+  if (sp.has('giant')) R.m.giant *= 1.25;
+  if (sp.has('vampire')) R.m.leech += .08;
+}
 function newRun() {
   const b = heroBase(setup.cls, setup.L);
   R = { cls: setup.cls, L: setup.L, name: setup.name, abil: TIERS.filter(t => t <= setup.L).map(t => setup.picks[t]).filter(Boolean),
     max: b.max, hp: b.max, atk: b.atk, iv: b.iv, ranged: b.ranged, gold: 0, won: 0, row: -1, at: null, log: [],
     m: { dmg: 1, spd: 1, crit: .05, leech: 0, cdr: 1, open: false, thorns: 0, gold: 1, pow: 1, split: 0, wind: false, kick: false, kill: 0, momo: false, giant: 1, bulwark: false } };
+  applyGear(R, setup.gear);
   R.map = makeMap(); R.tipShown = false;
   showMap();
 }
@@ -854,7 +880,7 @@ async function loadMe() {
   let token = ''; try { token = JSON.parse(localStorage.getItem('mmq-token') || '""'); } catch (e) {}
   if (!token) return null;
   try { const r = await fetch(API + '/state', { headers: { authorization: 'Bearer ' + token } }); if (!r.ok) return null; const s = await r.json();
-    const me = s.players.find(p => p.id === s.me.id) || s.me; return { token, name: s.me.name, cls: s.me.class, L: lvlOf(me.xp || 0), picks: s.picks.filter(p => p.player_id === s.me.id && p.class === s.me.class) }; }
+    const me = s.players.find(p => p.id === s.me.id) || s.me; return { token, name: s.me.name, cls: s.me.class, L: lvlOf(me.xp || 0), picks: s.picks.filter(p => p.player_id === s.me.id && p.class === s.me.class), gear: (s.gear || []).filter(g => g.equipped) }; }
   catch (e) { return null; }
 }
 function defaultPicks(cls, real) { const o = {}; TIERS.forEach(t => { const r = real && real.find(p => p.tier === t); o[t] = r ? r.key : Object.keys(AB).find(k => AB[k][0] === cls && AB[k][1] === t); }); return o; }
@@ -864,7 +890,7 @@ function showSetup() {
   if (!ME) { view.innerHTML = `<h1 class="h1">The Backlog Bog</h1><div class="panel"><p style="margin:0">Sign in on ${home} to take your hero on an expedition.</p></div>`; return; }
   if (!ME.cls || !CLASSES[ME.cls]) { view.innerHTML = `<h1 class="h1">The Backlog Bog</h1><div class="panel"><p style="margin:0">Choose your class on the Hero tab first. Your hero goes on the expedition with the abilities you pick there.</p></div>`; return; }
   const picks = {}; ME.picks.forEach(p => { if (AB[p.key] && AB[p.key][0] === ME.cls) picks[p.tier] = p.key; });
-  setup = { name: ME.name, cls: ME.cls, L: Math.max(1, ME.L), picks };
+  setup = { name: ME.name, cls: ME.cls, L: Math.max(1, ME.L), picks, gear: ME.gear || [] };
   const C = CLASSES[setup.cls], missing = TIERS.filter(t => t <= setup.L && !picks[t]);
   const slot = t => { const k = picks[t];
     if (t > setup.L) return `<div class="exslot off"><b>Level ${t} ability</b><span>Unlocks at level ${t}</span></div>`;
@@ -876,6 +902,7 @@ function showSetup() {
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="pk"><span class="ai" style="--c:${C.c};width:54px;height:54px"><svg viewBox="0 0 64 64" style="width:34px;height:34px;fill:#fff"><path d="${C.s}"/></svg></span></span>
         <div><div class="cz" style="font-size:22px;color:var(--gold2)">${esc(setup.name)}</div><div style="color:#cdb68a">Level ${setup.L} ${C.n} · ${C.role}</div></div></div>
       <div class="exslots">${TIERS.map(slot).join('')}</div>
+      ${setup.gear.length ? `<p style="margin:0;color:#a6e08a;font-size:15px">Your gear: ${gearText(setup.gear)}</p>` : ''}
       ${missing.length ? `<p style="margin:0;color:#ffb36b;font-size:15px">You have ${missing.length === 1 ? 'an ability' : missing.length + ' abilities'} waiting. Choose ${missing.length === 1 ? 'it' : 'them'} in your Skill Tree on the Hero tab to bring ${missing.length === 1 ? 'it' : 'them'} along.</p>` : ''}
       <div><button class="btn" type="button" data-begin>Begin the expedition</button></div></div>
     <p style="color:#a08a64;font-size:14px;margin-top:14px">Stuck on Vorrak? Finish quests to level up and unlock stronger abilities.</p>`;
@@ -907,7 +934,7 @@ if (/[?&]gallery\b/.test(location.search)) setTimeout(() => {
     c.save(); c.imageSmoothingEnabled = false; c.translate(x, y); if (A.fr) c.scale(-1, 1); c.drawImage(im, 0, 0, A.fw, A.fh, -(A.bb[0] + A.bb[2]) / 2 * sc, -A.bb[3] * sc, A.fw * sc, A.fh * sc); c.restore(); });
 }, 600);
 if (/[?&]boss\b/.test(location.search)) setTimeout(() => { const q = new URLSearchParams(location.search), cls = CLASSES[q.get('cls')] ? q.get('cls') : 'warrior'; const picks = defaultPicks(cls); (q.get('ab') || '').split(',').filter(k => AB[cls + '.' + k]).forEach(k => picks[AB[cls + '.' + k][1]] = cls + '.' + k);
-  setup = { name: 'Test', cls, L: +q.get('lv') || 1, picks }; newRun(); enterNode('boss'); }, 700);
+  setup = { name: 'Test', cls, L: +q.get('lv') || 1, picks, gear: q.has('gear') ? [{ stats: { hp: 100, atk: 50 }, special: 'wind' }] : [] }; newRun(); enterNode('boss'); }, 700);
 if (/[?&]sim\b/.test(location.search)) setTimeout(() => {
   // A bot plays full runs: it fires abilities on cooldown, saves stuns/shields for wind-ups and heals when low.
   muted = true; const q = new URLSearchParams(location.search), N = +q.get('n') || 40, out = [];

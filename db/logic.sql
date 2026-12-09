@@ -24,6 +24,45 @@ create or replace function quest.level(xp bigint) returns int language sql immut
   select coalesce(max(l), 1) from generate_series(1, 60) l where coalesce(xp, 0) >= 500 * (l - 1) + 125 * (l - 1) * (l - 2)
 $f$;
 
+-- ---------- gear rolls ----------
+-- Rolls a loot box's contents. Stat values are percentages (crit, leech: percentage points). Higher rarity = bigger
+-- main stat and more bonus stats; mystique adds a special effect per slot.
+create or replace function quest.roll_gear(p_slot text, p_rarity text) returns jsonb language plpgsql volatile as $f$
+declare
+  mult numeric := case p_rarity when 'common' then 1 when 'uncommon' then 1.6 when 'rare' then 2.4 when 'epic' then 3.4
+                                when 'legendary' then 4.8 when 'radiant' then 6.5 else 8 end;
+  nsec int := case p_rarity when 'common' then 0 when 'uncommon' then 1 when 'rare' then 1 when 'epic' then 2 when 'legendary' then 2 else 3 end;
+  sbase jsonb := '{"hp":1.5,"atk":1.5,"spd":1,"cdr":1,"crit":0.6,"leech":0.5,"gold":2.5}';
+  prim text; base numeric; st jsonb; sec text; nouns text[]; pre text[]; nm text; sp text := '';
+  suf text[] := array['of the Bear','of Fury','of the Closer','of the Pipeline','of Endless Calls','of the Cold Call','of the Big Deal','of the Follow-Up','of the Night Shift','of the Quota'];
+begin
+  prim := case p_slot when 'weapon' then 'atk' when 'offhand' then 'hp' when 'head' then 'hp' when 'chest' then 'hp' when 'legs' then 'hp'
+                      when 'hands' then 'spd' when 'feet' then 'cdr' when 'neck' then 'crit'
+                      else (array['crit','leech','atk','gold'])[1 + floor(random() * 4)::int] end;
+  base := case p_slot when 'weapon' then 3 when 'offhand' then 3 when 'head' then 2.5 when 'chest' then 3.5 when 'legs' then 3
+                      when 'hands' then 2 when 'feet' then 1.5 when 'neck' then 1
+                      else case prim when 'crit' then 1 when 'leech' then 0.8 when 'atk' then 2 else 4 end end;
+  st := jsonb_build_object(prim, round((base * mult * (0.85 + random() * 0.3))::numeric, 1));
+  for sec in select x from unnest(array['hp','atk','spd','cdr','crit','leech','gold']) x where x <> prim order by random() limit nsec loop
+    st := st || jsonb_build_object(sec, round(((sbase->>sec)::numeric * mult * 0.5 * (0.85 + random() * 0.3))::numeric, 1));
+  end loop;
+  if p_rarity = 'mystique' then
+    sp := case p_slot when 'weapon' then 'cleave' when 'offhand' then 'thorns' when 'head' then 'kick' when 'chest' then 'wind'
+                      when 'legs' then 'bulwark' when 'hands' then 'gambit' when 'feet' then 'momentum' when 'neck' then 'giant' else 'vampire' end;
+  end if;
+  nouns := case p_slot when 'weapon' then array['Sword','Axe','Mace','Staff','Dagger','Warbow'] when 'offhand' then array['Shield','Buckler','Tome','Ward']
+                       when 'head' then array['Helm','Hood','Crown','Cowl'] when 'chest' then array['Chestplate','Robe','Hauberk','Vest']
+                       when 'legs' then array['Legguards','Leggings','Greaves'] when 'hands' then array['Gauntlets','Gloves','Grips']
+                       when 'feet' then array['Boots','Treads','Sabatons'] when 'neck' then array['Amulet','Pendant','Choker'] else array['Ring','Band','Signet','Loop'] end;
+  pre := case p_rarity when 'common' then array['Worn','Rusty','Plain','Patched'] when 'uncommon' then array['Sturdy','Polished','Tempered','Hunter''s']
+                       when 'rare' then array['Runed','Gleaming','Sapphire','Stormforged'] when 'epic' then array['Arcane','Shadowweave','Dreadforged','Amethyst']
+                       when 'legendary' then array['Sunforged','Dragonbone','Ancient','Kingsguard'] when 'radiant' then array['Radiant','Starlit','Celestial','Dawnbringer''s']
+                       else array['Bloodbound','Crimson','Voidtouched','Mystic'] end;
+  nm := pre[1 + floor(random() * array_length(pre, 1))::int] || ' ' || nouns[1 + floor(random() * array_length(nouns, 1))::int];
+  if p_rarity in ('epic','legendary','radiant','mystique') then nm := nm || ' ' || suf[1 + floor(random() * array_length(suf, 1))::int]; end if;
+  return jsonb_build_object('name', nm, 'stats', st, 'special', sp);
+end $f$;
+
 create or replace function quest.pub(p quest.players) returns jsonb language sql stable as $f$
   select jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class, 'title', coalesce(p.title,''))
 $f$;
@@ -65,6 +104,7 @@ select jsonb_build_object(
   'picks', coalesce((select jsonb_agg(jsonb_build_object('player_id', pa.player_id, 'class', pa.class, 'tier', pa.tier, 'key', pa.ability_key))
                      from quest.player_abilities pa), '[]'::jsonb),
   'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active), '[]'::jsonb),
+  'gear', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at desc) from quest.gear g where g.player_id = me.id), '[]'::jsonb),
   'reward_claims', coalesce((select jsonb_agg(to_jsonb(c) order by c.claimed_at desc) from quest.reward_claims c
                              where me.role = 'admin' or c.player_id = me.id), '[]'::jsonb),
   'now', now())
@@ -91,6 +131,7 @@ language plpgsql as $f$
 declare
   me quest.players; p quest.players; k quest.quests; s quest.quest_state;
   m text[]; party uuid[]; ids uuid[]; n int; i int; qid int; arr jsonb; objs jsonb;
+  g quest.gear; v_r numeric; v_slot text; v_rar text; v_roll jsonb;
   tok text; v_name text; v_pin text; v_role text; v_amt int; v_gold int; v_reason text; v_url text; v_pre int; names text;
   classes text[] := array['warrior','paladin','mage','rogue','ranger','priest','druid','shaman','warlock','monk'];
 begin
@@ -195,6 +236,65 @@ begin
     if not found then raise exception '[400] You already claimed this reward'; end if;
     insert into quest.events(kind, player_id, text) values ('reward', me.id, me.name || ' claimed a reward: ' || v_name || '!');
     return jsonb_build_object('ok', true);
+  end if;
+
+  -- ---------- shop and gear ----------
+  -- A spin costs 100 gold (level 10+), rolls a slot and a rarity, and gives an unopened loot box.
+  if p_method = 'POST' and p_path = '/shop/spin' then
+    if me.role = 'admin' then raise exception '[400] The Guildmaster runs the vault; heroes spin it'; end if;
+    perform 1 from quest.players where id = me.id for update;   -- one spend at a time per hero
+    select coalesce(sum(amount), 0), coalesce(sum(gold), 0) into v_amt, v_gold from quest.xp_log where player_id = me.id;
+    if quest.level(v_amt) < 10 then raise exception '[403] The vault opens at level 10'; end if;
+    if v_gold < 100 then raise exception '[400] A spin costs 100 gold. You have %', v_gold; end if;
+    v_r := random() * 100;
+    v_rar := case when v_r < 45 then 'common' when v_r < 72 then 'uncommon' when v_r < 87 then 'rare' when v_r < 95 then 'epic'
+                  when v_r < 98.5 then 'legendary' when v_r < 99.7 then 'radiant' else 'mystique' end;
+    v_slot := (array['weapon','offhand','head','chest','legs','hands','feet','neck','ring'])[1 + floor(random() * 9)::int];
+    insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, -100, 'Shop: casino spin');
+    insert into quest.gear(player_id, slot, rarity) values (me.id, v_slot, v_rar) returning * into g;
+    if v_rar in ('legendary', 'radiant', 'mystique') then
+      insert into quest.events(kind, player_id, text) values ('loot', me.id, me.name || ' hit a ' || initcap(v_rar) || ' loot box at the casino!');
+    end if;
+    return jsonb_build_object('ok', true, 'box', to_jsonb(g), 'gold', v_gold - 100);
+  end if;
+
+  m := regexp_match(p_path, '^/gear/(\d+)/(open|equip|unequip|sell)$');
+  if p_method = 'POST' and m is not null then
+    select * into g from quest.gear where id = m[1]::bigint and player_id = me.id for update;
+    if g.id is null then raise exception '[404] Item not found'; end if;
+    if m[2] = 'open' then
+      if g.opened then raise exception '[400] This loot box is already open'; end if;
+      v_roll := quest.roll_gear(g.slot, g.rarity);
+      update quest.gear set opened = true, opened_at = now(), name = v_roll->>'name', stats = v_roll->'stats', special = v_roll->>'special'
+       where id = g.id returning * into g;
+      if g.rarity in ('legendary', 'radiant', 'mystique') then
+        insert into quest.events(kind, player_id, text) values ('loot', me.id, me.name || ' looted ' || g.name || ' (' || initcap(g.rarity) || ')!');
+      end if;
+      return jsonb_build_object('ok', true, 'item', to_jsonb(g));
+    end if;
+    if not g.opened then raise exception '[400] Open the loot box first'; end if;
+    if m[2] = 'equip' then
+      if g.slot = 'ring' then
+        v_slot := coalesce(nullif(b->>'pos', ''), case when g.equipped is not null then g.equipped
+          when not exists (select 1 from quest.gear where player_id = me.id and equipped = 'ring1') then 'ring1'
+          when not exists (select 1 from quest.gear where player_id = me.id and equipped = 'ring2') then 'ring2' else 'ring1' end);
+        if v_slot not in ('ring1', 'ring2') then raise exception '[400] Rings go in ring slot 1 or 2'; end if;
+      else v_slot := g.slot; end if;
+      update quest.gear set equipped = null where player_id = me.id and equipped = v_slot and id <> g.id;
+      update quest.gear set equipped = v_slot where id = g.id;
+      return jsonb_build_object('ok', true, 'equipped', v_slot);
+    end if;
+    if m[2] = 'unequip' then
+      update quest.gear set equipped = null where id = g.id;
+      return jsonb_build_object('ok', true);
+    end if;
+    -- sell: some gold back, more for rarer items (well under the spin price on average)
+    if g.equipped is not null then raise exception '[400] Take it off before selling it'; end if;
+    v_amt := case g.rarity when 'common' then 10 when 'uncommon' then 15 when 'rare' then 25 when 'epic' then 40
+                           when 'legendary' then 75 when 'radiant' then 120 else 200 end;
+    delete from quest.gear where id = g.id;
+    insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, v_amt, 'Shop: sold ' || g.name);
+    return jsonb_build_object('ok', true, 'gold', v_amt);
   end if;
 
   -- ---------- claiming and working a quest ----------
