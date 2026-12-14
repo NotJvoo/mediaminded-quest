@@ -60,8 +60,8 @@ $f$;
 create or replace function quest.raid_win(slot timestamptz, pids uuid[], quality numeric, boss text) returns jsonb language plpgsql as $f$
 declare
   rar text[] := array['common','uncommon','rare','epic','legendary','radiant','mystique'];
-  lo numeric[] := array[0, 46, 28, 16, 7.5, 1.9, 0.6];      -- sloppy kill (already better than a Shop spin)
-  hi numeric[] := array[0, 22, 37, 25, 11, 3.6, 1.4];         -- flawless kill
+  lo numeric[] := array[0, 0, 72, 18, 7.5, 1.9, 0.6];       -- sloppy kill: rare is the worst a raid can drop
+  hi numeric[] := array[0, 0, 52, 29, 13, 4.4, 1.6];        -- flawless kill
   q numeric := greatest(0, least(1, coalesce(quality, 0)));
   pl record; r numeric; i int; v_rar text; v_slot text; roll jsonb; it quest.gear; res jsonb := '{}'; names text;
 begin
