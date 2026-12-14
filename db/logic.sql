@@ -109,6 +109,9 @@ select jsonb_build_object(
                      and (f.created_at at time zone 'America/Chicago')::date = (now() at time zone 'America/Chicago')::date)
                     then (date_trunc('day', now() at time zone 'America/Chicago') + interval '1 day') at time zone 'America/Chicago' end,
   'gear', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at desc) from quest.gear g where g.player_id = me.id), '[]'::jsonb),
+  'exp', (select jsonb_build_object('vorrak', count(*) filter (where x.reason like 'Expedition: defeated Vorrak%'),
+                                    'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'))
+          from quest.xp_log x where x.player_id = me.id and x.reason like 'Expedition:%'),
   'reward_claims', coalesce((select jsonb_agg(to_jsonb(c) order by c.claimed_at desc) from quest.reward_claims c
                              where me.role = 'admin' or c.player_id = me.id), '[]'::jsonb),
   'now', now())
@@ -213,14 +216,22 @@ begin
   end if;
 
   -- ---------- Expedition: bank the run's gold, only when the boss is beaten ----------
-  -- The game runs in the browser, so the server caps each payout (200 gold) and allows one paid win per 2 minutes.
+  -- The game runs in the browser, so the server caps each payout (200 gold on Map 1, 400 on Map 2) and allows one paid win per 2 minutes.
+  -- Every win is logged (even at 0 gold): the first Vorrak win unlocks Map 2.
   if p_method = 'POST' and p_path = '/me/expedition' then
     if coalesce(b->>'won', '') <> 'true' then raise exception '[400] Gold is only saved when you defeat the boss'; end if;
-    v_gold := quest.toint(b->>'gold', 0, 200, 0);
     if exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition:%' and created_at > now() - interval '2 minutes') then
       raise exception '[429] You just banked an Expedition win. Try again in a couple of minutes';
     end if;
-    if v_gold > 0 then
+    if coalesce(b->>'map', '1') = '2' then
+      if not exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition: defeated Vorrak%') then
+        raise exception '[403] Defeat Vorrak once to unlock The Sunken Archive';
+      end if;
+      v_gold := quest.toint(b->>'gold', 0, 400, 0);
+      insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, v_gold, 'Expedition: defeated Ny''thraal, the Endless Meeting');
+      insert into quest.events(kind, player_id, text) values ('expedition', me.id, me.name || ' defeated Ny''thraal in The Sunken Archive and banked ' || v_gold || ' gold!');
+    else
+      v_gold := quest.toint(b->>'gold', 0, 200, 0);
       insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, v_gold, 'Expedition: defeated Vorrak, the Burnout Demon');
       insert into quest.events(kind, player_id, text) values ('expedition', me.id, me.name || ' defeated Vorrak and banked ' || v_gold || ' gold!');
     end if;

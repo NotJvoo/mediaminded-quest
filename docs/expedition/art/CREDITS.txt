@@ -34,3 +34,14 @@ fx/*.png        Ability effect sprite sheets from "Pixel VFX Forge" by Scenario
                 https://www.scenario.com/explorations/pixel-vfx-forge/
                 Downloaded as offered (PNG, one row of frames). No license is stated on the page.
                 Some effects are recoloured in the browser at run time.
+
+Map 2 (The Sunken Archive)
+cthulu_*
+  "FREE Cthulu" by chierit - https://chierit.itch.io/free-cthulu
+  License: CC BY 4.0 - https://creativecommons.org/licenses/by/4.0/
+  Changes: rows of the sprite sheet split into one horizontal strip per animation.
+bat_*, rat_*, slime_*, mimic_*
+  "Monsters Creatures Fantasy 2" by LuizMelo - https://luizmelo.itch.io/monsters-creatures-fantasy-2 (CC0)
+  The mimic's "open" strip joins its closed, opening and transform animations.
+worm_*, fireball_*   "Fire Worm" by LuizMelo - https://luizmelo.itch.io/fire-worm (CC0)
+wizard_*             "Evil Wizard" by LuizMelo - https://luizmelo.itch.io/evil-wizard (CC0)
