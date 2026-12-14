@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raids are here · MediaMinded Quest</title>
-<meta name="description" content="Two to five heroes, one boss, 30 minutes. Quotagor, the End of Quarter, opens his gate every day at 7:30 am and 9 pm Central.">
+<meta name="description" content="Two to five heroes, one boss, 30 minutes. Quotagor, the End of Quarter, opens his gate every day at 7:30 am and 9 pm Eastern.">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Raids are here">
-<meta property="og:description" content="Two to five heroes, one boss, 30 minutes. Quotagor opens his gate every day at 7:30 am and 9 pm Central.">
+<meta property="og:description" content="Two to five heroes, one boss, 30 minutes. Quotagor opens his gate every day at 7:30 am and 9 pm Eastern.">
 <meta property="og:url" content="https://mediaminded.quest/news/raids/">
 <meta property="og:image" content="https://mediaminded.quest/news/raids/card.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -81,7 +81,7 @@ footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;backgr
   <p>Your heroes swing on their own. Your job is to fire your abilities at the right moment and keep your party standing. You’ll want to be talking to each other, so get on a call.</p>
 
   <h2>When the gate opens</h2>
-  <div class="slots"><div><b>7:30–8:00 am</b><span>Central, every day</span></div><div><b>9:00–9:30 pm</b><span>Central, every day</span></div></div>
+  <div class="slots"><div><b>7:30–8:00 am</b><span>Eastern, every day</span></div><div><b>9:00–9:30 pm</b><span>Eastern, every day</span></div></div>
   <ul class="rules">
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2H3zm0 3h7v2h4v-2h7v7H3z"/></svg><b>One win a day.</b> Beat him once and you’re done until tomorrow, loot in hand.</li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a9 9 0 0 0-9 9c0 3 1.5 5.5 4 7v4h10v-4c2.5-1.5 4-4 4-7a9 9 0 0 0-9-9zM8.5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg><b>Two attempts a day.</b> Fall twice and that’s it. An attempt is spent the moment the fight starts, so leaving early doesn’t save it.</li>
@@ -106,25 +106,24 @@ footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;backgr
   <p class="small">Most wins land somewhere between the last two columns. You need to be there for at least half the fight to get loot.</p>
 
   <h2>Before you walk in</h2>
-  <p><b>Practice.</b> The Raid tab has a practice mode with two bots. It’s open all day and it doesn’t use an attempt, if you’d rather not meet him cold.</p>
   <p><b>Gear up.</b> Your level, your abilities and whatever you’re wearing all count. Pick your abilities on the Hero page and put on your best gear in the Shop.</p>
   <p><b>Bring friends.</b> You need at least two heroes to start, and his health grows with the size of your party.</p>
   <p>And if a party falls, it isn’t for nothing: he’s 10% weaker for every fight after that until the gate closes.</p>
 </div>
 </article>
 
-<section class="end"><div class="col"><h2>The quarter ends when he does</h2><p id="el">The gate opens every day at 7:30 am and 9 pm Central.</p><a class="btn" href="../../#raid">Go to the Raid tab</a></div></section>
+<section class="end"><div class="col"><h2>The quarter ends when he does</h2><p id="el">The gate opens every day at 7:30 am and 9 pm Eastern.</p><a class="btn" href="../../#raid">Go to the Raid tab</a></div></section>
 <footer><div class="col">Art by <a href="https://chierit.itch.io/">chierit</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, boss recoloured), <a href="https://luizmelo.itch.io/">LuizMelo</a> and <a href="https://www.scenario.com/explorations/pixel-vfx-forge/">Pixel VFX Forge</a>.</div></footer>
 
 <script>
 (() => {
 const $ = s => document.getElementById(s), rnd = (a, b) => a + Math.random() * (b - a), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-// ---------- countdown: 7:30-8:00 am and 9:00-9:30 pm US Central ----------
-const central = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value])); return p.hour * 3600 + p.minute * 60 + p.second; };
+// ---------- countdown: 7:30-8:00 am and 9:00-9:30 pm US Eastern ----------
+const eastern = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value])); return p.hour * 3600 + p.minute * 60 + p.second; };
 const span = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = n => String(n).padStart(2, '0'); return (h ? h + ':' + p(m) : m) + ':' + p(s % 60); };
 function gate() {
-  const t = central(), S = [27000, 75600], open = S.find(s => t >= s && t < s + 1800), next = S.find(s => s > t) ?? S[0] + 86400, left = open != null ? open + 1800 - t : next - t;
+  const t = eastern(), S = [27000, 75600], open = S.find(s => t >= s && t < s + 1800), next = S.find(s => s > t) ?? S[0] + 86400, left = open != null ? open + 1800 - t : next - t;
   $('gt').textContent = open != null ? 'The gate is open. It closes in' : 'The gate opens in'; $('cd').textContent = span(left);
   $('gl').textContent = open != null ? 'Quotagor is here right now.' : 'Your local time: ' + new Date(Date.now() + left * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
@@ -168,8 +167,8 @@ function draw() {
   c.save(); c.clearRect(0, 0, W, H); c.imageSmoothingEnabled = false; if (sh) c.translate(rnd(-1, 1) * sh * 22, rnd(-1, 1) * sh * 22);
   const F = H - 118; c.fillStyle = '#26123a'; for (let x = W / 2 % 210 - 210; x < W + 60; x += 210) { c.fillRect(x, 60, 46, F - 60); c.fillRect(x - 11, 46, 68, 18); }
   c.strokeStyle = '#ff4a5a44'; c.lineWidth = 4; c.beginPath(); [.16, .13, .22, .2, .33, .31, .46, .44, .6].forEach((y, i) => c.lineTo(W * (.3 + i * .075), H * y)); c.stroke();
-  // the clock on the wall shows the time in Central, where he keeps his hours
-  const R = W < 760 ? 34 : 62, cx = W < 760 ? W - 62 : Math.min(W * .93, boss.x + 300), cy = W < 760 ? 92 : 150, s = central(); c.fillStyle = '#0d0616'; c.strokeStyle = '#d6a640'; c.lineWidth = R / 9; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill(); c.stroke();
+  // the clock on the wall shows the time in Eastern, where he keeps his hours
+  const R = W < 760 ? 34 : 62, cx = W < 760 ? W - 62 : Math.min(W * .93, boss.x + 300), cy = W < 760 ? 92 : 150, s = eastern(); c.fillStyle = '#0d0616'; c.strokeStyle = '#d6a640'; c.lineWidth = R / 9; c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fill(); c.stroke();
   c.fillStyle = '#d6a640'; for (let i = 0; i < 12; i++) c.fillRect(cx - 2 + Math.cos(i * .5236) * R * .8, cy - 2 + Math.sin(i * .5236) * R * .8, 4, 4); const hand = (a, l, w) => { c.strokeStyle = '#f3cf6e'; c.lineWidth = w; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.sin(a) * l, cy - Math.cos(a) * l); c.stroke(); }; hand(s / 43200 * 6.283, R * .45, R / 11); hand(s / 3600 * 6.283, R * .7, R / 18);
   c.fillStyle = '#1e0f22'; c.fillRect(-30, F, W + 60, H); c.fillStyle = '#ffffff08'; for (let x = -20; x < W; x += 130) c.fillRect(x, F, 65, H);
   const g = c.createRadialGradient(boss.x, boss.y - boss.s * 60, 20, boss.x, boss.y - boss.s * 60, boss.s * 100); g.addColorStop(0, '#8a3aff66'); g.addColorStop(1, '#8a3aff00'); c.fillStyle = g; c.fillRect(0, 0, W, H);

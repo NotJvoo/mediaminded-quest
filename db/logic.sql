@@ -63,25 +63,25 @@ begin
   return jsonb_build_object('name', nm, 'stats', st, 'special', sp);
 end $f$;
 
--- The raid that is open now, or the next one. 7:30 to 8 am and 9 to 9:30 pm US Central, every day. Heroes can only join
+-- The raid that is open now, or the next one. 7:30 to 8 am and 9 to 9:30 pm US Eastern, every day. Heroes can only join
 -- and start a fight inside those 30 minutes; a fight that has started may finish.
 create or replace function quest.raid_window(at timestamptz default now()) returns jsonb language sql stable as $f$
   select jsonb_build_object('starts_at', s, 'opens_at', s, 'ends_at', s + interval '30 minutes',
                             'open', at >= s and at < s + interval '30 minutes')
-    from (select (((at at time zone 'America/Chicago')::date + d) + t) at time zone 'America/Chicago' as s
+    from (select (((at at time zone 'America/New_York')::date + d) + t) at time zone 'America/New_York' as s
             from generate_series(0, 1) d, unnest(array[time '07:30', time '21:00']) t) x
    where s + interval '30 minutes' > at order by s limit 1
 $f$;
 
--- What a hero may still do on the (US Central) day of a raid time: two attempts a day, and none after a win.
+-- What a hero may still do on the (US Eastern) day of a raid time: two attempts a day, and none after a win.
 -- next = the first raid time this hero can join.
 create or replace function quest.raid_today(pid uuid, slot timestamptz default null) returns jsonb language sql stable as $f$
   with s as (select coalesce(slot, (quest.raid_window()->>'starts_at')::timestamptz) as at),
-       d as (select at, (at at time zone 'America/Chicago')::date as day from s),
-       h as (select d.*, exists (select 1 from quest.raid_loot l where l.player_id = pid and (l.starts_at at time zone 'America/Chicago')::date = d.day) as won,
-                    (select count(*)::int from quest.raid_tries t where t.player_id = pid and (t.starts_at at time zone 'America/Chicago')::date = d.day) as used from d)
+       d as (select at, (at at time zone 'America/New_York')::date as day from s),
+       h as (select d.*, exists (select 1 from quest.raid_loot l where l.player_id = pid and (l.starts_at at time zone 'America/New_York')::date = d.day) as won,
+                    (select count(*)::int from quest.raid_tries t where t.player_id = pid and (t.starts_at at time zone 'America/New_York')::date = d.day) as used from d)
   select jsonb_build_object('looted', won, 'left', case when won then 0 else greatest(0, 2 - used) end,
-    'next', case when won or used >= 2 then (quest.raid_window((day + 1)::timestamp at time zone 'America/Chicago')->>'starts_at')::timestamptz else at end) from h
+    'next', case when won or used >= 2 then (quest.raid_window((day + 1)::timestamp at time zone 'America/New_York')->>'starts_at')::timestamptz else at end) from h
 $f$;
 
 create or replace function quest.pub(p quest.players) returns jsonb language sql stable as $f$

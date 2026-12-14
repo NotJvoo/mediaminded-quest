@@ -734,7 +734,7 @@ function qStatus(q) {
   if (done >= n) return { mk: '?', cls: '', label: 'Ready to turn in · ' + dur(leftMs(q)) };
   return { mk: '!', cls: '', label: (q.status === 'rejected' ? 'Sent back' : `${done} / ${n} objectives`) + ' · ' + dur(leftMs(q)) };
 }
-const NEWS = { id: 'raids', href: 'news/raids/', t: 'New: raids are here', d: 'Team up against Quotagor, every day at 7:30 am and 9 pm Central.' };
+const NEWS = { id: 'raids', href: 'news/raids/', t: 'New: raids are here', d: 'Team up against Quotagor, every day at 7:30 am and 9 pm Eastern.' };
 const newsBar = () => ls.get('mmq-news', '') === NEWS.id ? '' : `<div class="news"><a href="${NEWS.href}" data-news>${NEWS.t}</a><span>${NEWS.d}</span><button class="link" type="button" data-newsx>Dismiss</button></div>`;
 function viewQuests() {
   const me = S.me.id, adm = isAdmin(), on = q => q.active;

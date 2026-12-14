@@ -1,5 +1,5 @@
 // The live raid server (Neon Function "raid"). Players connect with a WebSocket; the fight itself is in core.mjs.
-// - The official raid (7:30 to 8 am and 9 to 9:30 pm Central) is one shared room. Two attempts a day each, one win. The function can run as several copies, so one copy
+// - The official raid (7:30 to 8 am and 9 to 9:30 pm Eastern) is one shared room. Two attempts a day each, one win. The function can run as several copies, so one copy
 //   holds a lease in Postgres and runs the fight; the others pass messages through quest.raid_bus (see db/raid.sql).
 // - Practice is a private room with bot partners, run by whichever copy the player landed on. No loot.
 // Deploy: see raid/deploy.mjs.
@@ -87,6 +87,7 @@ export function serve(ws, auth = token => db.q('select quest.raid_auth($1)', [to
     if (!pid) {
       if (busy || m.t !== 'hi') return; busy = true; let a; try { a = await auth(m.token); } catch (x) { console.error('auth', x.message); return bye({ t: 'err', m: 'The raid server had a problem. Try again in a moment.' }); }
       if (!a?.hero) return bye({ t: 'err', m: 'Please sign in again' }); if (!a.hero.cls) return bye({ t: 'err', m: 'Pick a class on the Hero page first' });
+      if (m.mode === 'practice' && !a.hero.admin) return bye({ t: 'err', m: 'Practice isn’t open to players. See you when the gate opens!' });   // only the Guildmaster may look ahead
       if (ws.readyState !== 1) return; pid = a.hero.id; put(ws, JSON.stringify({ t: 'hi', id: pid }));
       if (m.mode === 'practice') { room = practice(ws, a.hero); return; }
       if (!a.window.open && !a.running) { pid = null; return bye({ t: 'closed', window: a.window, now: Date.parse(a.now) }); }

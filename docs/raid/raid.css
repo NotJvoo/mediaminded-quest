@@ -19,8 +19,6 @@ button{font:inherit;color:inherit}a{color:var(--gold2)}p{margin:0}
 .gatecard{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:center;border-color:#8a5ad0;background:linear-gradient(120deg,#2a1640,#160c10 70%)}
 .count{font:800 clamp(38px,8vw,64px) Cinzel,serif;color:var(--yel);line-height:1.05;font-variant-numeric:tabular-nums}
 .gatecard canvas{width:100%;height:auto;image-rendering:pixelated}
-.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin:16px 0}
-.how div{background:#00000038;border:1px solid #6b4a2b;border-radius:10px;padding:12px 14px}.how b{font:800 16px Cinzel,serif;color:var(--gold2);display:block;margin-bottom:2px}.how p{font-size:15px;line-height:1.35;color:#dcc99c}
 .seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
 .seat{border:2px solid #6b4a2b;border-radius:12px;padding:12px;text-align:center;background:linear-gradient(color-mix(in srgb,var(--c) 22%,#20140b),#170e08);display:grid;gap:4px;justify-items:center}
 .seat.rdy{border-color:var(--good);box-shadow:0 0 18px #7fd65a44}.seat.empty{border-style:dashed;opacity:.55;place-content:center;min-height:130px}
