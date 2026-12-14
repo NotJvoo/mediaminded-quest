@@ -76,7 +76,7 @@ nav.tabs a.pinged{position:relative}
 main{padding-block:24px 60px}
 .h1{font-size:clamp(30px,4.4vw,46px);font-weight:800;color:var(--gold2);text-shadow:0 2px 0 #000}
 .sub{color:#e0cca0;margin:6px 0 20px;max-width:64ch}
-.expframe{display:block;width:100%;min-height:480px;border:0;background:transparent}
+.expframe{display:block;width:100%;min-height:480px;margin-top:18px;border:0;background:transparent}
 /* quest log */
 .log{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
 .qlist{display:grid;gap:14px;position:sticky;top:96px;max-height:calc(100vh - 120px);overflow:auto;padding:4px}
@@ -404,7 +404,7 @@ nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
 .track .flag{position:absolute;right:-18px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:6px;display:grid;place-items:center;font:800 11px Cinzel,serif;color:#1b120b;background:repeating-conic-gradient(#fff 0 25%,#222 0 50%) 0 0/10px 10px;border:2px solid var(--gold);text-shadow:0 0 3px #fff}
 .rr.me .track{box-shadow:0 0 12px #ffd21f66}
 @media(max-width:600px){.rr{grid-template-columns:minmax(0,1fr) 60px}.rr .track{grid-column:1 / -1;grid-row:2}}
-.ev .dot.loot{background:#ff8000}
+.ev .dot.loot{background:#ff8000}.ev .dot.raid{background:#b04aff}
 @media(prefers-reduced-motion:reduce){.strip.looping{filter:none}.casino.tense,.btn.spin,.lbox,.loot .chest.idle,.loot .rays{animation:none}}
 .vault{display:grid;place-items:center;text-align:center;gap:14px;padding:clamp(30px,7vw,80px) 16px;border-radius:14px;background:radial-gradient(ellipse at 50% 30%,#3a2414,#1b120b 70%);border:2px solid #5c4027}
 .biglock{position:relative;width:min(220px,50vw);cursor:help}
@@ -587,8 +587,8 @@ async function load(quiet) {
   try {
     const prev = S; S = await api('GET', '/state');
     SKEW = new Date(S.now) - Date.now();
-    celebrate(prev); notify();
-    if (quiet && (ovOpen || shopBusy || picking || location.hash === '#expedition' || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
+    if (location.hash !== '#raid') celebrate(prev); notify();   // never cover a raid fight; it shows on the next tab
+    if (quiet && (ovOpen || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
 }
@@ -631,22 +631,26 @@ function notify() {
       }
     }
   }
+  if (raidOpen() && !S.raid.looted && location.hash !== '#raid' && ls.get('mmq-raid', '') !== S.raid.starts_at) {
+    ls.set('mmq-raid', S.raid.starts_at); const soon = Date.parse(S.raid.starts_at) > nowS();
+    alertNote('The raid gate is open!', soon ? `Quotagor arrives at ${new Date(S.raid.starts_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Gather your party.` : 'Quotagor is here. Join your party and bring him down for loot.', null, 'raid');
+  }
   if (!isAdmin()) for (const q of S.quests) if (q.claimed_by === S.me.id && working(q) && leftMs(q) > 0 && leftMs(q) < 1800000) {
     const wk = 'mmq-warn-' + q.id + '-' + q.claimed_at;
     if (!ls.get(wk, false)) { ls.set(wk, true); alertNote('Hurry, hero!', `Less than 30 minutes left on ${q.title}. Turn it in or it goes back on the board.`, q); }
   }
 }
-function alertNote(title, text, q) {
+function alertNote(title, text, q, go) {
   let box = document.querySelector('.notes');
   if (!box) { box = document.createElement('div'); box.className = 'notes'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
   const n = document.createElement('div'); n.className = 'note'; n.setAttribute('role', 'status');
-  n.innerHTML = `<b>${esc(title)}</b><p>${esc(text)}</p><div class="acts">${q ? `<button class="btn sm" type="button" data-goq="${q.id}" data-dismiss>View quest</button>` : ''}<button class="link" type="button" data-dismiss>Dismiss</button></div>`;
+  n.innerHTML = `<b>${esc(title)}</b><p>${esc(text)}</p><div class="acts">${q ? `<button class="btn sm" type="button" data-goq="${q.id}" data-dismiss>View quest</button>` : go ? `<a class="btn sm" href="#${go}" data-dismiss>Go there</a>` : ''}<button class="link" type="button" data-dismiss>Dismiss</button></div>`;
   box.appendChild(n); while (box.children.length > 4) box.firstChild.remove();
   setTimeout(() => n.remove(), 15000);
   chime();
   if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
     try { const dn = new Notification(title, { body: text, tag: 'mmq-' + (q ? q.id : title), icon: document.querySelector('link[rel=icon]').href });
-      dn.onclick = () => { focus(); if (q) { selQ = q.id; location.hash = '#quests'; render(); } dn.close(); }; } catch (e) {}
+      dn.onclick = () => { focus(); if (q) { selQ = q.id; location.hash = '#quests'; render(); } else if (go) location.hash = '#' + go; dn.close(); }; } catch (e) {}
   }
 }
 function questDoneHtml(q) {
@@ -688,7 +692,7 @@ function render() {
   if (!S) { app.innerHTML = '<div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div>'; return; }
   if (!S.me.class || picking) return renderPick();
   let v = (location.hash || '#quests').slice(1);
-  if (!['quests', 'expedition', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || (v === 'guild' && !isAdmin())) v = 'quests';
+  if (!['quests', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || (v === 'guild' && !isAdmin())) v = 'quests';
   const pending = S.quests.filter(q => q.status === 'submitted').length + S.reward_claims.filter(c => !c.delivered_at).length * (isAdmin() ? 1 : 0);
   const rwReady = S.rewards.filter(rewardReady).length;
   const mineReady = S.quests.filter(q => claimableByMe(q) || (q.claimed_by === S.me.id && working(q))).length;
@@ -696,19 +700,22 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free daily spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('raid', 'Raid')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free daily spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
-      ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
+      ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs or a raid opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
     </div></header><main class="wrap" id="main"></main>`;
   refreshTop();
   const m = document.getElementById('main');
-  m.innerHTML = v === 'expedition' ? '<iframe id="expframe" class="expframe" src="expedition/?embed" title="Expedition"></iframe>' : v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'rewards' ? viewRewards() : v === 'shop' ? viewShop() : v === 'guild' ? viewGuild() : viewQuests();
+  m.innerHTML = v === 'expedition' ? '<iframe id="expframe" class="expframe" src="expedition/?embed" title="Expedition"></iframe>' : v === 'raid' ? '<iframe id="expframe" class="expframe" src="raid/?embed" title="Raid"></iframe>' : v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'rewards' ? viewRewards() : v === 'shop' ? viewShop() : v === 'guild' ? viewGuild() : viewQuests();
   requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
-  const fr = document.getElementById('expframe');   // the Expedition grows to fit its content, so the page scrolls as one
-  if (fr) fr.onload = () => { try { const d = fr.contentDocument, fit = () => fr.style.height = d.documentElement.scrollHeight + 'px'; new ResizeObserver(fit).observe(d.body); fit(); } catch (e) {} };
+  const fr = document.getElementById('expframe');   // the Expedition and the Raid grow to fit their content, so the page scrolls as one
+  if (fr) fr.onload = () => { try { const d = fr.contentDocument, fit = () => fr.style.height = Math.ceil(d.body.getBoundingClientRect().height) + 'px'; d.documentElement.style.overflow = 'hidden'; new ResizeObserver(fit).observe(d.body); fit(); } catch (e) {} };
 }
+const raidOpen = () => !!S?.raid && nowS() >= Date.parse(S.raid.opens_at) && nowS() < Date.parse(S.raid.ends_at);
 function refreshTop() {
+  const rt = document.querySelector('nav.tabs a[href="#raid"]'), up = raidOpen() && !S.raid.looted;   // red ping while a raid with loot for you is open
+  if (rt && up !== rt.classList.contains('pinged')) { rt.classList.toggle('pinged', up); rt.innerHTML = 'Raid' + (up ? '<span class="ping" aria-hidden="true"></span>' : ''); if (up) rt.setAttribute('aria-label', 'Raid, open now'); else rt.removeAttribute('aria-label'); }
   const el = document.getElementById('mebar'); if (!el || !S) return;
   const p = meP(), L = lvl(p.xp), a = need(L), b = need(L + 1), pct = L >= 60 ? 100 : Math.round((p.xp - a) / (b - a) * 100);
   el.innerHTML = `${por(p, 48, true, true)}<div class="meta2"><div class="nm">${esc(p.name)}</div><div class="tt">${esc(p.title || CLASSES[p.class]?.n || '')}</div>

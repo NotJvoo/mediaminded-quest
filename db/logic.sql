@@ -63,6 +63,16 @@ begin
   return jsonb_build_object('name', nm, 'stats', st, 'special', sp);
 end $f$;
 
+-- The raid that is open now, or the next one. 7:30 am and 9 pm US Central, every day. The lobby opens 10 minutes
+-- before and a new attempt can start until 30 minutes after.
+create or replace function quest.raid_window(at timestamptz default now()) returns jsonb language sql stable as $f$
+  select jsonb_build_object('starts_at', s, 'opens_at', s - interval '10 minutes', 'ends_at', s + interval '30 minutes',
+                            'open', at >= s - interval '10 minutes' and at < s + interval '30 minutes')
+    from (select (((at at time zone 'America/Chicago')::date + d) + t) at time zone 'America/Chicago' as s
+            from generate_series(0, 1) d, unnest(array[time '07:30', time '21:00']) t) x
+   where s + interval '30 minutes' > at order by s limit 1
+$f$;
+
 create or replace function quest.pub(p quest.players) returns jsonb language sql stable as $f$
   select jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class, 'title', coalesce(p.title,''))
 $f$;
@@ -112,6 +122,9 @@ select jsonb_build_object(
   'exp', (select jsonb_build_object('vorrak', count(*) filter (where x.reason like 'Expedition: defeated Vorrak%'),
                                     'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'))
           from quest.xp_log x where x.player_id = me.id and x.reason like 'Expedition:%'),
+  'raid', quest.raid_window() || jsonb_build_object(
+     'looted', exists (select 1 from quest.raid_loot l where l.player_id = me.id and l.starts_at = (quest.raid_window()->>'starts_at')::timestamptz),
+     'kills', (select count(*) from quest.raid_loot l where l.player_id = me.id)),
   'reward_claims', coalesce((select jsonb_agg(to_jsonb(c) order by c.claimed_at desc) from quest.reward_claims c
                              where me.role = 'admin' or c.player_id = me.id), '[]'::jsonb),
   'now', now())

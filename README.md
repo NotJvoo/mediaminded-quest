@@ -6,8 +6,10 @@ The guild's quest board at https://mediaminded.quest. Players pick a class, clai
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| `docs/` | GitHub Pages, custom domain `mediaminded.quest` | The whole site: one static `index.html` |
+| `docs/` | GitHub Pages, custom domain `mediaminded.quest` | The site: the board (`index.html`), the Expedition (`expedition/`) and the Raid (`raid/`). The last two share `expedition/skills.js` and `expedition/shared.js` |
 | `api/index.mjs` | Neon Function `api` in project `mediaminded-quest` (`fragrant-silence-76086829`, branch `br-delicate-truth-be1xby56`) | Thin HTTP layer; passes each request to Postgres |
+| `raid/` | Neon Function `raid`, same project and branch | Live raid server (WebSockets). `core.mjs` is the fight, `index.mjs` the connections, `sim.mjs` the balance simulator |
+| `db/raid.sql` | Neon Postgres, schema `quest` | What the raid server may do in the database: sign-in check, server lease and message relay, loot |
 | `db/schema.sql`, `db/logic.sql` | Neon Postgres, schema `quest` | Tables, and `quest.api()` which holds all game rules (sign-in, quests, approvals, XP) |
 
 API URL: `https://br-delicate-truth-be1xby56-api.compute.c-9.us-east-2.aws.neon.tech` (also registered as `api.mediaminded.quest` once its CNAME exists).
@@ -25,6 +27,7 @@ Name + PIN. PINs are bcrypt-hashed in the database; 5 wrong tries lock a name fo
 - PINs: only the Guildmaster sets PINs (Guild Hall → Players → Set PIN); `POST /me/pin` is refused.
 - Rewards: `quest.rewards` holds the level rewards (Free Lunch up to $20 at level 10, Team Dinner up to $100 at 20, Team Activity up to $200 at 30). Each hero can claim each one once after reaching its level (checked server-side with `quest.level()`); the Guildmaster marks claims delivered in Guild Hall → Rewards. To change or add a reward, edit the insert at the end of `db/schema.sql` and run it.
 - Skill trees: `quest.abilities` holds 3 abilities per tier for each class (tiers at levels 1, 5 and 10; the tier number is the level it unlocks at, and a tier shows as locked "???" cards until the hero reaches the tier before it). On the Hero page a hero picks one per tier, permanently, in order. Picks are stored per class in `quest.player_abilities`, so changing class starts a fresh tree and switching back restores it. Abilities are cosmetic. To add a tier (say level 15), add 3 rows per class to the insert at the end of `db/schema.sql` and run it; the page picks it up automatically.
+- Raid: opens every day at 7:30 am and 9 pm Central for 30 minutes (`quest.raid_window()`; the lobby opens 10 minutes before). 2 to 5 heroes. After a wipe the party can retry at once and the boss is 10% weaker, down to half health. A win gives everyone one opened piece of gear, once per raid time (`quest.raid_win()`); odds slide with the share of mechanics done cleanly. Practice with bots is open any time and gives nothing. Tune the fight in `TUNE` in `raid/core.mjs` and check with `node raid/sim.mjs`.
 - Shop: placeholder tab, shown locked ("Locked till Lvl 10") for everyone.
 - Alerts: the page polls every 20s (every 60s in a background tab) and shows a pop-up for new chronicle events; with the header's Alerts button allowed, it also sends desktop notifications.
 - A quest can require an earlier quest; it stays locked until that one is complete.
@@ -35,3 +38,5 @@ Name + PIN. PINs are bcrypt-hashed in the database; 5 wrong tries lock a name fo
 - Site: edit `docs/index.html`, push to `main`.
 - Game rules: edit `db/logic.sql` and run it against the database (it is all `create or replace`).
 - API layer: rarely needed; redeploy the `api` function with `neon functions deploy api --src api/index.mjs --no-bundle`.
+- Raid server: `node raid/build-kinds.mjs` after changing abilities in `docs/expedition/skills.js`, then `node raid/deploy.mjs <out dir> <folder with esbuild, @neon/functions and pg installed>` with `DATABASE_URL` set. That stores the server's code in `quest.raid_code` and writes `fn.b64`, a small loader to deploy as function `raid` (nodejs24). The loader only runs code whose SHA-256 matches.
+- Local raid test: serve `docs/` on localhost and open `raid/?dev=Name:class:level`; it talks to `ws://localhost:5199` and never sends a real sign-in.

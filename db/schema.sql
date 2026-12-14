@@ -250,3 +250,36 @@ create table if not exists quest.gear (
 );
 create index if not exists gear_player on quest.gear(player_id);
 create unique index if not exists gear_one_per_spot on quest.gear(player_id, equipped) where equipped is not null;
+
+-- The Raid (added 2026-12-14): how often each raid was wiped or won, who looted it, and the live server's bookkeeping.
+create table if not exists quest.raid_slots (
+  starts_at timestamptz primary key,
+  wipes     int not null default 0,
+  kills     int not null default 0
+);
+-- One loot drop per hero per raid time.
+create table if not exists quest.raid_loot (
+  player_id  uuid not null references quest.players(id) on delete cascade,
+  starts_at  timestamptz not null,
+  gear_id    bigint references quest.gear(id) on delete set null,
+  quality    numeric not null default 0,
+  created_at timestamptz not null default now(),
+  primary key (player_id, starts_at)
+);
+-- The function can run as several copies. One copy holds the lease and runs the official fight; the others pass
+-- their players' messages through raid_bus.
+create table if not exists quest.raid_lease (
+  id    int primary key check (id = 1),
+  owner text not null default '',
+  until timestamptz not null default now()
+);
+insert into quest.raid_lease(id) values (1) on conflict do nothing;
+create unlogged table if not exists quest.raid_bus (
+  id   bigserial primary key,
+  dst  text not null,
+  body jsonb not null,
+  at   timestamptz not null default now()
+);
+create index if not exists raid_bus_dst on quest.raid_bus(dst, id);
+-- The raid server's code, written by raid/deploy.mjs and checked by its SHA-256 before it runs.
+create table if not exists quest.raid_code (sha text primary key, src text not null, at timestamptz not null default now());
