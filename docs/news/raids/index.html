@@ -52,34 +52,16 @@ article h2{font-size:clamp(30px,4.4vw,44px);color:var(--gold2);margin:84px 0 18p
 .rules{list-style:none;margin:0 0 1em;padding:0}.rules li{padding:13px 0 13px 46px;border-bottom:1px solid #3d2750;position:relative}.rules li:last-child{border:0}
 .rules svg{position:absolute;left:4px;top:17px;width:25px;height:25px;fill:var(--vio)}.rules b{color:#fff3d0}
 
-/* playable rune rush */
-.play{position:relative;margin:34px 0;border:2px solid #8a5ad0;border-radius:14px;background:radial-gradient(ellipse at 50% 0,#3a1b5c,#150a20 70%);box-shadow:0 0 0 2px #000,0 18px 50px #000a;padding:26px 24px 28px;text-align:center}
-.play h3{font-size:28px;color:#ffd21f}.play .d{color:var(--soft);font-size:18px;margin:8px auto 18px;max-width:46ch;min-height:58px}
-.hp{height:16px;max-width:460px;margin:0 auto 8px;border:2px solid #000;border-radius:8px;background:#000;overflow:hidden}.hp i{display:block;height:100%;width:100%;background:linear-gradient(#5fd35a,#2d8a27);transition:width .25s}.hp.low i{background:linear-gradient(#ff6b4a,#a01f10)}
-.tb{height:7px;max-width:460px;margin:0 auto 20px;border-radius:4px;background:#000;overflow:hidden}.tb i{display:block;height:100%;transform-origin:left;background:linear-gradient(90deg,#ff5a3c,#ffd21f 45%,#7fd65a)}
-.keys{display:flex;justify-content:center;gap:clamp(5px,1.2vw,12px);min-height:78px}
-.key{width:clamp(38px,11vw,72px);aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font:800 clamp(20px,5vw,34px) Cinzel,serif;background:#2c1a40;border:2px solid #000;box-shadow:0 0 0 1px #6a4a90,0 4px 0 #000;color:#d9c6f2}
-.key.now{background:linear-gradient(#ffe48a,#d6a640);color:#2a1405;box-shadow:0 0 0 1px #fff3c0,0 4px 0 #000,0 0 26px #ffd21f88;transform:translateY(-4px)}.key.ok{background:#2f8a3a;color:#eaffd9}.key.bad{background:#a3271a;color:#fff}
-.play .go{margin-top:20px}.play.shake{animation:sh .3s}@keyframes sh{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
-.pad{display:none;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin:20px auto 0}
-.pad button{height:60px;border-radius:10px;border:2px solid #000;background:linear-gradient(#5b3a8a,#36205a);box-shadow:0 3px 0 #000;font:800 24px Cinzel,serif;touch-action:manipulation;user-select:none}.pad [data-k=W]{grid-column:2}.pad [data-k=A]{grid-column:1}
-@media (hover:none),(max-width:700px){.play.on .pad{display:grid}}
-
-/* the other mechanics */
-.mx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 48px;align-items:center;margin:56px 0}.mx h3{font-size:28px;color:#fff3d0;margin-bottom:10px}.mx p{margin:0}.mx:nth-of-type(even)>:first-child{order:2}
-.vis{background:#150a20;border:2px solid #000;box-shadow:0 0 0 1px var(--line);border-radius:12px;padding:20px;display:grid;gap:10px;justify-items:center;align-content:center;min-height:220px;font-size:16px;color:var(--soft)}
-.syms{display:flex;gap:8px}.sy{width:58px;height:62px;border-radius:9px;border:2px solid #000;background:#2c1a40;display:grid;place-items:center}.sy svg{width:30px;height:30px;fill:var(--s)}.sy.hid{border:2px dashed #7a5aa0;background:none;font:800 24px Cinzel,serif;color:#7a5aa0}
-.fl{display:grid;gap:5px;grid-template-columns:repeat(5,minmax(0,54px));width:100%;justify-content:center}.fl span{aspect-ratio:54/38;border-radius:6px;border:2px solid #000;background:#3a2a4c;display:grid;place-items:center}.fl .s{background:#2f8a3a;box-shadow:0 0 14px #7fd65a88}.fl i{width:22px;height:22px;border-radius:50%;border:2px solid #000;background:var(--c)}
-.mash{width:100%;max-width:320px;min-height:74px;border-radius:12px;border:3px solid #000;cursor:pointer;font:800 23px Cinzel,serif;color:#2a1405;background:linear-gradient(#ffe48a,#ff9d2a);box-shadow:0 5px 0 #000,0 0 30px #ff9d0088;touch-action:manipulation;user-select:none}.mash:active{transform:translateY(4px);box-shadow:0 1px 0 #000,0 0 40px #ff9d00}
-.meter{width:100%;max-width:320px;height:18px;border:2px solid #000;border-radius:9px;background:#000;overflow:hidden}.meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff9d2a,#ffd21f,#fff);transition:width .12s}
-
-.tw{margin:0;padding:0}.tw div{display:grid;grid-template-columns:190px minmax(0,1fr);gap:4px 20px;padding:13px 0;border-bottom:1px solid #3d2750}.tw div:last-child{border:0}.tw dt{font:800 19px/1.45 Cinzel,serif;color:var(--vio)}.tw dd{margin:0}
+/* the teaser */
+.dark{position:relative;height:clamp(420px,62vh,560px);margin:84px 0 0;background:radial-gradient(ellipse at 50% 75%,#3b1a5e,#150a20 55%,#120a18 80%);overflow:hidden;display:flex;align-items:flex-start;justify-content:center;text-align:center}
+.dark canvas{position:absolute;inset:0;width:100%;height:100%}.dark div{position:relative;padding:34px 20px;max-width:640px}
+article .dark h2{margin:0 0 12px;font-size:clamp(32px,5.4vw,56px);color:#ffe9b0;text-shadow:0 3px 0 #000}.dark p{margin:0;text-shadow:0 2px 6px #000}
 /* odds */
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:18px;font-variant-numeric:tabular-nums}th,td{padding:11px 8px;text-align:right;border-bottom:1px solid #3d2750}th:first-child,td:first-child{text-align:left}thead th{font:800 15px/1.2 Cinzel,serif;color:var(--soft);vertical-align:bottom}tbody th{font:800 19px Cinzel,serif;color:var(--r)}td:last-child{color:#fff;font-weight:700}
 .small{font-size:16px;color:var(--soft);margin-top:12px}
 .end{margin-top:90px;padding:70px 0 60px;background:linear-gradient(#2a1440,#160a22);border-top:1px solid var(--line);text-align:center}.end h2{font-size:clamp(32px,5.4vw,56px);color:#ffe9b0;margin-bottom:14px}.end p{max-width:46ch;margin:0 auto 26px}
 footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;background:#0d0616}footer a{color:#c9b5d6}
-@media(max-width:700px){body{font-size:19px}.hero{height:clamp(620px,92vh,760px)}.mx{grid-template-columns:1fr;margin:44px 0}.mx:nth-of-type(even)>:first-child{order:0}.slots>div{padding:18px 14px}.tw div{grid-template-columns:1fr}.play{padding:22px 12px 24px}article h2{margin-top:66px}}
+@media(max-width:700px){body{font-size:19px}.hero{height:clamp(620px,92vh,760px)}.slots>div{padding:18px 14px}article h2{margin-top:66px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -96,7 +78,7 @@ footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;backgr
 <article>
 <div class="col">
   <p class="first">Until now, every fight in MediaMinded Quest has been you against the dungeon. That changes tonight. Meet <b>Quotagor, the End of Quarter</b>. He can’t be beaten alone, he doesn’t sit still, and he drops loot straight into your hands.</p>
-  <p>Your heroes swing on their own. Your job is to fire your abilities at the right moment and to survive what he throws at the party. Most of that only works if you talk to each other, so get on a call.</p>
+  <p>Your heroes swing on their own. Your job is to fire your abilities at the right moment and keep your party standing. You’ll want to be talking to each other, so get on a call.</p>
 
   <h2>When the gate opens</h2>
   <div class="slots"><div><b>7:30–8:00 am</b><span>Central, every day</span></div><div><b>9:00–9:30 pm</b><span>Central, every day</span></div></div>
@@ -106,40 +88,11 @@ footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;backgr
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 4h2v6l4 3-1 1.6-5-3.6z"/></svg><b>Be on time.</b> You can only join while the gate is open. The first fight waits one minute for people to arrive, or starts sooner with a full party of five. A fight already under way when the gate closes gets to finish.</li>
   </ul>
 
-  <h2>Try Rune Rush</h2>
-  <p>This is the one that ends raids. Keys appear, and you press them in order before the bar runs out. One miss takes 70% of your health. Miss twice and you’re out of the fight.</p>
-  <p>These are the real speeds. Clear one and the next gets faster, just like his three phases.</p>
-  <div class="play" id="play">
-    <h3 id="pt">Rune Rush</h3><p class="d" id="pd" role="status">Use W A S D or the arrow keys. On a phone, arrows will appear below.</p>
-    <div class="hp" id="php"><i></i></div><div class="tb"><i id="ptb"></i></div><div class="keys" id="pk" aria-live="off"></div>
-    <div class="pad" aria-label="Arrow pad"><button type="button" data-k="W" aria-label="Up, W">↑</button><button type="button" data-k="A" aria-label="Left, A">←</button><button type="button" data-k="S" aria-label="Down, S">↓</button><button type="button" data-k="D" aria-label="Right, D">→</button></div>
-    <button class="btn go" id="pgo" type="button">Start</button>
-  </div>
 </div>
 
-<div class="wide">
-  <h2>Three more ways to die together</h2>
-  <section class="mx"><div><h3>Split Code</h3><p>You need a code to get out, but it’s on a teammate’s screen. Theirs is on yours. Call out what you see, listen for your own, and type it in before time’s up.</p></div>
-    <div class="vis"><span>Your teammate’s code</span><div class="syms"><span class="sy" style="--s:#ff7a3c"><svg viewBox="0 0 24 24"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3-1-3 0-6 1-9z"/></svg></span><span class="sy" style="--s:#ffd21f"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><span class="sy" style="--s:#e8e0d0"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a9 9 0 0 0-9 9c0 3 1.5 5.5 4 7v4h10v-4c2.5-1.5 4-4 4-7a9 9 0 0 0-9-9zM8.5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg></span></div><span>Your code</span><div class="syms"><span class="sy hid">?</span><span class="sy hid">?</span><span class="sy hid">?</span></div></div></section>
-  <section class="mx"><div><h3>Safe Floor</h3><p>The floor is about to blow. One hero, the Seer, can see which tiles are safe. Everyone else is blind. Seers mark the tiles, and each hero needs one of their own.</p></div>
-    <div class="vis"><div class="fl" aria-hidden="true"><span></span><span class="s"></span><span></span><span></span><span></span><span></span><span><i style="--c:#e0a92a"></i></span><span></span><span class="s"><i style="--c:#3fb4e6"></i></span><span></span><span class="s"></span><span></span><span></span><span><i style="--c:#c0392b"></i></span><span></span></div><span>What the Seer sees</span></div></section>
-  <section class="mx"><div><h3>Break the Boss</h3><p>Get through a mechanic with nobody making a mistake and he drops to his knees, stunned. That’s your opening. Everyone mashes Space at once until his armor shatters.</p></div>
-    <div class="vis"><div class="meter"><i id="mm"></i></div><button class="mash" id="mash" type="button">Mash!</button><span id="ml">Go on, try it</span></div></section>
-</div>
+<section class="dark"><canvas id="lurk" aria-hidden="true"></canvas><div><h2>What does he do?</h2><p>We’re not telling. He has his own ways of taking a party apart, they won’t come in the same order twice, and the only way to learn them is to walk in.</p></div></section>
 
 <div class="col">
-  <p>If you’re knocked out, you stay on as a ghost. You can’t act, but you can still see the clues, so keep calling them out.</p>
-
-  <h2>No two raids play the same</h2>
-  <p>The order of mechanics is shuffled every time, and each attempt draws one twist:</p>
-  <dl class="tw">
-    <div><dt>Mirrored</dt><dd>Rune Rush is backwards. W means S, and A means D.</dd></div>
-    <div><dt>Blackout</dt><dd>The runes show for a moment, then go dark. Remember them.</dd></div>
-    <div><dt>Overclocked</dt><dd>Every mechanic gives you 20% less time.</dd></div>
-    <div><dt>Blood Moon</dt><dd>He hits 40% harder. You hit 20% harder.</dd></div>
-    <div><dt>Brittle Armor</dt><dd>Breaks last longer and hurt him 50% more.</dd></div>
-  </dl>
-
   <h2>What he drops</h2>
   <p>When he falls, everyone who fought gets a piece of gear, already opened, even if they were knocked out. Rare is the worst he can drop. And the fewer mistakes your party makes, the better your shot at epic and above.</p>
   <div class="scroll"><table><thead><tr><th scope="col">Rarity</th><th scope="col">100g Shop spin</th><th scope="col">Messy win</th><th scope="col">Flawless win</th></tr></thead><tbody>
@@ -153,7 +106,7 @@ footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;backgr
   <p class="small">Most wins land somewhere between the last two columns. You need to be there for at least half the fight to get loot.</p>
 
   <h2>Before you walk in</h2>
-  <p><b>Practice.</b> The Raid tab has a practice mode with two bots. It’s open all day, it doesn’t use an attempt, and it teaches you every mechanic.</p>
+  <p><b>Practice.</b> The Raid tab has a practice mode with two bots. It’s open all day and it doesn’t use an attempt, if you’d rather not meet him cold.</p>
   <p><b>Gear up.</b> Your level, your abilities and whatever you’re wearing all count. Pick your abilities on the Hero page and put on your best gear in the Shop.</p>
   <p><b>Bring friends.</b> You need at least two heroes to start, and his health grows with the size of your party.</p>
   <p>And if a party falls, it isn’t for nothing: he’s 10% weaker for every fight after that until the gate closes.</p>
@@ -231,37 +184,14 @@ size(); addEventListener('resize', size);
 let seen = true, last = performance.now(); new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(cv);
 if (!calm) requestAnimationFrame(function loop(t) { const dt = Math.min(.05, Math.max(0, t - last) / 1000); last = t; if (seen) { tick(dt); draw(); } requestAnimationFrame(loop); });
 
-// ---------- sound ----------
-let ac; const beep = (...n) => { try { ac ||= new (window.AudioContext || window.webkitAudioContext)(); let t = ac.currentTime; for (const [f, d, w = 'triangle', v = .1] of n) { const o = ac.createOscillator(), g = ac.createGain(); o.type = w; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d + .05); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .06); t += d * .8; } } catch (e) {} };
-
-// ---------- Rune Rush, at the speed of the real fight's three phases ----------
-const ARROW = { ArrowUp: 'W', ArrowLeft: 'A', ArrowDown: 'S', ArrowRight: 'D' }, SPEED = [.85, .75, .68], P = { on: false, hp: 100, seq: [], i: 0, round: 0, miss: 0 };
-const PAD = matchMedia('(hover:none),(max-width:700px)'), show = k => PAD.matches ? { W: '↑', A: '←', S: '↓', D: '→' }[k] : k;   // the arrow buttons are showing, so show arrows
-const say = (t, d) => { $('pt').textContent = t; $('pd').textContent = d; }, hp = v => { P.hp = v; $('php').firstChild.style.width = v + '%'; $('php').classList.toggle('low', v < 50); };
-const keys = bad => { $('pk').innerHTML = P.seq.map((k, i) => `<span class="key ${i < P.i ? 'ok' : i === P.i ? bad ? 'bad' : 'now' : ''}">${show(k)}</span>`).join(''); };
-function round() {
-  const ph = Math.min(2, P.round), len = 5 + ph; P.seq = Array.from({ length: len }, () => 'WASD'[Math.floor(Math.random() * 4)]); P.i = 0; P.live = true; P.len = (.8 + len * SPEED[ph]) * 1000; P.end = performance.now() + P.len;
-  say(P.round < 3 ? 'Phase ' + (ph + 1) : 'Bonus round ' + (P.round - 2), len + ' keys. Go!'); keys(); requestAnimationFrame(bar);
+// ---------- the teaser: only his outline, breathing in the dark ----------
+const lk = $('lurk'), l2 = lk.getContext('2d'); let lit = false; new IntersectionObserver(e => { lit = e[0].isIntersecting; }).observe(lk);
+function lurk(t) {
+  const r = lk.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1), w = r.width, h = r.height, im = IM.demonidle; if (!im) return; if (lk.width !== Math.round(w * k) || lk.height !== Math.round(h * k)) { lk.width = Math.round(w * k); lk.height = Math.round(h * k); }
+  const a = A.demon, z = Math.min(3.6, h / 170), x = Math.round(w / 2 - (a.bb[0] + a.bb[2]) / 2 * z), y = Math.round(h + 30 - a.bb[3] * z); l2.setTransform(k, 0, 0, k, 0, 0); l2.globalCompositeOperation = 'source-over'; l2.clearRect(0, 0, w, h); l2.imageSmoothingEnabled = false;
+  l2.drawImage(im, Math.floor(t / 190) % 6 * a.fw, 0, a.fw, a.fh, x, y, a.fw * z, a.fh * z); l2.globalCompositeOperation = 'source-atop'; l2.fillStyle = `rgba(13,5,20,${.9 + Math.sin(t / 900) * .07})`; l2.fillRect(0, 0, w, h);
 }
-function bar(t) { if (!P.live) return; const k = Math.max(0, (P.end - performance.now()) / P.len); $('ptb').style.transform = `scaleX(${k})`; if (k <= 0) return miss('Too slow.'); requestAnimationFrame(bar); }
-function miss(why) {
-  P.live = false; P.miss++; keys(true); const el = $('play'); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); beep([160, .16, 'sawtooth', .08], [110, .25, 'sawtooth', .08]);
-  if (P.miss > 1) { hp(0); stop(); return say('You’re out', `${why} That’s two misses. You cleared ${P.round} ${P.round === 1 ? 'round' : 'rounds'}${P.round >= 3 ? ', which is enough to see a real raid through' : ''}.`); }
-  hp(30); say('That’s 70% of your health', why + ' One more miss and you’re out.'); P.wait = setTimeout(round, 1700);
-}
-function stop() { P.on = false; $('play').classList.remove('on'); const b = $('pgo'); b.hidden = false; b.textContent = 'Try again'; }
-function press(k) {
-  if (!P.on || !P.live) return; if (k !== P.seq[P.i]) return miss(`You pressed ${show(k)}, and it wanted ${show(P.seq[P.i])}.`);
-  P.i++; keys(); beep([420 + P.i * 70, .05]); if (P.i < P.seq.length) return; P.live = false; P.round++; beep([523, .09], [659, .09], [784, .16]);
-  say(P.round === 3 ? 'You cleared all three phases!' : 'Clean!', P.round === 3 ? 'That’s what your party needs. Keep going if you dare.' : 'Next one is ' + (P.round < 3 ? 'longer and faster.' : 'coming.')); P.wait = setTimeout(round, P.round === 3 ? 2400 : 1300);
-}
-$('pgo').onclick = () => { clearTimeout(P.wait); Object.assign(P, { on: true, live: false, round: 0, miss: 0 }); hp(100); $('play').classList.add('on'); $('pgo').hidden = true; $('pgo').blur(); $('pk').innerHTML = ''; say('Get ready', PAD.matches ? 'Thumbs on the arrows.' : 'Fingers on W A S D or the arrow keys.'); P.wait = setTimeout(round, 1300); };
-addEventListener('keydown', e => { if (!P.on || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape') { clearTimeout(P.wait); P.live = false; stop(); return say('Rune Rush', 'Stopped. Start again whenever you like.'); } const k = ARROW[e.key] || e.key.toUpperCase(); if (!'WASD'.includes(k) || k.length !== 1) return; e.preventDefault(); if (!e.repeat) press(k); });
-document.querySelector('.pad').addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (b) { e.preventDefault(); press(b.dataset.k); } });
-
-// ---------- Break the Boss ----------
-let mash = 0, broke = 0; $('mash').onclick = () => { if (broke) return; mash = Math.min(100, mash + 7); if (mash >= 100) { broke = 1; $('ml').textContent = 'Shattered! Now picture four friends doing it too.'; beep([523, .1], [659, .1], [784, .12], [1047, .25]); setTimeout(() => { broke = mash = 0; $('ml').textContent = 'Again?'; }, 2600); } else beep([260 + mash * 4, .04, 'square', .04]); };
-setInterval(() => { if (!broke) mash = Math.max(0, mash - 1.6); $('mm').style.width = mash + '%'; }, 80);
+if (calm) setTimeout(() => lurk(0), 1500); else setInterval(() => { if (lit) lurk(performance.now()); }, 60);
 })();
 </script>
 </body>
