@@ -125,10 +125,10 @@ select jsonb_build_object(
   'picks', coalesce((select jsonb_agg(jsonb_build_object('player_id', pa.player_id, 'class', pa.class, 'tier', pa.tier, 'key', pa.ability_key))
                      from quest.player_abilities pa), '[]'::jsonb),
   'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active), '[]'::jsonb),
-  -- when the hero's next free daily spin is ready (null = ready now); the day turns over at midnight US Central
+  -- when the hero's next free daily spin is ready (null = ready now); the day turns over at midnight US Eastern
   'free_next', case when exists (select 1 from quest.xp_log f where f.player_id = me.id and f.reason = 'Shop: free daily spin'
-                     and (f.created_at at time zone 'America/Chicago')::date = (now() at time zone 'America/Chicago')::date)
-                    then (date_trunc('day', now() at time zone 'America/Chicago') + interval '1 day') at time zone 'America/Chicago' end,
+                     and (f.created_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date)
+                    then (date_trunc('day', now() at time zone 'America/New_York') + interval '1 day') at time zone 'America/New_York' end,
   'gear', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at desc) from quest.gear g where g.player_id = me.id), '[]'::jsonb),
   'exp', (select jsonb_build_object('vorrak', count(*) filter (where x.reason like 'Expedition: defeated Vorrak%'),
                                     'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'))
@@ -286,7 +286,7 @@ begin
     if coalesce(b->>'free', '') = 'true' then
       -- one free spin a day for every hero at any level, with harsher odds
       if exists (select 1 from quest.xp_log where player_id = me.id and reason = 'Shop: free daily spin'
-                   and (created_at at time zone 'America/Chicago')::date = (now() at time zone 'America/Chicago')::date) then
+                   and (created_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date) then
         raise exception '[400] You already used today''s free spin. A new one is ready at midnight';
       end if;
       v_rar := case when v_r < 55 then 'common' when v_r < 80 then 'uncommon' when v_r < 92 then 'rare' when v_r < 97 then 'epic'
