@@ -1,0 +1,9 @@
+symbols.webp, machine.webp
+  Gear symbols made from icons on https://game-icons.net
+  broadsword, breastplate, boots, gem-necklace by Lorc
+  templar-shield, black-knight-helm, gauntlet, diamond-ring by Delapouite
+  armored-pants by Irongamer
+  License: CC BY 3.0 - https://creativecommons.org/licenses/by/3.0/
+  Changes: extruded, beveled and rendered in 3D as gold (and steel swords on the machine).
+
+Everything else was modeled and rendered for MediaMinded Quest, see art/slot.
