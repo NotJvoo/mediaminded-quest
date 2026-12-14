@@ -366,9 +366,10 @@ begin
       if coalesce(b->>'index', '') !~ '^\d+$' then raise exception '[400] Unknown objective'; end if;
       i := (b->>'index')::int;
       if i >= n then raise exception '[400] Unknown objective'; end if;
-      select jsonb_agg(case when g = i then to_jsonb(coalesce((b->>'value')::boolean, false))
-                            else to_jsonb(coalesce((s.checked->>g)::boolean, false)) end order by g)
-        into arr from generate_series(0, n - 1) g;
+      select jsonb_agg(case when indices.objective_index = i then to_jsonb(coalesce((b->>'value')::boolean, false))
+                            else to_jsonb(coalesce((s.checked->>indices.objective_index)::boolean, false))
+                            end order by indices.objective_index)
+        into arr from generate_series(0, n - 1) as indices(objective_index);
       update quest.quest_state set checked = arr, updated_at = now() where quest_id = qid;
       if coalesce((b->>'value')::boolean, false) then
         insert into quest.events(kind, player_id, quest_id, text)
@@ -376,7 +377,8 @@ begin
       end if;
       return jsonb_build_object('ok', true);
     end if;
-    if (select count(*) from generate_series(0, n - 1) g where coalesce((s.checked->>g)::boolean, false)) < n then
+    if (select count(*) from generate_series(0, n - 1) as indices(objective_index)
+        where coalesce((s.checked->>indices.objective_index)::boolean, false)) < n then
       raise exception '[400] Finish every objective first';
     end if;
     update quest.quest_state set status = 'submitted', note = left(coalesce(b->>'note', ''), 2000), submitted_by = me.id,
@@ -502,7 +504,8 @@ begin
       if not found then raise exception '[404] Quest not found'; end if;
       n := jsonb_array_length(objs);
       update quest.quest_state set checked = (
-        select jsonb_agg(to_jsonb(coalesce((checked->>g)::boolean, false)) order by g) from generate_series(0, n - 1) g)
+        select jsonb_agg(to_jsonb(coalesce((checked->>indices.objective_index)::boolean, false)) order by indices.objective_index)
+          from generate_series(0, n - 1) as indices(objective_index))
       where quest_id = qid;
       -- New time limit applies to a hero already working it: their deadline moves (at least an hour left).
       i := quest.toint(b->>'claim_hours', 1, 168, 6);

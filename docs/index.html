@@ -1221,7 +1221,7 @@ function viewGuild() {
     <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
 }
 function questEditor() {
-  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: 1000, gold: 10, reward_title: '', reward_item: '', elite: false, prereq_id: null, sort: (S.quests.length + 1) * 10, active: true, party: [], claim_hours: 6 } : S.quests.find(x => x.id === editQ);
+  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: 1000, gold: 100, reward_title: '', reward_item: '', elite: false, prereq_id: null, sort: (S.quests.length + 1) * 10, active: true, party: [], claim_hours: 6 } : S.quests.find(x => x.id === editQ);
   if (!q) { editQ = null; return ''; }
   const f = (n, l, v, t = 'text', ex = '') => `<label class="field"><span>${l}</span><input type="${t}" name="${n}" id="qe-${n}" value="${esc(v)}" ${ex}></label>`;
   const ta = (n, l, v, wide = true, ex = '') => `<label class="field ${wide ? 'wide' : ''}"><span>${l}</span><textarea name="${n}" id="qe-${n}" ${ex}>${esc(v)}</textarea></label>`;
@@ -1237,7 +1237,7 @@ function questEditor() {
     ${f('link_url', 'Link (optional)', q.link_url, 'url', 'placeholder="https://"')}${f('link_label', 'Link text', q.link_label)}
     ${f('reward_title', 'Title reward (optional)', q.reward_title)}${f('reward_item', 'Item reward (optional)', q.reward_item)}
     <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${S.quests.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
-    <div class="field"><span>Options</span><label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest</label><label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
+    <div class="field"><span>Options</span><label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, 200 gold)</label><label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
     ${(() => { const busy = q.status === 'submitted' || q.status === 'complete';
       return `<label class="field wide"><span>Assigned to ${busy ? '(turned in, put it back on the board to reassign)' : '(starts their timer, or leave it up for grabs)'}</span><select name="assign" id="qe-assign" ${busy ? 'disabled' : ''}>
         <option value="">Nobody, up for grabs</option>${S.players.filter(p => p.active && p.role !== 'admin').map(p => `<option value="${p.id}" ${q.claimed_by === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`; })()}
@@ -1298,6 +1298,9 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.name === 'elite' && t.form?.id === 'questform') {   // regular quests pay 100 gold, elite ones 200; a custom amount is left alone
+    const g = t.form.elements.gold; if (g.value === (t.checked ? '100' : '200')) g.value = t.checked ? '200' : '100'; return;
+  }
   if (t.dataset.obj) {
     const [qid, i] = t.dataset.obj.split(':').map(Number), q = S.quests.find(x => x.id === qid);
     q.checked[i] = t.checked; const was = !t.checked;
