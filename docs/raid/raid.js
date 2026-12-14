@@ -11,12 +11,17 @@ const OPP = { W: 'S', S: 'W', A: 'D', D: 'A' }, ARROW = { ArrowUp: 'W', ArrowLef
 const STATN = { hp: 'max health', atk: 'damage', spd: 'attack speed', cdr: 'faster cooldowns', crit: 'crit chance', leech: 'lifesteal', gold: 'Expedition gold' };
 const SLOTN = { weapon: 'weapon', offhand: 'off-hand', head: 'helmet', chest: 'chest piece', legs: 'leg armor', hands: 'gloves', feet: 'boots', neck: 'necklace', ring: 'ring' };
 const SPEC = { cleave: 'Cleave', thorns: 'Thorns', kick: 'Iron Will', wind: 'Second Wind', bulwark: 'Bulwark', gambit: 'Gambit', momentum: 'Momentum', giant: 'Giant Slayer', vampire: 'Vampire' };
-let ws = null, me = null, mode = null, F = null, M = null, B = null, lobby = null, win = null, skew = 0, tries = 0, want = false, screen = 'home', endInfo = null, err = '', raf = 0, loading = false;
+let ws = null, me = null, mode = null, F = null, M = null, B = null, lobby = null, win = null, skew = 0, drops = 0, want = false, screen = 'home', endInfo = null, err = '', raf = 0, loading = false, homeCan = false, today = { left: 2, looted: false, next: null };   // today: what this hero may still do
 const token = () => { try { return JSON.parse(localStorage.getItem('mmq-token') || '""'); } catch (e) { return ''; } };
 const tell = m => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const nowS = () => Date.now() + skew;
 const clock = iso => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const span = ms => { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = n => String(n).padStart(2, '0'); return h ? `${h}:${p(m)}:${p(s % 60)}` : `${m}:${p(s % 60)}`; };
+const done = () => today.looted || today.left <= 0, tries = n => n === 1 ? '1 attempt' : n + ' attempts';
+const doneMsg = () => today.looted ? 'You already beat him today.' : 'You’ve used both of today’s attempts.';
+const canJoin = () => isOpen() && !done();
+// the next raid time this hero can join; null when they're done for today and the server hasn't said yet
+const nextAt = () => !done() ? win?.starts_at : Date.parse(today.next || 0) > nowS() ? today.next : null;
 const isOpen = () => !!win && nowS() >= Date.parse(win.opens_at) && nowS() < Date.parse(win.ends_at);
 
 // ---------- connection ----------
@@ -28,20 +33,20 @@ function connect(m) {
   ws.onclose = () => {
     ws = null; if (!want) return;
     if (mode === 'practice') { want = false; if (screen === 'end') return endButtons(); F = M = lobby = null; return go('home', 'The practice fight lost its connection.'); }
-    if (++tries > 8) { want = false; F = M = lobby = null; return go('home', 'Can’t reach the raid. Check your connection and try again.'); }
-    say('Connection lost. Getting you back in…'); setTimeout(() => want && connect(mode), Math.min(4000, 500 * tries));
+    if (++drops > 8) { want = false; F = M = lobby = null; return go('home', 'Can’t reach the raid. Check your connection and try again.'); }
+    say('Connection lost. Getting you back in…'); setTimeout(() => want && connect(mode), Math.min(4000, 500 * drops));
   };
 }
-function leave() { want = false; if (ws) ws.close(); ws = null; F = M = lobby = null; go('home', ''); }
+function leave() { want = false; if (ws) ws.close(); ws = null; F = M = lobby = null; go('home', ''); if (!DEV) loadState(); }
 setInterval(() => tell({ t: 'p' }), 3000);
 
 function on(d) {
-  if (d.t === 'hi') { me = d.id; tries = 0; err = ''; if (screen === 'home') go('lobby'); return; }
+  if (d.t === 'hi') { me = d.id; drops = 0; err = ''; if (screen === 'home') go('lobby'); return; }
   if (d.t === 'err') { want = false; F = M = lobby = null; return go('home', d.m); }
-  if (d.t === 'closed') { want = false; win = d.window; skew = d.now - Date.now(); lobby = null; if (screen === 'end') return endButtons(); F = M = null; return go('home', 'The raid is closed for now.'); }
-  if (d.t === 'lobby') { lobby = { ...d, at: performance.now() }; if (d.window) win = d.window; if (d.now) skew = d.now - Date.now(); if (screen === 'end') return endButtons(); if (F && !F.over && !d.fighting) F = null; if (!F) go('lobby'); return; }
+  if (d.t === 'closed') { want = false; win = d.window; skew = d.now - Date.now(); lobby = null; if (screen === 'end') return endButtons(); F = M = null; go('home', 'The raid is closed for now.'); if (!DEV) loadState(); return; }
+  if (d.t === 'lobby') { lobby = { ...d, at: performance.now() }; if (d.window) win = d.window; const mine = !d.practice && d.players.find(p => p.id === me); if (mine) today = { ...today, left: mine.left, looted: mine.looted }; if (d.now) skew = d.now - Date.now(); if (screen === 'end') return endButtons(); if (F && !F.over && !d.fighting) F = null; if (!F) go('lobby'); return; }
   if (d.t === 'fight') return startFight(d);
-  if (d.t === 'loot') { F && (F.loot = d); if (endInfo) { endInfo.loot = d; showLoot(); } try { if (window.parent !== window) window.parent.postMessage('mmq-refresh', location.origin); } catch (e) {} return; }
+  if (d.t === 'loot') { if (d.items?.[me]) today = { ...today, left: 0, looted: true }; F && (F.loot = d); if (endInfo) { endInfo.loot = d; showLoot(); } try { if (window.parent !== window) window.parent.postMessage('mmq-refresh', location.origin); } catch (e) {} return; }
   if (!F) return;
   if (d.t === 's') return snap(d);
   if (d.t === 'mech') return mech(d);
@@ -73,31 +78,31 @@ const HOW = `<div class="how">
   <div><b>Safe Floor</b><p>Only the Seer sees the safe tiles. They mark them, and everyone gets to their own tile before it blows.</p></div>
   <div><b>Break the Boss</b><p>Clear a mechanic with no mistakes and he’s stunned. Mash Space together for huge damage.</p></div></div>`;
 function home() {
-  const open = isOpen();
-  view.innerHTML = `<h1 class="h1">The Raid</h1><p class="sub">Every day at 7:30 am and 9 pm Central. Two to five heroes, one boss, and loot straight from his hands.</p>
+  const can = homeCan = canJoin(), next = nextAt(), tmrw = next && new Date(next).toDateString() !== new Date(nowS()).toDateString();
+  view.innerHTML = `<h1 class="h1">The Raid</h1><p class="sub">Every day from 7:30 to 8 am and 9 to 9:30 pm Central. Two to five heroes, one boss, and loot straight from his hands.</p>
     ${err ? `<p class="note" role="alert" style="color:var(--bad);margin-bottom:12px">${esc(err)}</p>` : ''}
     <div class="panel gatecard"><div><h2 style="font-size:24px;color:#e6d4ff">Quotagor, the End of Quarter</h2>
-      <p class="sub" style="margin-bottom:8px">${open ? 'The gate is open!' : win ? `Next raid at <b>${clock(win.starts_at)}</b> your time. The gate opens 10 minutes before.` : 'Checking the next raid…'}</p>
-      ${open ? '' : `<div class="count" id="count">${win ? span(Date.parse(win.starts_at) - nowS()) : '-:--'}</div>`}
-      <div class="row" style="margin-top:14px">${open ? '<button class="btn big" data-join type="button">Join the raid</button>' : ''}<button class="btn ${open ? 'dark' : ''}" data-practice type="button">Practice with bots</button></div>
-      <p class="note" style="margin-top:10px">Practice is open any time, so you can learn the mechanics. It gives no loot.</p></div>
+      <p class="sub" style="margin-bottom:8px">${can ? `The gate is open until <b>${clock(win.ends_at)}</b> your time. You have <b>${tries(today.left)}</b> left today.` : win ? `${done() ? doneMsg() + ' You can raid again' : 'The gate opens'} ${next ? `${tmrw ? 'tomorrow ' : ''}at <b>${clock(next)}</b> your time.` : 'tomorrow.'}` : 'Checking the next raid…'}</p>
+      ${can || (win && !next) ? '' : `<div class="count" id="count">${win ? span(Date.parse(next) - nowS()) : '-:--'}</div>`}
+      <div class="row" style="margin-top:14px">${can ? '<button class="btn big" data-join type="button">Join the raid</button>' : ''}<button class="btn ${can ? 'dark' : ''}" data-practice type="button">Practice with bots</button></div>
+      <p class="note" style="margin-top:10px">Practice is open any time, so you can learn the mechanics. It gives no loot and doesn’t use an attempt.</p></div>
       <canvas id="bossart" width="300" height="230" aria-hidden="true"></canvas></div>
     <h2 style="font-size:22px;color:var(--gold2);margin-top:22px">What you’ll face</h2>${HOW}
-    <p class="note">Each attempt shuffles the order and adds a random twist. If you all fall, try again right away: he gets 10% weaker each time. Beat him and everyone gets a piece of gear, once per raid time. The fewer mistakes, the better the odds.</p>`;
+    <p class="note">Each attempt shuffles the order and adds a random twist. You get two attempts a day, and one win ends your raiding for the day. Every time a party falls, he’s 10% weaker for the next fight of that raid. Beat him and everyone gets a piece of gear. The fewer mistakes, the better the odds. <a href="../news/raids/" target="_top">Read all about raids</a></p>`;
   const c = $('#bossart').getContext('2d'), t0 = performance.now(); cancelAnimationFrame(raf);
   const spin = () => { if (screen !== 'home') return; c.clearRect(0, 0, 300, 230); drawBoss(c, 150, 222, 1.9, 'idle', (performance.now() - t0) / 1000); raf = requestAnimationFrame(spin); }; spin();
 }
 setInterval(() => {
-  if (screen === 'home' && win) { const el = $('#count'); if (!!el === isOpen()) home(); else if (el) el.textContent = span(Date.parse(win.starts_at) - nowS()); if (nowS() > Date.parse(win.ends_at) && !loading) loadState(); }
+  if (screen === 'home' && win) { const el = $('#count'); if (homeCan !== canJoin()) home(); else if (el && nextAt()) el.textContent = span(Date.parse(nextAt()) - nowS()); if (nowS() > Date.parse(win.ends_at) && !loading) loadState(); }
   if (screen === 'lobby') lobbyClock();
 }, 500);
 async function loadState() {
   loading = true; setTimeout(() => { loading = false; }, 15000); const had = err;
   try {
-    if (DEV) win = { starts_at: new Date(Date.now() - 1000).toISOString(), opens_at: new Date(Date.now() - 6e5).toISOString(), ends_at: new Date(Date.now() + 1.8e6).toISOString() };
+    if (DEV) win = { starts_at: new Date(Date.now() - 1000).toISOString(), opens_at: new Date(Date.now() - 1000).toISOString(), ends_at: new Date(Date.now() + 1.8e6).toISOString() };
     else {
       const r = await fetch(API + '/state', { headers: { authorization: 'Bearer ' + token() } }); if (!r.ok) throw new Error(r.status === 401 ? 'Please sign in on the main page first.' : 'The server had a problem. Try again in a moment.');
-      const s = await r.json(); win = s.raid; skew = Date.parse(s.now) - Date.now();
+      const s = await r.json(); win = s.raid; today = { left: s.raid.left ?? 2, looted: !!s.raid.looted, next: s.raid.next }; skew = Date.parse(s.now) - Date.now();
     }
     err = had;
   } catch (e) { err = e instanceof TypeError ? 'Can’t reach the server. Check your connection.' : e.message; }
@@ -105,28 +110,27 @@ async function loadState() {
 }
 function drawLobby() {
   if (!lobby) { view.innerHTML = '<p class="sub">Entering the gate…</p>'; return; }
-  const L = lobby, mine = L.players.find(p => p.id === me), n = L.players.length;
+  const L = lobby, mine = L.players.find(p => p.id === me), seated = L.players.filter(p => p.can !== false), n = seated.length;
   view.innerHTML = `<div class="row" style="justify-content:space-between"><h1 class="h1">${L.practice ? 'Practice raid' : 'Raid lobby'}</h1><button class="mini" data-leave type="button">Leave</button></div>
     <p class="sub" id="lobmsg" role="status"></p>
-    <div class="seats">${L.players.map(p => { const C = CLASSES[p.cls]; return `<div class="seat ${p.ready ? 'rdy' : ''}" style="--c:${C.c}"><div class="p"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="${C.s}"/></svg></div><b>${esc(p.name)}</b><small>Level ${p.L} ${C.n}${p.bot ? ' · bot' : ''}</small><span class="st">${p.ready ? 'Ready' : 'Getting ready'}</span>${p.looted && !L.practice ? '<small>Already has this raid’s loot</small>' : ''}</div>`; }).join('')}
+    <div class="seats">${seated.map(p => { const C = CLASSES[p.cls]; return `<div class="seat ${p.ready ? 'rdy' : ''}" style="--c:${C.c}"><div class="p"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="${C.s}"/></svg></div><b>${esc(p.name)}</b><small>Level ${p.L} ${C.n}${p.bot ? ' · bot' : ''}</small><span class="st">${p.ready ? 'Ready' : 'Getting ready'}</span>${L.practice ? '' : `<small>${p.left === 1 ? 'Last attempt today' : tries(p.left) + ' left'}</small>`}</div>`; }).join('')}
       ${Array.from({ length: Math.max(0, (L.practice ? 3 : L.max) - n) }, () => '<div class="seat empty" style="--c:#555"><span class="st">Open spot</span></div>').join('')}</div>
-    <div class="row">${L.fighting ? '' : `<button class="btn big ${mine?.ready ? 'dark' : ''}" data-ready type="button">${mine?.ready ? 'Not ready' : 'I’m ready'}</button>`}<button class="mini" data-mute type="button">${SND.muted ? 'Sound off' : 'Sound on'}</button></div>
+    <div class="row">${L.fighting || (mine && mine.can === false) ? '' : `<button class="btn big ${mine?.ready ? 'dark' : ''}" data-ready type="button">${mine?.ready ? 'Not ready' : 'I’m ready'}</button>`}<button class="mini" data-mute type="button">${SND.muted ? 'Sound off' : 'Sound on'}</button></div>
     ${mine && !mine.abil ? '<p class="note" style="margin-top:10px">You haven’t learned an ability yet. Pick one on the Hero page to hit harder.</p>' : ''}${HOW}`;
   lobbyClock();
 }
 function lobbyClock() {
-  const el = $('#lobmsg'); if (!el || !lobby) return; const L = lobby, start = L.window ? Date.parse(L.window.starts_at) - nowS() : 0, ready = L.players.filter(p => p.ready).length;
+  const el = $('#lobmsg'); if (!el || !lobby) return; const L = lobby, on = L.players.filter(p => p.can !== false), ready = on.filter(p => p.ready).length, can = L.players.find(p => p.id === me)?.can !== false;
   const weak = L.wipes ? ` He’s ${Math.min(50, L.wipes * 10)}% weaker after ${L.wipes === 1 ? 'the last try' : L.wipes + ' tries'}.` : '';
-  el.textContent = L.fighting ? 'A fight is under way. You can join the next one.'
-    : L.in != null ? `The fight starts in ${Math.max(0, Math.ceil(L.in - (performance.now() - L.at) / 1000))}…${ready < L.players.length ? ' Ready up or you’ll sit this one out.' : ''}${weak}`
+  el.textContent = !can ? doneMsg() + ' You can’t join another fight today.' : L.fighting ? 'A fight is under way. You can join the next one.'
+    : L.in != null ? `The fight starts in ${Math.max(0, Math.ceil(L.in - (performance.now() - L.at) / 1000))}…${ready < on.length ? ' Ready up or you’ll sit this one out.' : ''}${weak}`
     : L.practice ? 'Two bots are ready to fight beside you.' + weak
-    : start > 0 ? `Starts in ${span(start)}. Ready up, and it begins on time.`
-    : L.players.length < L.min ? 'You need at least two heroes. Call a friend!' + weak : 'Waiting for at least two heroes to be ready.' + weak;
+    : on.length < L.min ? 'You need at least two heroes. Call a friend!' + weak : 'Waiting for at least two heroes to be ready.' + weak;
 }
 
 // ---------- the fight ----------
 function startFight(d) {
-  const spots = [[250, 372], [150, 352], [305, 322], [195, 302], [90, 322]]; endInfo = null; if (lobby) lobby = { ...lobby, in: null, fighting: false, players: lobby.players.map(p => ({ ...p, ready: p.bot })) };   // the old countdown is over
+  const spots = [[250, 372], [150, 352], [305, 322], [195, 302], [90, 322]]; endInfo = null; if (!d.practice && !d.watch && d.left != null) today = { ...today, left: d.left }; if (lobby) lobby = { ...lobby, in: null, fighting: false, players: lobby.players.map(p => ({ ...p, ready: p.bot })) };   // the old countdown is over
   F = { ...d, h: Object.fromEntries(d.heroes.map((h, i) => [h.id, { ...h, hp: h.max, x: spots[i][0], y: spots[i][1], anim: 'idle', at: Math.random() * 2, st: 0 }])), ids: d.heroes.map(h => h.id), s: null }; M = null;
   B = { t: 0, fx: [], fl: [], vfx: [], proj: [], anim: 'idle', at: 0, shake: 0, hp: d.boss.hp, show: d.boss.hp, banner: null, over: null }; screen = 'fight';
   view.innerHTML = `<div class="frames">${F.ids.map(id => { const h = F.h[id]; return `<div class="fr ${id === me ? 'me' : ''}" data-f="${esc(id)}" style="--c:${CLASSES[h.cls].c}"><div class="n"><span>${esc(h.name)}</span><span class="sk" title="Rune Rush misses"></span></div><div class="hb"><i></i></div></div>`; }).join('')}</div>
@@ -246,7 +250,8 @@ function draw(c) {
 }
 
 // ---------- mechanics ----------
-const keyHtml = (k, cls) => `<span class="key ${cls}">${k}</span>`, symHtml = (s, cls = '', tag = 'button', at = '') => `<${tag} ${tag === 'button' ? 'type="button"' : ''} class="sy ${cls}" style="--s:${SYM[s][2]}" ${at}>${icon(SYM[s][1])}${SYM[s][0]}</${tag}>`;
+const TOUCH = matchMedia('(hover:none),(pointer:coarse)').matches;   // phones get arrow buttons, so show arrows there
+const keyHtml = (k, cls) => `<span class="key ${cls}">${TOUCH && ARR[k] || k}</span>`, symHtml = (s, cls = '', tag = 'button', at = '') => `<${tag} ${tag === 'button' ? 'type="button"' : ''} class="sy ${cls}" style="--s:${SYM[s][2]}" ${at}>${icon(SYM[s][1])}${SYM[s][0]}</${tag}>`;
 const PAD = '<div class="pad">' + ['W', 'A', 'S', 'D'].map(k => `<button type="button" data-k="${k}" aria-label="${k}">${ARR[k]}</button>`).join('') + '</div>';
 function mech(d) {
   const t = performance.now(), keep = d.again && M && M.id === d.id;
@@ -330,20 +335,20 @@ function closeMech() { M = null; const el = $('.mech'); if (el) { el.hidden = tr
 function drawEnd() {
   const e = endInfo, won = e.t === 'win', mine = e.stats.find(s => s.id === me);
   view.innerHTML = `<div class="panel end ${won ? '' : 'lose'}"><h2>${won ? 'Quotagor falls!' : 'The party has fallen'}</h2>
-    <p class="sub">${won ? `The quarter is saved in ${span(e.secs * 1000)}, with ${e.clean}% of mechanics clean.` : `He had ${Math.max(1, e.left)}% health left. ${mine && mine.strikes >= 2 ? 'Two missed Rune Rushes take you out, so slow down and get the first key right. ' : ''}He’ll be weaker next time.`}</p>
+    <p class="sub">${won ? `The quarter is saved in ${span(e.secs * 1000)}, with ${e.clean}% of mechanics clean.` : `He had ${Math.max(1, e.left)}% health left. ${mine && mine.strikes >= 2 ? 'Two missed Rune Rushes take you out, so slow down and get the first key right. ' : ''}${e.practice || !done() ? 'He’ll be weaker next time.' : ''}${e.practice || e.watch ? '' : done() ? ' That was your last attempt today. The gate opens for you again tomorrow at 7:30 am Central.' : ` You have ${tries(today.left)} left today.`}`}</p>
     <div id="loot"></div>
     <div class="scroll"><table class="tbl"><tr><th>Hero</th><th>Damage</th><th>Mechanics</th><th>At the end</th></tr>${e.stats.slice().sort((a, b) => b.dealt - a.dealt).map(s => `<tr><td>${esc(e.heroes[s.id]?.name)}</td><td>${s.dealt.toLocaleString('en-US')}</td><td>${s.ok} of ${s.of}</td><td>${s.dead ? 'Fell' : 'Standing'}</td></tr>`).join('')}</table></div>
     <div class="row" id="endbtn" style="justify-content:center"></div></div>`;
   showLoot(); endButtons();
 }
-function endButtons() { const el = $('#endbtn'); if (el) el.innerHTML = want ? `<button class="btn" data-again type="button">${endInfo.t === 'win' ? 'Back to the lobby' : 'Try again'}</button><button class="btn dark" data-leave type="button">Leave</button>` : '<button class="btn" data-leave type="button">Done</button>'; }
+function endButtons() { const el = $('#endbtn'); if (el) el.innerHTML = want && (endInfo.practice || !done()) ? `<button class="btn" data-again type="button">${endInfo.t === 'win' ? 'Back to the lobby' : 'Try again'}</button><button class="btn dark" data-leave type="button">Leave</button>` : '<button class="btn" data-leave type="button">Done</button>'; }
 function showLoot() {
   const el = $('#loot'), e = endInfo; if (!el || e.t !== 'win') return; const note = (t, bad) => { el.innerHTML = `<p class="note"${bad ? ' style="color:var(--bad)"' : ''}>${t}</p>`; };
   if (e.practice) return note('Practice fights don’t drop loot. Join the real raid at 7:30 am or 9 pm Central.');
   if (!e.loot) return note('Looting the hoard…');
   if (e.loot.error) return note('The loot didn’t save. Tell the Guildmaster so it can be put right.', true);
   const g = e.loot.items[me], rest = Object.entries(e.loot.items).filter(([id]) => id !== me);
-  el.innerHTML = (g ? `<div class="drop r-${esc(g.rarity)}"><div class="sparks">${Array.from({ length: 26 }, () => { const a = rnd(0, 6.3), d = rnd(90, 260); return `<i style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px"></i>`; }).join('')}</div><div class="rt">${esc(g.name)}</div><small>${esc(g.rarity[0].toUpperCase() + g.rarity.slice(1))} ${SLOTN[g.slot] || esc(g.slot)}</small><ul>${Object.entries(g.stats).map(([k, v]) => `<li>+${+v}% ${STATN[k] || esc(k)}</li>`).join('')}</ul>${g.special ? `<p class="sp">Special: ${SPEC[g.special] || ''}</p>` : ''}</div><p class="note">It’s in your Armory in the Shop tab. Put it on there.</p>` : `<p class="note">${e.watch ? 'You watched this one, so there’s no loot for you.' : 'You already have this raid’s loot. Come back for the next one!'}</p>`)
+  el.innerHTML = (g ? `<div class="drop r-${esc(g.rarity)}"><div class="sparks">${Array.from({ length: 26 }, () => { const a = rnd(0, 6.3), d = rnd(90, 260); return `<i style="--x:${Math.cos(a) * d}px;--y:${Math.sin(a) * d}px"></i>`; }).join('')}</div><div class="rt">${esc(g.name)}</div><small>${esc(g.rarity[0].toUpperCase() + g.rarity.slice(1))} ${SLOTN[g.slot] || esc(g.slot)}</small><ul>${Object.entries(g.stats).map(([k, v]) => `<li>+${+v}% ${STATN[k] || esc(k)}</li>`).join('')}</ul>${g.special ? `<p class="sp">Special: ${SPEC[g.special] || ''}</p>` : ''}</div><p class="note">It’s in your Armory in the Shop tab. Put it on there. You can raid again tomorrow at 7:30 am Central.</p>` : `<p class="note">${e.watch ? 'You watched this one, so there’s no loot for you.' : 'You already have today’s loot. Come back tomorrow!'}</p>`)
     + (rest.length ? `<p class="note" style="margin-top:8px">${rest.map(([id, x]) => `${esc(e.heroes[id]?.name || 'A hero')} got <b class="r-${esc(x.rarity)}" style="color:var(--r)">${esc(x.name)}</b>`).join(' · ')}</p>` : '');
   if (g) { const f = document.createElement('div'); f.className = 'flash r-' + g.rarity; document.body.appendChild(f); setTimeout(() => f.remove(), 900); snd('win'); setTimeout(() => snd('coin'), 500); $('.drop').scrollIntoView({ block: 'nearest' }); }
 }

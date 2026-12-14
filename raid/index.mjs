@@ -1,5 +1,5 @@
 // The live raid server (Neon Function "raid"). Players connect with a WebSocket; the fight itself is in core.mjs.
-// - The official raid (7:30 am and 9 pm Central) is one shared room. The function can run as several copies, so one copy
+// - The official raid (7:30 to 8 am and 9 to 9:30 pm Central) is one shared room. Two attempts a day each, one win. The function can run as several copies, so one copy
 //   holds a lease in Postgres and runs the fight; the others pass messages through quest.raid_bus (see db/raid.sql).
 // - Practice is a private room with bot partners, run by whichever copy the player landed on. No loot.
 // Deploy: see raid/deploy.mjs.
@@ -27,6 +27,7 @@ function makeRaid() {
   return new Raid({ now,
     send: (pid, m) => { const s = JSON.stringify(m); toLocal(pid, s);
       if (pid == null) for (const iso of new Set([...remote.values()].map(r => r.iso))) out.push({ dst: iso, body: { to: null, s } }); else if (remote.has(pid)) out.push({ dst: remote.get(pid).iso, body: { to: pid, s } }); },
+    onStart: async pids => { const a = [raid.slot || slot(), '{' + pids.join(',') + '}']; for (let i = 0; i < 4; i++) { try { return await db.q('select quest.raid_start($1::timestamptz, $2::uuid[])::text', a); } catch (e) { console.error('start', e.message); await new Promise(r => setTimeout(r, 500 * (i + 1))); } } },
     onWin: async ({ pids, quality }) => { try { const r = raid.slot, items = await db.q('select quest.raid_win($1::timestamptz, $2::uuid[], $3::numeric, $4)', [r, '{' + pids.join(',') + '}', String(quality), BOSS.n.split(',')[0]]); raid?.send(null, { t: 'loot', items }); } catch (e) { console.error('loot', e.message); raid?.send(null, { t: 'loot', error: 1 }); } },
     onWipe: () => db.q('select quest.raid_wipe($1::timestamptz)::text', [raid.slot || slot()]).catch(e => console.error('wipe', e.message)),
   });
@@ -55,7 +56,8 @@ async function add(pid) { const h = await db.q('select quest.raid_hero($1::uuid)
 
 function loop() {
   const t = Date.now(), dt = Math.min(.5, (t - last) / 1000); last = t;
-  if (raid) { try { raid.tick(dt); } catch (e) { console.error('tick', e); raid.F = null; raid.lobbyDirty = true; } }
+  if (raid) { try { raid.tick(dt); } catch (e) { console.error('tick', e); const ids = raid.F && !raid.F.over ? [...raid.F.heroes.keys()] : []; raid.F = null; raid.phase = 'lobby'; raid.lobbyDirty = true;
+    if (ids.length) { for (const id of ids) { const p = raid.players.get(id); if (p) p.left++; } db.q('select quest.raid_void($1::timestamptz, $2::uuid[])::text', [raid.slot, '{' + ids.join(',') + '}']).catch(x => console.error('void', x.message)); } } }
   for (const r of rooms) { try { r.raid.tick(dt); r.bots.forEach(b => b.tick()); } catch (e) { console.error('practice', e); r.raid.F = null; r.raid.lobbyDirty = true; } }
   // the window has closed and no fight is running: send everyone home
   if (raid && !raid.F && win && now() >= Date.parse(win.ends_at)) nextSync = Math.min(nextSync, t);

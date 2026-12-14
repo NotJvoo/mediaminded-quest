@@ -7,14 +7,15 @@ create or replace function quest.raid_hero(pid uuid) returns jsonb language sql 
   select jsonb_build_object('id', p.id, 'name', p.name, 'cls', p.class, 'admin', p.role = 'admin',
     'L', quest.level((select coalesce(sum(x.amount), 0) from quest.xp_log x where x.player_id = p.id)),
     'abil', coalesce((select jsonb_agg(pa.ability_key order by pa.tier) from quest.player_abilities pa where pa.player_id = p.id and pa.class = p.class), '[]'::jsonb),
-    'gear', coalesce((select jsonb_agg(jsonb_build_object('stats', g.stats, 'special', g.special)) from quest.gear g where g.player_id = p.id and g.equipped is not null), '[]'::jsonb),
-    'looted', exists (select 1 from quest.raid_loot l where l.player_id = p.id and l.starts_at = (quest.raid_window()->>'starts_at')::timestamptz))
+    'gear', coalesce((select jsonb_agg(jsonb_build_object('stats', g.stats, 'special', g.special)) from quest.gear g where g.player_id = p.id and g.equipped is not null), '[]'::jsonb)) || quest.raid_today(p.id)
     from quest.players p where p.id = pid and p.active
 $f$;
 
 create or replace function quest.raid_auth(p_token text) returns jsonb language sql stable as $f$
   select jsonb_build_object('hero', quest.raid_hero(se.player_id), 'window', quest.raid_window(), 'now', now(),
-                            'running', (select until > now() from quest.raid_lease where id = 1))   -- a fight that outlives the window can still be rejoined
+                            -- a fight that outlives the window can be rejoined, but only by the heroes who are in it
+                            'running', (select until > now() from quest.raid_lease where id = 1)
+                                       and exists (select 1 from quest.raid_tries t where t.player_id = se.player_id and t.created_at > now() - interval '20 minutes'))
     from quest.sessions se
    where se.token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex') and se.expires_at > now()
 $f$;
@@ -39,11 +40,22 @@ begin
     'wipes', coalesce((select wipes from quest.raid_slots where starts_at = (w->>'starts_at')::timestamptz), 0));
 end $f$;
 
+-- A fight begins: it costs everyone in it one of the day's two attempts, so leaving a lost fight doesn't save one.
+create or replace function quest.raid_start(slot timestamptz, pids uuid[]) returns void language sql as $f$
+  insert into quest.raid_tries(player_id, starts_at)
+    select p.id, slot from quest.players p where p.id = any(pids) and (quest.raid_today(p.id, slot)->>'left')::int > 0
+$f$;
+
+-- The server broke during a fight: give that attempt back.
+create or replace function quest.raid_void(slot timestamptz, pids uuid[]) returns void language sql as $f$
+  delete from quest.raid_tries where id in (select max(id) from quest.raid_tries where player_id = any(pids) and starts_at = slot group by player_id)
+$f$;
+
 create or replace function quest.raid_wipe(slot timestamptz) returns void language sql as $f$
   insert into quest.raid_slots(starts_at, wipes) values (slot, 1) on conflict (starts_at) do update set wipes = quest.raid_slots.wipes + 1
 $f$;
 
--- The boss is down: everyone in the party who hasn't looted this raid yet gets one piece of gear, already opened.
+-- The boss is down: everyone in the party who hasn't won yet that day gets one piece of gear, already opened.
 -- quality (0 to 1) is how cleanly the party played. It slides the odds between the two rows in `odds`.
 create or replace function quest.raid_win(slot timestamptz, pids uuid[], quality numeric, boss text) returns jsonb language plpgsql as $f$
 declare
@@ -55,6 +67,7 @@ declare
 begin
   insert into quest.raid_slots(starts_at, kills) values (slot, 1) on conflict (starts_at) do update set kills = quest.raid_slots.kills + 1, wipes = 0;
   for pl in select id, name from quest.players where id = any(pids) and active order by name loop
+    if (quest.raid_today(pl.id, slot)->>'looted')::boolean then continue; end if;
     insert into quest.raid_loot(player_id, starts_at, quality) values (pl.id, slot, q) on conflict do nothing;
     if not found then continue; end if;
     r := random() * 100; i := 1;

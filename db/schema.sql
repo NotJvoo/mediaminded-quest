@@ -283,3 +283,11 @@ create unlogged table if not exists quest.raid_bus (
 create index if not exists raid_bus_dst on quest.raid_bus(dst, id);
 -- The raid server's code, written by raid/deploy.mjs and checked by its SHA-256 before it runs.
 create table if not exists quest.raid_code (sha text primary key, src text not null, at timestamptz not null default now());
+-- Every raid attempt a hero has started. Two per day, win or lose (quest.raid_today).
+create table if not exists quest.raid_tries (
+  id         bigserial primary key,
+  player_id  uuid not null references quest.players(id) on delete cascade,
+  starts_at  timestamptz not null,          -- the raid time it belongs to
+  created_at timestamptz not null default now()
+);
+create index if not exists raid_tries_player on quest.raid_tries(player_id, starts_at);

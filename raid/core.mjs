@@ -4,7 +4,8 @@
 import KINDS from './kinds.mjs';            // ability key -> [tier, kind, name]; built from docs/expedition/skills.js
 
 export const BOSS = { key: 'quotagor', n: 'Quotagor, the End of Quarter' };
-export const MAX_PARTY = 5;
+export const MAX_PARTY = 5, TRIES = 2;   // attempts per hero per day; the database keeps the count (quest.raid_today)
+const GATHER = 60;                          // the first fight of a raid waits this long for people to arrive, unless the party is full
 const CD = { 1: 8, 5: 12, 10: 20 }, MULT = { 1: 1, 5: 1.25, 10: 1.6 };
 const ROLE = { warrior: 'Tank', paladin: 'Bruiser', monk: 'Bruiser', priest: 'Healer', druid: 'Healer', shaman: 'Support' };
 const RANGED = new Set(['mage', 'ranger', 'priest', 'druid', 'shaman', 'warlock']);
@@ -39,8 +40,8 @@ export function heroStats(p) {
 }
 
 export class Raid {
-  constructor({ send, rnd = Math.random, now = Date.now, practice = false, onWin, onWipe }) {
-    Object.assign(this, { send, rnd, now, practice, onWin, onWipe });
+  constructor({ send, rnd = Math.random, now = Date.now, practice = false, onStart, onWin, onWipe }) {
+    Object.assign(this, { send, rnd, now, practice, onStart, onWin, onWipe });
     this.players = new Map(); this.phase = 'lobby'; this.window = null; this.wipes = 0; this.T = 0; this.F = null; this.countAt = null; this.lobbyDirty = true; this.readyN = 0; this.mid = 0;
   }
   int(n) { return Math.floor(this.rnd() * n); }
@@ -49,12 +50,13 @@ export class Raid {
 
   // ---------- players ----------
   join(p) {
-    const old = this.players.get(p.id), q = old || {}; Object.assign(q, { id: p.id, name: p.name, cls: p.cls, L: p.L, abil: p.abil || [], gear: p.gear || [], looted: !!p.looted, bot: !!p.bot, conn: true, seen: this.T });
+    const old = this.players.get(p.id), q = old || {}; Object.assign(q, { id: p.id, name: p.name, cls: p.cls, L: p.L, abil: p.abil || [], gear: p.gear || [], looted: !!p.looted, left: p.left ?? TRIES, bot: !!p.bot, conn: true, seen: this.T });
     if (!old) { q.ready = false; this.players.set(p.id, q); }
     this.lobbyDirty = true;
     if (this.F) { const h = this.F.heroes.get(p.id); if (h) h.awayT = 0; this.sendFight(p.id); if (this.F.mech) { this.reassign(); this.sendMech(p.id); } }
     else this.sendLobby(p.id);
   }
+  can(p) { return this.practice || (p.left > 0 && !p.looted); }   // may still start a fight today
   leave(pid) {
     const p = this.players.get(pid); if (!p) return;
     p.conn = false; p.ready = false; this.lobbyDirty = true;
@@ -65,7 +67,7 @@ export class Raid {
     const p = this.players.get(pid); if (!p || !m || typeof m !== 'object') return;
     p.seen = this.T; if (!p.conn) { p.conn = true; this.lobbyDirty = true; const h = this.F?.heroes.get(pid); if (h) h.awayT = 0; }
     if (m.t === 'p') return this.send(pid, { t: 'p', c: m.c });
-    if (m.t === 'ready') { p.ready = !!m.on; if (p.ready) p.readyAt = ++this.readyN; this.lobbyDirty = true; return; }
+    if (m.t === 'ready') { p.ready = !!m.on && this.can(p); if (p.ready) p.readyAt = ++this.readyN; this.lobbyDirty = true; return; }
     const F = this.F, h = F?.heroes.get(pid); if (!h || F.over) return;
     if (m.t === 'ab') return this.ability(h, +m.i);
     const M = F.mech; if (!M) return;
@@ -92,16 +94,17 @@ export class Raid {
   // ---------- lobby ----------
   sendLobby(pid = null) {
     this.send(pid, { t: 'lobby', practice: this.practice, window: this.window, now: this.now(), wipes: this.wipes, in: this.countAt == null ? null : Math.max(0, this.countAt - this.T), min: this.practice ? 1 : 2, max: MAX_PARTY,
-      fighting: !!this.F, players: [...this.players.values()].filter(p => p.conn).map(p => ({ id: p.id, name: p.name, cls: p.cls, L: p.L, ready: p.ready, looted: p.looted, bot: p.bot, abil: p.abil.length })) });
+      fighting: !!this.F, players: [...this.players.values()].filter(p => p.conn).map(p => ({ id: p.id, name: p.name, cls: p.cls, L: p.L, ready: p.ready, looted: p.looted, left: p.left, can: this.can(p), bot: p.bot, abil: p.abil.length })) });
   }
   tickLobby() {
-    const on = [...this.players.values()].filter(p => p.conn), ready = on.filter(p => p.ready).sort((a, b) => a.readyAt - b.readyAt), w = this.window, t = this.now();
+    const on = [...this.players.values()].filter(p => p.conn && this.can(p)), ready = on.filter(p => p.ready).sort((a, b) => a.readyAt - b.readyAt), w = this.window, t = this.now();
     const open = this.practice || (w && t >= Date.parse(w.starts_at) && t < Date.parse(w.ends_at));
     const humans = ready.filter(p => !p.bot).length;
     if (open && (this.practice ? humans >= 1 : ready.length >= 2)) {
       // everyone ready: 5 seconds. Someone still getting ready: they have 30 seconds, then the fight starts without them.
       const all = ready.length >= Math.min(on.length, MAX_PARTY), was = this.countAt; this.firstAt ??= this.T;
-      if (all !== this.countAll || was == null) { this.countAll = all; this.countAt = all ? Math.min(this.T + (this.practice ? 3 : 5), was ?? Infinity) : Math.max(this.T + 5, this.firstAt + 30); this.lobbyDirty = true; }
+      if (all !== this.countAll || was == null) { this.countAll = all; this.countAt = all ? Math.min(this.T + (this.practice ? 3 : 5), was ?? Infinity) : Math.max(this.T + 5, this.firstAt + 30); this.lobbyDirty = true;
+        if (!this.practice && ready.length < MAX_PARTY) this.countAt = Math.max(this.countAt, this.T + GATHER - (t - Date.parse(w.starts_at)) / 1000); }
     } else if (this.countAt != null) { this.countAt = this.firstAt = null; this.lobbyDirty = true; }
     if (this.countAt != null && this.T >= this.countAt) return this.begin(ready.slice(0, MAX_PARTY));
     if (this.lobbyDirty || this.T - (this.lobbyT || 0) > 5) { this.lobbyDirty = false; this.lobbyT = this.T; this.sendLobby(); }
@@ -115,11 +118,12 @@ export class Raid {
     const weak = Math.min(.5, this.wipes * .1), max = Math.round(hp * TUNE.hpSecs * (party.length < 3 ? .85 : 1) * (1 - weak));
     this.F = { heroes, t: 0, hp: max, max, ph: 1, twist: this.pick(Object.keys(TWISTS)), weak, streak: 0, best: 0, mech: null, queue: [], bag: [], nextT: 9, gapN: 0, cast: null, castAt: null, autoT: 3, stunT: 0, blindT: 0, expT: 0, exp: 0, ev: [], snapT: 0, ok: 0, checks: 0, floorN: 0, lastK: '', over: false, opened: false };
     this.phase = 'fight'; for (const p of this.players.values()) p.ready = false;
+    if (!this.practice) { for (const p of party) p.left = Math.max(0, p.left - 1); this.onStart?.(party.filter(p => !p.bot).map(p => p.id)); }
     for (const p of this.players.values()) if (p.conn) this.sendFight(p.id);
   }
   sendFight(pid) {
     const F = this.F, h = F.heroes.get(pid);
-    this.send(pid, { t: 'fight', practice: this.practice, boss: { ...BOSS, max: F.max, hp: F.hp, weak: F.weak }, twist: { k: F.twist, ...TWISTS[F.twist] }, t0: F.t, watch: !h,
+    this.send(pid, { t: 'fight', practice: this.practice, boss: { ...BOSS, max: F.max, hp: F.hp, weak: F.weak }, twist: { k: F.twist, ...TWISTS[F.twist] }, t0: F.t, watch: !h, left: this.players.get(pid)?.left,
       heroes: [...F.heroes.values()].map(x => ({ id: x.id, name: x.name, cls: x.cls, L: x.L, max: x.max, bot: x.bot })), abil: h ? h.abil.map(k => ({ k, n: KINDS[k][2], cd: CD[KINDS[k][0]] * h.cdr })) : [] });
     this.snap(pid);
   }
@@ -343,7 +347,7 @@ export class Raid {
     const stats = [...F.heroes.values()].map(h => ({ id: h.id, dealt: Math.round(h.dealt), ok: h.ok || 0, of: h.checks || 0, dead: h.dead, strikes: h.strikes }));
     this.send(null, { t: won ? 'win' : 'wipe', secs: Math.round(F.t), left: Math.round(F.hp / F.max * 100), clean: Math.round(q * 100), best: F.best, stats });
     F.overT = this.T + (won ? 6 : 4); this.result = { won, secs: F.t, left: F.hp / F.max, q, dead: stats.filter(s => s.dead).length };
-    if (won) { this.wipes = 0; const pids = [...F.heroes.values()].filter(h => !h.bot && h.here >= F.t * .5).map(h => h.id); for (const id of pids) { const p = this.players.get(id); if (p) p.looted = true; } this.onWin?.({ pids, quality }); }
+    if (won) { this.wipes = 0; const pids = [...F.heroes.values()].filter(h => !h.bot && h.here >= F.t * .5).map(h => h.id); for (const id of pids) { const p = this.players.get(id); if (p) { p.looted = true; p.left = 0; } } this.onWin?.({ pids, quality }); }
     else if (!empty) { this.wipes++; this.onWipe?.(); }
   }
   backToLobby() { this.F = null; this.phase = 'lobby'; this.lobbyDirty = true; for (const [id, p] of this.players) if (!p.conn) this.players.delete(id); }
