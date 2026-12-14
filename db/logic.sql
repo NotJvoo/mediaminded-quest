@@ -162,7 +162,7 @@ declare
   me quest.players; p quest.players; k quest.quests; s quest.quest_state;
   m text[]; party uuid[]; ids uuid[]; n int; i int; qid int; arr jsonb; objs jsonb;
   g quest.gear; v_r numeric; v_slot text; v_rar text; v_roll jsonb;
-  tok text; v_name text; v_pin text; v_role text; v_amt int; v_gold int; v_reason text; v_url text; v_pre int; names text;
+  tok text; v_name text; v_pin text; v_role text; v_amt int; v_gold int; v_reason text; v_url text; v_pre int; names text; v_ids bigint[];
   classes text[] := array['warrior','paladin','mage','rogue','ranger','priest','druid','shaman','warlock','monk'];
 begin
   b := coalesce(b, '{}'::jsonb);
@@ -306,6 +306,25 @@ begin
       insert into quest.events(kind, player_id, text) values ('loot', me.id, me.name || ' hit a ' || initcap(v_rar) || ' loot box at the casino!');
     end if;
     return jsonb_build_object('ok', true, 'box', to_jsonb(g), 'gold', v_gold);
+  end if;
+
+  -- The Forge: three opened, unworn pieces of one rarity become a loot box of the next rarity, up to legendary.
+  -- The new piece's slot is drawn from the three melted ones, so three of a kind is a sure thing.
+  if p_method = 'POST' and p_path = '/gear/forge' then
+    select array_agg(distinct x::bigint) into v_ids
+      from jsonb_array_elements_text(case when jsonb_typeof(b->'ids') = 'array' then b->'ids' else '[]'::jsonb end) x where x ~ '^\d{1,18}$';
+    if coalesce(array_length(v_ids, 1), 0) <> 3 then raise exception '[400] The Forge takes exactly three pieces'; end if;
+    perform 1 from quest.gear where id = any(v_ids) and player_id = me.id order by id for update;
+    if (select count(*) from quest.gear where id = any(v_ids) and player_id = me.id) <> 3 then raise exception '[404] Item not found'; end if;
+    if exists (select 1 from quest.gear where id = any(v_ids) and not opened) then raise exception '[400] Open the loot box first'; end if;
+    if exists (select 1 from quest.gear where id = any(v_ids) and equipped is not null) then raise exception '[400] Take it off before forging it'; end if;
+    if (select count(distinct rarity) from quest.gear where id = any(v_ids)) <> 1 then raise exception '[400] All three pieces must be the same rarity'; end if;
+    select slot, case rarity when 'common' then 'uncommon' when 'uncommon' then 'rare' when 'rare' then 'epic' when 'epic' then 'legendary' end
+      into v_slot, v_rar from quest.gear where id = any(v_ids) order by random() limit 1;
+    if v_rar is null then raise exception '[400] The Forge can''t go past legendary'; end if;
+    delete from quest.gear where id = any(v_ids);
+    insert into quest.gear(player_id, slot, rarity) values (me.id, v_slot, v_rar) returning * into g;
+    return jsonb_build_object('ok', true, 'box', to_jsonb(g));
   end if;
 
   m := regexp_match(p_path, '^/gear/(\d+)/(open|equip|unequip|sell)$');

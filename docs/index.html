@@ -345,6 +345,33 @@ nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
 .gi .btn.sell.sure{background:#9e2417;color:#fff}
 .gi.stag li,.gi.stag .sp{opacity:0;animation:statin .35s cubic-bezier(.2,1.6,.4,1) forwards;animation-delay:var(--d)}
 @keyframes statin{from{opacity:0;transform:translateX(-14px) scale(1.2)}to{opacity:1;transform:none}}
+/* the Forge */
+.forge{position:relative;display:grid;gap:16px;padding:20px clamp(12px,3vw,24px);border-radius:16px;background:radial-gradient(ellipse at 50% 0%,#4a1c08,#24100a 55%,#160b07);border:3px solid #6b3d1c;box-shadow:inset 0 0 40px #0009}
+.fbench{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2.4vw,18px);flex-wrap:wrap}
+.sock{width:74px;height:74px;border-radius:14px;display:grid;place-items:center;padding:0;background:#0d0705;border:2px dashed #6b4a2b;color:#5a4028;font:800 22px Cinzel,serif}
+.sock svg{width:38px;height:38px;fill:currentColor}
+.sock.on{border:2px solid var(--rc);color:var(--rc);cursor:pointer;box-shadow:0 0 18px color-mix(in srgb,var(--rc) 45%,transparent),inset 0 0 16px color-mix(in srgb,var(--rc) 25%,transparent)}.sock.new{animation:pop .25s cubic-bezier(.2,1.6,.4,1)}
+.sock.out{width:88px;height:88px;border-style:solid;font-size:34px}
+.farrow{font:900 30px Cinzel,serif;color:var(--gold)}
+@media(max-width:600px){.fbench{gap:8px;flex-wrap:nowrap}.sock{width:54px;height:54px}.sock svg{width:28px;height:28px}.sock.out{width:64px;height:64px}.farrow{font-size:22px}}
+.fmsg{margin:0;text-align:center;min-height:1.5em;color:#f0dfb8}
+.frow{display:grid;gap:8px;padding-top:12px;border-top:1px solid #5c402780}
+.frow .fh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.frow .fh small{color:#bfa97f}.frow .fh .btn{margin-left:auto}
+.fchips{display:flex;flex-wrap:wrap;gap:8px}
+.fchip{display:flex;align-items:center;gap:8px;min-height:40px;max-width:100%;padding:4px 12px 4px 6px;border-radius:10px;background:#140c06;border:2px solid color-mix(in srgb,var(--rc) 45%,#2a1a0e);color:var(--parch);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.fchip svg{width:22px;height:22px;flex:none;fill:var(--rc)}.fchip small{display:block;color:#bfa97f;font-size:12px}
+.fchip:hover:not(:disabled){border-color:var(--rc)}.fchip[aria-pressed=true]{border-color:var(--rc);background:color-mix(in srgb,var(--rc) 22%,#140c06)}.fchip:disabled{opacity:.4;cursor:default}
+.ov.anvil{overflow:hidden;background:radial-gradient(circle at 50% 62%,#4a1a05f2,#080302fa 65%)}
+.anv{position:relative;width:min(340px,86vw);height:300px}
+.anv .an{position:absolute;left:50%;bottom:0;width:240px;margin-left:-120px;filter:drop-shadow(0 0 30px #ff6a0055)}
+.anv .hm{position:absolute;left:50%;bottom:128px;width:150px;margin-left:-6px;transform-origin:92% 88%;transform:rotate(38deg)}
+.anv .hm.hit{animation:hammer .5s cubic-bezier(.6,0,.9,.5)}
+@keyframes hammer{0%{transform:rotate(38deg)}35%{transform:rotate(62deg)}62%{transform:rotate(-4deg)}72%{transform:rotate(2deg)}100%{transform:rotate(38deg)}}
+.anv .pc{position:absolute;left:50%;bottom:122px;width:46px;height:46px;margin-left:-23px;border-radius:10px;display:grid;place-items:center;background:#140c06;border:2px solid var(--rc);color:var(--rc);animation:melt .7s cubic-bezier(.5,0,.8,.6) both;animation-delay:var(--d)}
+.anv .pc svg{width:28px;height:28px;fill:currentColor}
+@keyframes melt{0%{transform:translate(var(--fx),-190px) scale(1.2);opacity:0}25%{opacity:1}100%{transform:none}}
+.anv .hot{position:absolute;left:50%;bottom:118px;width:90px;height:34px;margin-left:-45px;border-radius:12px;background:var(--rc);opacity:0;box-shadow:0 0 40px var(--rc);transition:opacity .2s,background .3s}
+.anv.melted .pc{display:none}.anv.melted .hot{opacity:1}
 /* the loot box overlay */
 .ov.loot{overflow:hidden;background:radial-gradient(circle at 50% 45%,#1f140bf0,#050302f7 70%)}
 .ov.loot.r-mystique{background:radial-gradient(circle at 50% 45%,#2a0303f2,#000000fa 70%)}
@@ -1082,12 +1109,60 @@ async function doSpin(free) {
 }
 
 // --- the loot box: tap it three times to crack it, then it bursts open ---
+// --- the Forge: melt three pieces of one rarity into a loot box of the next, up to legendary ---
+const FORGE = RAR.slice(0, 4), power = g => Object.values(g.stats || {}).reduce((a, v) => a + +v, 0);
+let forge = [], forgeNew = null;   // ids in the sockets, and the one that was just added
+const forgeable = r => myGear().filter(g => g.opened && !g.equipped && g.rarity === r).sort((a, b) => power(a) - power(b) || a.id - b.id);
+function viewForge() {
+  const all = FORGE.map(r => [r, forgeable(r)]).filter(x => x[1].length), byId = new Map(all.flatMap(x => x[1]).map(g => [g.id, g]));
+  forge = forge.filter(id => byId.has(id)); const picked = forge.map(id => byId.get(id)), from = picked[0]?.rarity, to = from && RAR[RAR.indexOf(from) + 1], full = picked.length === 3;
+  const odds = {}; picked.forEach(g => odds[g.slot] = (odds[g.slot] || 0) + 1);
+  const sure = full && Object.keys(odds).length === 1, out = to ? `<span class="rt r-${to}">${RN[to]}</span>` : '';
+  const msg = !all.length ? 'You have nothing to melt yet. Gear you’re wearing is safe, so it doesn’t show up here.' : !from ? 'Pick three pieces of the same rarity.' : !full ? `Add ${3 - picked.length} more ${RN[from].toLowerCase()} ${picked.length === 2 ? 'piece' : 'pieces'} to make ${/^[aeiou]/i.test(RN[to]) ? 'an' : 'a'} ${out} one.`
+    : sure ? `A sure thing: ${out} ${SLOTN[picked[0].slot]}.` : `You’ll get ${out} gear: ${Object.entries(odds).map(([k, n]) => `${SLOTN[k]} (${n} in 3)`).join(', ')}.`;
+  const sock = i => { const g = picked[i]; return g ? `<button class="sock on${g.id === forgeNew ? ' new' : ''} r-${g.rarity}" type="button" data-melt="${g.id}" aria-label="Take ${esc(g.name)} out of the Forge">${gIcon(g.slot)}</button>` : '<span class="sock" aria-hidden="true">+</span>'; };
+  return `<h2 class="shoph" id="forge">The Forge</h2><p class="shops">Melt three pieces of the same rarity into one of the next tier, all the way up to legendary. The new piece goes in one of the slots you melted, so three of the same kind is a sure thing.</p>
+    <div class="forge"><div class="fbench">${sock(0)}${sock(1)}${sock(2)}<span class="farrow" aria-hidden="true">→</span><span class="sock out${to ? ' on r-' + to : ''}" aria-hidden="true" style="cursor:default">${sure ? gIcon(picked[0].slot) : '?'}</span></div>
+      <p class="fmsg" aria-live="polite">${msg}</p>
+      <div style="text-align:center"><button class="btn" id="doforge" type="button" ${full ? '' : 'disabled'}>Forge it</button></div>
+      ${all.map(([r, list]) => `<div class="frow r-${r}"><div class="fh"><b class="rt">${RN[r]}</b><small>${list.length < 3 ? `${list.length} of 3` : list.length + ' pieces'}</small>${list.length > 2 ? `<button class="btn sm dark" type="button" data-weak="${r}">Pick my weakest 3</button>` : ''}</div>
+        <div class="fchips">${list.map(g => { const on = forge.includes(g.id); return `<button class="fchip" type="button" data-melt="${g.id}" aria-pressed="${on}" ${!on && (full && from === r) ? 'disabled' : ''}>${gIcon(g.slot)}<span>${esc(g.name)}<small>${Object.entries(g.stats || {}).map(([k, v]) => `+${v}% ${STATN[k] || k}`).join(', ')}</small></span></button>`; }).join('')}</div></div>`).join('')}</div>`;
+}
+function forgePick(id) {
+  const g = myGear().find(x => x.id == id); if (!g || shopBusy) return;
+  if (forge.includes(g.id)) forge = forge.filter(x => x !== g.id);
+  else { if (myGear().find(x => x.id === forge[0])?.rarity !== g.rarity) forge = []; if (forge.length < 3) forge.push(g.id); forgeNew = g.id; }   // a piece of another rarity starts over
+  SFX.thunk(forge.length > 2); forgeDraw(`.fchip[data-melt="${g.id}"]`);
+}
+function forgeDraw(focus) { const y = scrollY; render(); forgeNew = null; scrollTo(0, y); document.querySelector(focus)?.focus({ preventScroll: true }); }
+async function doForge() {
+  const picked = forge.map(id => myGear().find(x => x.id === id)).filter(Boolean); if (shopBusy || picked.length !== 3) return;
+  shopBusy = true; ovOpen = true; document.getElementById('doforge').disabled = true;
+  const from = picked[0].rarity, to = RAR[RAR.indexOf(from) + 1], o = document.createElement('div'); let j = null, failed = null;
+  o.className = 'ov anvil'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Forging'); o.tabIndex = -1;
+  o.innerHTML = `<div class="anv r-${from}">${picked.map((g, i) => `<span class="pc" style="--fx:${(i - 1) * 130}px;--d:${i * .16}s">${gIcon(g.slot)}</span>`).join('')}<span class="hot"></span>
+    <svg class="an" viewBox="0 0 240 130" aria-hidden="true"><path d="M8 20h44V8h176v22c-30 4-50 14-58 34v22h24l14 34H56l14-34h22V62C60 60 24 48 8 20z" fill="#3c3f47" stroke="#000" stroke-width="5" stroke-linejoin="round"/><path d="M54 12h170v8H54z" fill="#8c93a3"/></svg>
+    <svg class="hm" viewBox="0 0 150 90" aria-hidden="true"><path d="M38 44l106 30-5 14L34 58z" fill="#7a4a22" stroke="#000" stroke-width="4"/><path d="M10 12l38 12-14 50L-2 62z" transform="translate(4 2)" fill="#6d7482" stroke="#000" stroke-width="4" stroke-linejoin="round"/></svg></div>`;
+  document.body.appendChild(o); o.focus(); const a = o.querySelector('.anv'), hm = o.querySelector('.hm');
+  const req = api('POST', '/gear/forge', { ids: forge }).then(x => j = x).catch(e => failed = e);
+  SFX.riser(1); await shopWait(1050); a.classList.add('melted');
+  for (let i = 1; i <= 3; i++) {
+    hm.classList.remove('hit'); void hm.getBoundingClientRect(); hm.classList.add('hit'); await shopWait(310);
+    if (i === 3) { await req; if (failed) break; a.className = `anv melted r-${to}`; }
+    const b = o.querySelector('.hot').getBoundingClientRect(); SFX.crack(i); SFX.thunk(i === 3); fxBurst(b.left + b.width / 2, b.top + 6, 16 + i * 14, i === 3 ? PAL[to] : ['#ffd21f', '#ff8000', '#fff3a0'], ['spark'], .5 + i * .16); quake(a, i === 3);
+    await shopWait(i === 3 ? 650 : 330);
+  }
+  await req; o.remove(); shopBusy = false; ovOpen = false;
+  if (failed) { toast(failed.message, true); load(); return; }
+  forge = []; openBox(j.box, 'forge');
+}
+
 function openBox(g, won) {
   ovOpen = true;
   const rank = RAR.indexOf(g.rarity), label = `${RN[g.rarity]} ${SLOTN[g.slot]} loot box`;
   const o = document.createElement('div'); o.className = `ov loot r-${g.rarity}`; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', label);
   o.innerHTML = `<div class="raysw"><div class="rays"></div></div><div class="box">
-    ${won ? `<p class="lk">${rank >= 4 ? 'JACKPOT!' : rank >= 2 ? 'Big win!' : 'You won!'}</p>` : ''}<p class="lk2"><span class="rt">${label}</span></p>
+    ${won ? `<p class="lk">${won === 'forge' ? 'Fresh from the Forge!' : rank >= 4 ? 'JACKPOT!' : rank >= 2 ? 'Big win!' : 'You won!'}</p>` : ''}<p class="lk2"><span class="rt">${label}</span></p>
     <div class="stage"><button class="chest drop" type="button" aria-label="Hit the ${label} to crack it open">${chestSvg()}</button></div>
     <div class="pips" aria-hidden="true"><i></i><i></i><i></i></div>
     <p class="hint" aria-live="polite">Hit the box 3 times to crack it open</p>
@@ -1122,7 +1197,7 @@ function openBox(g, won) {
     const n = Object.keys(it.stats || {}).length + (it.special ? 1 : 0);
     for (let i = 0; i < n; i++) setTimeout(() => SFX.stat(i), 550 + i * 200);
     setTimeout(() => { const row = o.querySelector('.row'); row.hidden = false;
-      const again = vaultOpen() && meP().gold >= 100;
+      const again = won !== 'forge' && vaultOpen() && meP().gold >= 100;
       row.innerHTML = `<button class="btn" type="button" data-eqnow="${it.id}">Equip it</button><button class="btn dark" type="button" data-close>Put it in my bag</button>${again ? '<button class="btn spin" type="button" data-again>Spin again · 100g</button>' : ''}`;
       row.querySelector('button').focus(); }, 650 + n * 200);
   }
@@ -1166,9 +1241,10 @@ function viewCasino() {
         <small>100g spin</small><div class="odds" aria-label="Gold spin odds">${RAR.map(r => `<span class="r-${r}">${RN[r]} ${RODDS[r]}%</span>`).join('')}</div></div><div class="lights" aria-hidden="true">${bulbs}</div></div>
     <h2 class="shoph">Loot boxes</h2><p class="shops">${boxes.length ? 'Click a box to open it.' : 'No unopened boxes. Spin the casino to win one.'}</p>
     ${boxes.length ? `<div class="boxes">${boxes.map(g => `<button class="lbox r-${g.rarity}" type="button" data-openbox="${g.id}" aria-label="Open the ${RN[g.rarity]} ${SLOTN[g.slot]} loot box"><span class="chest">${chestSvg()}</span><b class="rt">${RN[g.rarity]}</b><small>${SLOTN[g.slot]} box</small></button>`).join('')}</div>` : ''}
-    <h2 class="shoph">Armory</h2><p class="shops">What you wear powers up your hero in the Expedition.</p>
+    <h2 class="shoph">Armory</h2><p class="shops">What you wear powers up your hero in the Expedition and the Raid.</p>
     <div class="armory">${SPOTS.map(spot).join('')}</div>
     <div class="gsum">${eq.length ? `In battle your gear gives <b>${Object.entries(tot).map(([k, v]) => '+' + v + '% ' + STATN[k]).join(', ')}</b>.${specs.map(g => ' ' + esc(SPECN[g.special])).join('')}` : 'Nothing equipped yet. Open a loot box and equip what drops.'}</div>
+    ${viewForge()}
     <h2 class="shoph">Bag</h2><p class="shops">${bag.length ? 'Gear you own but are not wearing. Selling gives back some gold.' : 'Your bag is empty.'}</p>
     ${bag.length ? `<div class="bag">${bag.map(g => itemCard(g, `<button class="btn sm" type="button" data-equip="${g.id}">Equip</button><button class="btn sm dark sell" type="button" data-sell="${g.id}" data-price="${SELL[g.rarity]}">Sell for ${SELL[g.rarity]}g</button>`)).join('')}</div>` : ''}${race}`;
 }
@@ -1327,6 +1403,9 @@ document.addEventListener('click', async e => {
   if ('dismiss' in d) t.closest('.note')?.remove();
   if (t.id === 'spin-free' || t.id === 'spin' || t.id === 'lever') { doSpin(t.id === 'spin-free' || (t.id === 'lever' && freeReady())); return; }
   if (d.openbox) { const g = myGear().find(x => x.id == d.openbox); if (g) openBox(g); return; }
+  if (d.melt) { forgePick(d.melt); return; }
+  if (d.weak) { if (!shopBusy) { forge = forgeable(d.weak).slice(0, 3).map(g => g.id); SFX.thunk(true); forgeDraw('#doforge'); } return; }
+  if (t.id === 'doforge') { doForge(); return; }
   if (d.equip || d.unequip) { t.disabled = true; try { await api('POST', `/gear/${d.equip || d.unequip}/${d.equip ? 'equip' : 'unequip'}`); toast(d.equip ? 'Equipped' : 'Taken off'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
   if (d.sell) {
     if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = `Sure? Sell for ${d.price}g`; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = `Sell for ${d.price}g`; } }, 4000); return; }
