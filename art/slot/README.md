@@ -1,6 +1,6 @@
-# The Gilded Gamble and the loot chests
+# The Gilded Gamble, the loot chests and the Forge
 
-Source of the Shop's slot machine and the seven loot chests. `scene.js` is the 3D model; it is path traced in headless Edge and the finished pictures go to `docs/shop/`.
+Source of the Shop's slot machine, the seven loot chests and the Forge's anvil and hammer. `scene.js` is the 3D model; it is path traced in headless Edge and the finished pictures go to `docs/shop/`.
 
 1. `npm i --legacy-peer-deps three@0.187.0 three-gpu-pathtracer@0.0.31 three-mesh-bvh@0.10.1 esbuild` (in this folder)
 2. Copy a bold serif font here as `sign.ttf` (the sign uses Palatino Linotype Bold from Windows, `palab.ttf`; it is not in the repo because of its license)

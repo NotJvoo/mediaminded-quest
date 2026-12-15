@@ -27,3 +27,9 @@ if os.path.exists(o+'chest_mystique_11.png'):
     for k in K:
         sh=Image.new('RGBA',(480*12,480)); [sh.paste(Image.open(f'{o}chest_{k}_{i}.png').convert('RGBA').resize((480,480),Image.LANCZOS),(480*i,0)) for i in range(12)]; save(sh,'chest_'+k,80)
     t=Image.new('RGBA',(264*7,240)); [t.paste(Image.open(f'{o}chest_{k}_0.png').convert('RGBA').resize((312,312),Image.LANCZOS).crop((14,66,278,306)),(264*i,0)) for i,k in enumerate(K)]; save(t,'chests',84)
+
+if os.path.exists(o+'hammer9.png'):
+    sz=640; L=lambda n: Image.open(o+n+'.png').convert('RGBA').resize((sz,sz),Image.LANCZOS)
+    save(L('anvil'),'anvil',84); save(L('ingot'),'ingot',88)
+    sh=Image.new('RGBA',(sz*10,sz)); [sh.paste(L(f'hammer{i}'),(sz*i,0)) for i in range(10)]; save(sh,'hammer',84)
+    a=np.asarray(L('ingot'))[...,3]; ys,xs=np.where(a>20); print('ingot box %',[round(v/sz*100,2) for v in (xs.min(),ys.min(),xs.max(),ys.max())])
