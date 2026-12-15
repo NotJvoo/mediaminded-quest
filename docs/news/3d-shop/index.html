@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Shop, in 3D · MediaMinded Quest</title>
+<meta name="description" content="The slot machine, the loot chests and the Forge are rebuilt as real 3D renders. Same odds, same prizes, a lot more shine.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="The Shop, in 3D">
+<meta property="og:description" content="The slot machine, the loot chests and the Forge are rebuilt as real 3D renders.">
+<meta property="og:url" content="https://mediaminded.quest/news/3d-shop/">
+<meta property="og:image" content="https://mediaminded.quest/news/3d-shop/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a0b2a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%232a1a0e' stroke='%23d6a640' stroke-width='5'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='40' font-weight='900' fill='%23ffd21f' font-family='Georgia'%3E!%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--parch:#f0e2bf;--soft:#c9b5d6;--gold:#d6a640;--gold2:#f3cf6e;--line:#5a3a7a;--rc:#ff8000}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:linear-gradient(#1b0f1c,#120a18 1400px);color:var(--parch);font:20px/1.6 Alegreya,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+p{margin:0 0 1em}a{color:var(--gold2);text-underline-offset:3px}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffd21f;outline-offset:3px}
+.col{max-width:700px;margin:0 auto;padding:0 20px}.wide{max-width:1100px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font:800 17px Cinzel,serif;min-height:50px;padding:8px 26px;border-radius:6px;cursor:pointer;text-decoration:none;color:#2a1405;background:linear-gradient(#ffe48a,#d6a640 55%,#a77a20);border:2px solid #000;box-shadow:0 0 0 1px var(--gold2),0 4px 0 #000}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:translateY(3px);box-shadow:0 0 0 1px var(--gold2),0 1px 0 #000}
+.btn:disabled{filter:grayscale(.6) brightness(.8);cursor:default}
+.btn.dark{background:linear-gradient(#4a2a6a,#2a1440);color:#f0e2bf;box-shadow:0 0 0 1px var(--line),0 4px 0 #000}
+
+/* the hall, with the machine you can pull */
+.hero{background:radial-gradient(ellipse at 72% 55%,#4a1f6e,#1a0b2a 62%);border-bottom:3px solid #000;box-shadow:0 1px 0 var(--gold);overflow:hidden}
+.hero .wide{display:grid;grid-template-columns:1fr minmax(0,560px);align-items:center;gap:20px 40px;padding-top:22px;padding-bottom:40px}
+.brand{font:800 19px Cinzel,serif;color:var(--gold2);text-decoration:none;text-shadow:0 2px 0 #000;grid-column:1/-1}
+.hero h1{font-size:clamp(48px,7.4vw,100px);letter-spacing:-.03em;color:#ffe9b0;text-shadow:0 4px 0 #000,0 0 50px #8a3aff;line-height:.95}
+.hero .lede{font-size:clamp(19px,2vw,23px);line-height:1.45;margin:18px 0 0;max-width:30ch;text-shadow:0 2px 0 #000}
+.when{font-size:17px;color:var(--soft);margin:22px 0 0}
+.play{text-align:center}
+.sm{position:relative;aspect-ratio:1440/1311;filter:drop-shadow(0 18px 26px #000b) drop-shadow(0 0 0 transparent);transition:filter .5s}
+.sm.lit{filter:drop-shadow(0 18px 26px #000b) drop-shadow(0 0 34px var(--rc))}
+.sm>*{position:absolute;pointer-events:none}
+.sm .base{inset:0;width:100%;height:100%}
+.bulb{background-size:100% 100%;mix-blend-mode:screen;opacity:.35;animation:chase 2.4s ease-in-out infinite}
+.bulb.b0{left:7.125%;top:11.325%;width:77.125%;height:84.146%;background-image:url(../../shop/bulb0.webp)}
+.bulb.b1{left:5.5%;top:11.325%;width:79.875%;height:84.214%;background-image:url(../../shop/bulb1.webp);animation-delay:-1.6s}
+.bulb.b2{left:7.812%;top:11.256%;width:75.812%;height:84.077%;background-image:url(../../shop/bulb2.webp);animation-delay:-.8s}
+.sm.go .bulb{animation-duration:.6s}.sm.go .b1{animation-delay:-.4s}.sm.go .b2{animation-delay:-.2s}
+@keyframes chase{0%,60%,100%{opacity:.12}20%,36%{opacity:1}}
+.reel{top:44.55%;width:24.93%;height:23.19%;border-radius:6%;overflow:hidden;background:linear-gradient(#140c08,#8d826c 35%,#e8dcc0 50%,#8d826c 65%,#140c08)}
+.reel.r0{left:17.5%}.reel.r1{left:48.33%}
+.reel i{position:absolute;left:50%;top:50%;height:84%;aspect-ratio:1;transform:translate(-50%,-50%);background:url(../../shop/symbols.webp) 0 100%/900% 200%}
+.reel.spin i{animation:roll .09s linear infinite;filter:blur(1.5px)}
+@keyframes roll{from{transform:translate(-50%,-120%)}to{transform:translate(-50%,20%)}}
+.res{min-height:1.6em;margin:10px 0 12px;font:800 22px Cinzel,serif;color:var(--rc);text-shadow:0 2px 0 #000}
+.note{font-size:15px;color:var(--soft);margin:10px 0 0}
+
+article{padding:54px 0 0}
+article h2{font-size:clamp(30px,4.4vw,44px);color:var(--gold2);margin:80px 0 18px;letter-spacing:-.015em}
+.first{font-size:23px;line-height:1.5}
+
+/* chests */
+.chests{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:26px 0 8px}
+.ch{position:relative;border:0;background:radial-gradient(closest-side,color-mix(in srgb,var(--rc) 0%,transparent),transparent);padding:0;cursor:pointer;aspect-ratio:1;border-radius:10px;transition:background .4s}
+.ch span{position:absolute;inset:0;background-size:1200% 100%;background-position:0 0;filter:drop-shadow(0 6px 6px #000a)}
+.ch:hover span{transform:translateY(-3px)}
+.ch.open{background:radial-gradient(closest-side,color-mix(in srgb,var(--rc) 45%,transparent),transparent)}
+.ch.open span{filter:drop-shadow(0 0 16px var(--rc)) drop-shadow(0 6px 6px #000a)}
+.ch b{position:absolute;left:0;right:0;bottom:-6px;font:800 clamp(10px,1.3vw,14px) Cinzel,serif;color:var(--rc);text-shadow:0 2px 0 #000;opacity:0;transition:opacity .3s}
+.ch.open b{opacity:1}
+.ch.shake span{animation:shake .12s linear infinite}
+@keyframes shake{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+.small{font-size:16px;color:var(--soft)}
+
+/* forge */
+.forge{display:grid;grid-template-columns:minmax(0,420px) 1fr;gap:10px 30px;align-items:center;margin:20px 0}
+.anv{--hc:#ff8a2a;position:relative;width:100%;aspect-ratio:1}
+.anv>*{position:absolute;pointer-events:none}
+.anv .base{inset:0;background:url(../../shop/anvil.webp) 0 0/100% 100%;-webkit-mask:linear-gradient(to top,transparent,#000 10%);mask:linear-gradient(to top,transparent,#000 10%)}
+.anv .glo{left:16%;top:30%;width:71%;height:52%;background:radial-gradient(closest-side,color-mix(in srgb,var(--hc) 90%,#fff),color-mix(in srgb,var(--hc) 40%,transparent) 40%,transparent);mix-blend-mode:screen;opacity:.85;transition:opacity .2s}
+.anv .ing{inset:0;background:color-mix(in srgb,var(--hc) 85%,#fff);-webkit-mask:url(../../shop/ingot.webp) 0 0/100% 100%;mask:url(../../shop/ingot.webp) 0 0/100% 100%;transition:background .4s}
+.anv .ing2{inset:0;background:url(../../shop/ingot.webp) 0 0/100% 100%;mix-blend-mode:multiply;opacity:.85}
+.anv .hmr{inset:0;background:url(../../shop/hammer.webp) 0 0/1000% 100%}
+.anv.hit .glo{opacity:1}
+.fl{font:800 20px Cinzel,serif;color:var(--hc);text-shadow:0 2px 0 #000;min-height:1.4em;margin:0}
+
+.end{margin-top:90px;padding:70px 0 60px;background:linear-gradient(#2a1440,#160a22);border-top:1px solid var(--line);text-align:center}.end h2{font-size:clamp(32px,5.4vw,56px);color:#ffe9b0;margin-bottom:14px}.end p{max-width:46ch;margin:0 auto 26px}
+.end .row{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;background:#0d0616}footer a{color:#c9b5d6}
+@media(max-width:800px){.hero .wide{grid-template-columns:1fr}.hero .lede{max-width:none}.play{max-width:520px;margin:0 auto;width:100%}}
+@media(max-width:700px){body{font-size:19px}article h2{margin-top:62px}.chests{grid-template-columns:repeat(4,1fr);gap:4px 6px}.ch b{bottom:-4px}.forge{grid-template-columns:1fr}.anv{max-width:380px;margin:0 auto}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.bulb{opacity:.7}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wide">
+  <a class="brand" href="../../">MediaMinded Quest</a>
+  <div>
+    <h1>The Shop,<br>in 3D</h1>
+    <p class="lede">The slot machine, the loot chests and the Forge are rebuilt as real 3D renders. Same odds, same prizes, a lot more shine.</p>
+    <p class="when">Patch 2.2 · <time datetime="2026-12-15">December 15, 2026</time> · <a href="../../updates/#v2-2">Patch notes</a></p>
+  </div>
+  <div class="play">
+    <div class="sm" id="sm"><img class="base" src="../../shop/machine.webp" alt="The Gilded Gamble, a brass and red slot machine with two reels" width="1440" height="1311">
+      <span class="bulb b0"></span><span class="bulb b1"></span><span class="bulb b2"></span>
+      <span class="reel r0"><i></i></span><span class="reel r1"><i></i></span></div>
+    <p class="res" id="res" aria-live="polite"></p>
+    <button class="btn" type="button" id="pull">Pull the lever</button>
+    <p class="note">Just for show: this spin costs no gold and gives no gear.</p>
+  </div>
+</div></header>
+
+<article>
+<div class="col">
+  <p class="first">Until today the Shop was drawn flat. Now every piece of it is a 3D model, lit and rendered, and it moves the way the real thing would.</p>
+
+  <h2>The Gilded Gamble</h2>
+  <p>The slot machine is a brass-and-red cabinet with two reels that really roll. The ring of bulbs chases faster while you spin, and you can pull the lever instead of pressing a button.</p>
+  <p>When the reels stop, the machine’s light glows in the color of what you won, from grey for common to blood red for mystique. Try it at the top of this page.</p>
+
+  <h2>A chest for every rarity</h2>
+  <p>Each rarity has its own chest, from a plain wooden box for common to a spiked black one for mystique. In the Shop, every hit loosens the lid a little more, until it swings open, light pours out and your gear rises up. Tap one to open it.</p>
+</div>
+<div class="wide"><div class="chests" id="chests"></div></div>
+<div class="col">
+  <p class="small">Tap an open chest to close it again.</p>
+
+  <h2>The Forge</h2>
+  <div class="forge">
+    <div class="anv" id="anv"><span class="base"></span><span class="glo"></span><span class="ing"></span><span class="ing2"></span><span class="hmr"></span></div>
+    <div><p>Three pieces of the same rarity go onto a steel anvil on an old stump and melt into one glowing bar. The hammer comes down three times, and on the last strike the metal takes on the color of its new rarity.</p><p class="fl" id="fl" aria-live="polite"></p></div>
+  </div>
+
+  <h2>What stayed the same</h2>
+  <p>Only the look changed. The odds, the prices, the free daily spin and the Forge’s rules are exactly what they were.</p>
+</div>
+</article>
+
+<section class="end"><div class="col"><h2>Go see it for yourself</h2><p>Your free spin is waiting in the Shop, and so is the Forge.</p><div class="row"><a class="btn" href="../../#shop">Go to the Shop</a><a class="btn dark" href="../../updates/">All patch notes</a></div></div></section>
+<footer><div class="col">The machine, chests and Forge were modeled and rendered for MediaMinded Quest. Gear symbols made from icons by Lorc, Delapouite and Irongamer on <a href="https://game-icons.net">game-icons.net</a> (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>).</div></footer>
+
+<script>
+(() => {
+const $ = s => document.getElementById(s), calm = matchMedia('(prefers-reduced-motion:reduce)').matches, wait = ms => new Promise(r => setTimeout(r, calm ? 0 : ms));
+// the Shop's rarities, colors and spin odds
+const R = [['common', 'Common', '#d0d0d0', 45], ['uncommon', 'Uncommon', '#1eff00', 27], ['rare', 'Rare', '#2f8dff', 15], ['epic', 'Epic', '#b65cff', 8], ['legendary', 'Legendary', '#ff8000', 3.5], ['radiant', 'Radiant', '#ffffff', 1.2], ['mystique', 'Mystique', '#ff2a2a', .3]];
+const gem = (el, i) => { el.style.backgroundPosition = `${i * 12.5}% 100%`; };   // row 2 of symbols.webp holds the seven gems, common first
+
+// ---------- the slot machine ----------
+const sm = $('sm'), reels = [...sm.querySelectorAll('.reel')], icons = reels.map(r => r.querySelector('i'));
+icons.forEach(i => gem(i, 4));
+$('pull').onclick = async () => {
+  const b = $('pull'); b.disabled = true; $('res').textContent = ''; sm.classList.remove('lit'); sm.classList.add('go');
+  let x = Math.random() * 100, k = 0; while (x > R[k][3] && k < 6) x -= R[k++][3];
+  const turn = setInterval(() => icons.forEach((i, n) => { if (reels[n].classList.contains('spin')) gem(i, Math.floor(Math.random() * 7)); }), 80);
+  reels.forEach(r => r.classList.add('spin'));
+  for (const [n, r] of reels.entries()) { await wait(n ? 600 : 1000); r.classList.remove('spin'); gem(icons[n], k); }
+  clearInterval(turn); sm.classList.remove('go');
+  sm.style.setProperty('--rc', R[k][2]); $('res').style.setProperty('--rc', R[k][2]); sm.classList.add('lit'); $('res').textContent = R[k][1] + '!';
+  b.disabled = false; b.textContent = 'Pull again';
+};
+
+// ---------- the chests: 12 frames each, 0 closed, 1-3 loosening, 4-11 swinging open ----------
+const CHN = 12;
+$('chests').innerHTML = R.map(([r, n, c]) => `<button class="ch" type="button" style="--rc:${c}" aria-label="Open the ${n.toLowerCase()} chest"><span style="background-image:url(../../shop/chest_${r}.webp)"></span><b>${n}</b></button>`).join('');
+const frame = (s, f) => { s.style.backgroundPosition = `${f / (CHN - 1) * 100}% 0`; };
+$('chests').addEventListener('click', async e => {
+  const b = e.target.closest('.ch'); if (!b || b.dataset.busy) return; const s = b.firstElementChild;
+  if (b.classList.contains('open')) { b.classList.remove('open'); frame(s, 0); b.setAttribute('aria-label', b.getAttribute('aria-label').replace('Close', 'Open')); return; }
+  b.dataset.busy = 1;
+  if (!calm) { b.classList.add('shake'); for (const f of [1, 2, 3]) { frame(s, f); await wait(170); } b.classList.remove('shake'); for (let f = 4; f < CHN; f++) { frame(s, f); await wait(45); } }
+  frame(s, CHN - 1); b.classList.add('open'); b.setAttribute('aria-label', b.getAttribute('aria-label').replace('Open', 'Close')); delete b.dataset.busy;
+});
+
+// ---------- the Forge: three strikes, then the bar takes the next rarity's color ----------
+const anv = $('anv'), hmr = anv.querySelector('.hmr'), hf = f => { hmr.style.backgroundPosition = `${f / 9 * 100}% 0`; };
+let seen = false; new IntersectionObserver(e => { seen = e[0].isIntersecting; }).observe(anv);
+async function forge() {
+  for (let k = 1; ; k = k % 4 + 1) {   // k is the rarity made: uncommon up to legendary, where the Forge stops
+    while (!seen) await wait(400);
+    anv.style.setProperty('--hc', '#ff8a2a'); $('fl').textContent = ''; await wait(900);
+    for (let s = 0; s < 3; s++) {
+      for (let f = 0; f <= 9; f++) { hf(f); await wait(f < 6 ? 34 : 22); }
+      anv.classList.add('hit'); if (s === 2) { anv.style.setProperty('--hc', R[k][2]); $('fl').style.setProperty('--hc', R[k][2]); $('fl').textContent = `Three ${R[k - 1][1].toLowerCase()} pieces become one ${R[k][1].toLowerCase()}`; }
+      await wait(120); anv.classList.remove('hit');
+      for (let f = 9; f >= 0; f--) { hf(f); await wait(40); }
+      await wait(260);
+    }
+    await wait(2600);
+  }
+}
+if (calm) { hf(9); anv.style.setProperty('--hc', R[4][2]); } else forge();
+})();
+</script>
+</body>
+</html>

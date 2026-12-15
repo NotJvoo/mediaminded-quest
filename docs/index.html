@@ -76,6 +76,7 @@ nav.tabs a.pinged{position:relative}
 main{padding-block:24px 60px}
 .h1{font-size:clamp(30px,4.4vw,46px);font-weight:800;color:var(--gold2);text-shadow:0 2px 0 #000}
 .sub{color:#e0cca0;margin:6px 0 20px;max-width:64ch}
+.qhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}.updl{font:700 16px Cinzel,serif;color:var(--gold2,#f3cf6e)}
 .news{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin:18px 0;padding:10px 18px;border-radius:8px;border:1px solid #8a5ad0;background:linear-gradient(90deg,#3a1b5c,#1f1030)}.news a{font:800 18px Cinzel,serif}.news span{flex:1 1 260px;color:#e0d2f2}
 .expframe{display:block;width:100%;min-height:480px;margin-top:18px;border:0;background:transparent}
 /* quest log */
@@ -755,8 +756,14 @@ function qStatus(q) {
   if (done >= n) return { mk: '?', cls: '', label: 'Ready to turn in · ' + dur(leftMs(q)) };
   return { mk: '!', cls: '', label: (q.status === 'rejected' ? 'Sent back' : `${done} / ${n} objectives`) + ' · ' + dur(leftMs(q)) };
 }
-const NEWS = { id: 'raids', href: 'news/raids/', t: 'New: raids are here', d: 'Team up against Quotagor, every day at 7:30 am and 9 pm Eastern.' };
-const newsBar = () => ls.get('mmq-news', '') === NEWS.id ? '' : `<div class="news"><a href="${NEWS.href}" data-news>${NEWS.t}</a><span>${NEWS.d}</span><button class="link" type="button" data-newsx>Dismiss</button></div>`;
+// the strip above the Quest Log shows the newest patch from updates/updates.json, until it's read or dismissed
+let NEWS = null;
+fetch('updates/updates.json', { cache: 'no-cache' }).then(r => r.json()).then(d => {
+  const u = d[0], big = u.big && u.post;
+  NEWS = { id: 'v' + u.v, href: big ? u.post.slice(1) : 'updates/#v' + u.v.replace(/\./g, '-'), t: big ? 'New: ' + u.title : 'Patch ' + u.v + ': ' + u.title, d: u.summary };
+  const n = document.getElementById('newsbar'); if (n) n.outerHTML = newsBar();
+}).catch(() => {});
+const newsBar = () => !NEWS ? '<div id="newsbar"></div>' : ls.get('mmq-news', '') === NEWS.id ? '' : `<div class="news"><a href="${esc(NEWS.href)}" data-news>${esc(NEWS.t)}</a><span>${esc(NEWS.d)}</span><button class="link" type="button" data-newsx>Dismiss</button></div>`;
 function viewQuests() {
   const me = S.me.id, adm = isAdmin(), on = q => q.active;
   const groups = [
@@ -770,11 +777,11 @@ function viewQuests() {
     ['Hidden (inactive)', adm ? S.quests.filter(q => !q.active) : []],
   ].filter(g => g[1].length);
   const flat = groups.flatMap(g => g[1]);
-  if (!flat.length) return newsBar() + `<h1 class="h1">Quest Log</h1><p class="sub">No quests yet. ${adm ? 'Post the first one from the Guild Hall.' : 'The Guildmaster hasn’t posted any quests for you yet.'}</p>`;
+  if (!flat.length) return newsBar() + `<div class="qhead"><h1 class="h1">Quest Log</h1><a class="updl" href="updates/">Patch notes</a></div><p class="sub">No quests yet. ${adm ? 'Post the first one from the Guild Hall.' : 'The Guildmaster hasn’t posted any quests for you yet.'}</p>`;
   if (!flat.some(q => q.id === selQ)) selQ = flat[0].id;
   const list = groups.map(([t, qs]) => `<div class="qgrp"><h3>${esc(t)}</h3>${qs.map(q => { const s = qStatus(q);
     return `<button class="qi ${q.id === selQ ? 'on' : ''}" data-q="${q.id}" type="button"><span class="mk ${s.cls}">${s.mk}</span><span><span class="t">${esc(q.title)}</span><br><span class="s">${esc(s.label)}${q.elite ? ' · Elite' : ''}</span></span></button>`; }).join('')}</div>`).join('');
-  return newsBar() + `<h1 class="h1">Quest Log</h1><p class="sub">${adm ? 'See who has claimed what and how long they have left. Heroes claim quests; you approve the turn-ins.' : 'Claim a quest to make it yours. You have a set time to finish and turn it in, or it goes back on the board for someone else. XP lands when the Guildmaster approves it.'}</p>
+  return newsBar() + `<div class="qhead"><h1 class="h1">Quest Log</h1><a class="updl" href="updates/">Patch notes</a></div><p class="sub">${adm ? 'See who has claimed what and how long they have left. Heroes claim quests; you approve the turn-ins.' : 'Claim a quest to make it yours. You have a set time to finish and turn it in, or it goes back on the board for someone else. XP lands when the Guildmaster approves it.'}</p>
     <div class="log"><div class="qlist">${list}</div>${questDetail(S.quests.find(q => q.id === selQ))}</div>`;
 }
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // phones open claude.ai, which hands off to the Claude app when it's installed
@@ -1431,8 +1438,8 @@ document.addEventListener('click', async e => {
   if (d.sell) {
     if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = `Sure? Sell for ${d.price}g`; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = `Sell for ${d.price}g`; } }, 4000); return; }
     t.disabled = true; try { const j = await api('POST', `/gear/${d.sell}/sell`); toast(`Sold for ${j.gold} gold`); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
-  if ('news' in t.dataset) { ls.set('mmq-news', NEWS.id); return; }
-  if ('newsx' in t.dataset) { ls.set('mmq-news', NEWS.id); t.closest('.news').remove(); return; }
+  if ('news' in t.dataset) { if (NEWS) ls.set('mmq-news', NEWS.id); return; }
+  if ('newsx' in t.dataset) { if (NEWS) ls.set('mmq-news', NEWS.id); t.closest('.news').remove(); return; }
   if (t.id === 'snd') { sound = !sound; ls.set('mmq-sound', sound); render(); if (sound) chime(); return; }
   if (t.id === 'bell') { try { await Notification.requestPermission(); } catch (err) {} render(); if (Notification.permission === 'granted') toast('Desktop alerts are on'); return; }
   if (d.claim) { t.disabled = true; try { await api('POST', `/quests/${d.claim}/claim`); chime(true); selQ = +d.claim; toast('Quest claimed. The clock is ticking!'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; await load(true); } return; }

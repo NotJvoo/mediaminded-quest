@@ -1,0 +1,110 @@
+[
+  {
+    "v": "2.3", "date": "2026-12-15", "title": "Take a quest to Claude or Codex",
+    "summary": "Every quest can start a new Claude or Codex chat with the quest already typed in. And every change now gets written up here.",
+    "new": [
+      "An Open in Claude button on every quest. It starts a new chat in the Claude app with the quest's problem, what done means and the example link already typed in.",
+      "An Open in Codex button next to it does the same in the Codex app.",
+      "A Use claude.ai link for anyone without the Claude app. On phones, the buttons open Claude and Codex on the web.",
+      "Both buttons also copy the quest, in case the chat opens empty.",
+      "These patch notes. Every update to the guild is listed here, and big ones get their own story."
+    ]
+  },
+  {
+    "v": "2.2", "date": "2026-12-15", "title": "The Shop in 3D", "big": true,
+    "post": "/news/3d-shop/", "image": "/news/3d-shop/card.jpg",
+    "summary": "The slot machine, the loot chests and the Forge are rebuilt as real 3D renders.",
+    "new": [
+      "The Gilded Gamble: a 3D slot machine with rolling reels, chasing bulbs and a lever to pull. Its light glows in the color of what you won.",
+      "3D loot chests with a different finish for every rarity. Every hit loosens the lid until it bursts open and your gear rises out.",
+      "The Forge in 3D: a steel anvil, a real hammer and molten metal that takes on the new rarity's color on the last strike."
+    ],
+    "changed": [
+      "The odds table in the Shop shows each rarity's gem.",
+      "The odds and prizes are exactly the same as before."
+    ],
+    "fixed": [
+      "The RADIANT!!! win message showed as dark, hard-to-read text.",
+      "With reduced motion turned on, a new piece of gear's stats didn't show after opening a chest."
+    ]
+  },
+  {
+    "v": "2.1", "date": "2026-12-14", "title": "The Forge",
+    "summary": "Three pieces of one rarity become one piece of the next.",
+    "new": [
+      "The Forge in the Shop: melt down three pieces of gear of the same rarity into one piece of the next rarity, all the way up to legendary."
+    ]
+  },
+  {
+    "v": "2.0", "date": "2026-12-14", "title": "Raids", "big": true,
+    "post": "/news/raids/", "image": "/news/raids/card.jpg",
+    "summary": "Quotagor, the End of Quarter: a co-op raid boss for two to five heroes, twice a day.",
+    "new": [
+      "Co-op raids: two to five heroes against Quotagor, the End of Quarter.",
+      "The gate opens every day at 7:30 am and 9 pm Eastern, for 30 minutes.",
+      "Two attempts and one win a day. You can only join while the gate is open.",
+      "Raid loot: everyone who fought gets a piece of gear. Rare is the lowest he drops, and a cleaner fight gives better odds.",
+      "A Raid tab next to Expedition."
+    ],
+    "changed": [
+      "The free daily Shop spin now resets at midnight Eastern."
+    ]
+  },
+  {
+    "v": "1.3", "date": "2026-12-14", "title": "The Sunken Archive",
+    "summary": "A second Expedition map with new monsters and a new boss.",
+    "new": [
+      "Expedition Map 2, The Sunken Archive, with new monsters and a new boss: Ny'thraal, the Endless Meeting.",
+      "Map 2 unlocks after your first win against Vorrak.",
+      "A run on Map 2 pays up to 400 gold."
+    ],
+    "changed": [
+      "New quests pay 100 gold by default, and elite quests 200."
+    ],
+    "fixed": [
+      "The Guildmaster's edits to a quest sometimes didn't save."
+    ]
+  },
+  {
+    "v": "1.2", "date": "2026-12-09", "title": "The Shop opens",
+    "summary": "Spin for gear loot boxes, with a free spin every day.",
+    "new": [
+      "The Shop: spend gold to spin for gear loot boxes.",
+      "A free spin every day for every hero.",
+      "A red dot on the Shop tab until you've used your free spin.",
+      "The Guildmaster can spin too."
+    ]
+  },
+  {
+    "v": "1.1", "date": "2026-12-09", "title": "Expedition",
+    "summary": "A pixel-art auto-battler where your own hero fights through a dungeon.",
+    "new": [
+      "Expedition: a pixel-art auto-battler where your hero fights through a dungeon on their own while you fire their abilities.",
+      "Animated monsters, a boss, and animated heroes for all 10 classes.",
+      "Every ability has its own battle effect.",
+      "Beat the boss to bank the gold you picked up on the run.",
+      "Your animated hero appears on the Hero page and in the top bar.",
+      "The Skill Tree shows what every skill does in battle."
+    ],
+    "changed": [
+      "The Guildmaster can edit and assign quests after posting them."
+    ],
+    "fixed": [
+      "Melee abilities never landed, so Charge didn't stun or interrupt.",
+      "Skill Tree cards were laid out wrong."
+    ]
+  },
+  {
+    "v": "1.0", "date": "2026-12-09", "title": "The guild opens",
+    "summary": "MediaMinded Quest goes live at mediaminded.quest.",
+    "new": [
+      "The Quest Log: claim a quest and you have 6 hours to finish it and turn it in.",
+      "Ten classes, XP and levels, and a Leaderboard.",
+      "Desktop alerts when a quest comes up for grabs.",
+      "Class skill trees: choose one of three abilities at level 1, another at level 5 and another at level 10.",
+      "A Hero page with your Skill Tree and Achievements.",
+      "A Rewards tab with a reward for every level.",
+      "The Guild Hall for the Guildmaster, who sets every hero's PIN."
+    ]
+  }
+]

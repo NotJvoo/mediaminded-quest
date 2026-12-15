@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Patch notes · MediaMinded Quest</title>
+<meta name="description" content="Every change to MediaMinded Quest, newest first. Big updates get their own story.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Patch notes · MediaMinded Quest">
+<meta property="og:description" content="Every change to MediaMinded Quest, newest first.">
+<meta property="og:url" content="https://mediaminded.quest/updates/">
+<meta property="og:image" content="https://mediaminded.quest/news/3d-shop/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a0b2a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%232a1a0e' stroke='%23d6a640' stroke-width='5'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='40' font-weight='900' fill='%23ffd21f' font-family='Georgia'%3E!%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--parch:#f0e2bf;--soft:#c9b5d6;--gold:#d6a640;--gold2:#f3cf6e;--vio:#b58cff;--line:#5a3a7a;--new:#7fd65a;--chg:#f3cf6e;--fix:#ff8a6b}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:linear-gradient(#1b0f1c,#120a18 1400px);color:var(--parch);font:19px/1.55 Alegreya,Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
+p{margin:0 0 1em}a{color:var(--gold2);text-underline-offset:3px}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffd21f;outline-offset:3px}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font:800 16px Cinzel,serif;min-height:46px;padding:8px 22px;border-radius:6px;cursor:pointer;text-decoration:none;color:#2a1405;background:linear-gradient(#ffe48a,#d6a640 55%,#a77a20);border:2px solid #000;box-shadow:0 0 0 1px var(--gold2),0 4px 0 #000;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:translateY(3px);box-shadow:0 0 0 1px var(--gold2),0 1px 0 #000}
+
+/* header */
+.head{background:radial-gradient(ellipse at 70% 0,#4a1f6e,#1a0b2a 60%);border-bottom:1px solid var(--line);padding:22px 0 40px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:clamp(26px,5vh,48px)}
+.brand{font:800 19px Cinzel,serif;color:var(--gold2);text-decoration:none;text-shadow:0 2px 0 #000}
+.back{font-size:16px;color:var(--soft)}
+.head h1{font-size:clamp(44px,7vw,84px);letter-spacing:-.02em;color:#ffe9b0;text-shadow:0 4px 0 #000,0 0 40px #8a3aff}
+.head .lede{font-size:clamp(19px,2vw,22px);color:#e6d8f2;max-width:44ch;margin:14px 0 0}
+
+/* the banner for the newest big update */
+.feat{position:relative;display:block;margin:34px 0 0;border-radius:12px;overflow:hidden;border:2px solid #000;box-shadow:0 0 0 1px var(--gold),0 18px 40px #000a;text-decoration:none;color:var(--parch);background:radial-gradient(ellipse at 75% 50%,#3a1a5c,#140a20 70%);min-height:clamp(340px,40vw,430px);width:100%}
+.feat img{position:absolute;top:0;right:0;width:62%;height:100%;object-fit:cover;object-position:50% 50%;-webkit-mask:linear-gradient(90deg,transparent,#000 28%);mask:linear-gradient(90deg,transparent,#000 28%);transition:transform .6s}
+.feat:hover img{transform:scale(1.03)}
+.feat .ov{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:clamp(20px,4vw,40px);gap:10px;max-width:100%}
+.feat .ov>*{max-width:min(420px,46%)}
+.kick{font:800 13px Cinzel,serif;letter-spacing:.08em;text-transform:uppercase;color:#ffd21f}
+.feat h2{font-size:clamp(30px,5vw,56px);color:#ffe9b0;text-shadow:0 3px 0 #000}
+.feat p{margin:0;text-shadow:0 2px 6px #000}
+.feat .btn{align-self:flex-start;margin-top:6px}
+
+/* filters */
+.filt{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:44px 0 10px}
+.filt span{font-size:16px;color:var(--soft);margin-right:4px}
+.chip{border:1px solid var(--line);background:#1f1030;border-radius:999px;padding:6px 16px;font:700 16px Alegreya,serif;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--gold2);color:#2a1405;border-color:#000}
+.chip:hover{border-color:var(--gold)}
+
+/* the log */
+.log{list-style:none;margin:0;padding:0 0 60px;position:relative}
+.log::before{content:"";position:absolute;left:131px;top:30px;bottom:60px;width:2px;background:linear-gradient(var(--line),#2a1a3a)}
+.p{display:grid;grid-template-columns:110px 1fr;gap:0 42px;padding:30px 0;position:relative}
+.p::before{content:"";position:absolute;left:124px;top:40px;width:16px;height:16px;border-radius:50%;background:#2a1440;border:2px solid var(--vio)}
+.p.big::before{background:#ffd21f;border-color:#000;box-shadow:0 0 0 2px var(--gold),0 0 18px #ffd21f88;width:18px;height:18px;left:123px}
+.meta{text-align:right;padding-top:4px}
+.ver{display:block;font:800 17px Cinzel,serif;color:var(--gold2);text-decoration:none}
+.ver:hover{text-decoration:underline}
+.meta time{font-size:15px;color:var(--soft)}
+.card{background:linear-gradient(#24123a,#1a0d2a);border:1px solid #3d2750;border-radius:10px;padding:22px 26px 10px}
+.p.big .card{border:2px solid #000;box-shadow:0 0 0 1px var(--gold)}
+.card h2{font-size:clamp(24px,3.2vw,32px);color:#ffe9b0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.fresh{font:800 12px Cinzel,serif;letter-spacing:.06em;text-transform:uppercase;background:#ffd21f;color:#2a1405;border-radius:4px;padding:3px 8px}
+.sum{color:#e6d8f2;margin:8px 0 14px}
+.story{display:flex;align-items:center;gap:16px;margin:0 0 18px;padding:10px;border-radius:8px;background:#12081c;border:1px solid var(--gold);text-decoration:none;color:var(--parch)}
+.story img{width:150px;height:auto;aspect-ratio:1200/630;object-fit:cover;border-radius:5px;flex:none}
+.story b{display:block;font:800 18px Cinzel,serif;color:var(--gold2)}.story small{font-size:15px;color:var(--soft)}
+.story:hover{background:#1f0f30}
+.k{display:flex;align-items:center;gap:10px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;margin:16px 0 4px}
+.k::before{content:"";width:10px;height:10px;border-radius:2px;background:currentColor;transform:rotate(45deg)}
+.k.new{color:var(--new)}.k.changed{color:var(--chg)}.k.fixed{color:var(--fix)}
+.card ul{margin:0 0 10px;padding:0 0 0 22px}.card li{margin:6px 0}.card li::marker{color:#6c4a8a}
+.none{color:var(--soft);font-style:italic;padding:20px 0}
+footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;background:#0d0616;border-top:1px solid var(--line)}footer a{color:#c9b5d6}
+
+@media(max-width:700px){
+  body{font-size:18px}
+  .feat{min-height:0;display:flex;flex-direction:column}.feat img{position:static;width:100%;height:auto;aspect-ratio:1200/630;-webkit-mask:linear-gradient(transparent,#000 0);mask:none}
+  .feat .ov{position:static;padding:4px 20px 22px}.feat .ov>*{max-width:100%}
+  .log::before{left:7px}.p{grid-template-columns:1fr;padding:22px 0 22px 30px}.p::before{left:0;top:28px}.p.big::before{left:-1px}
+  .meta{text-align:left;display:flex;gap:10px;align-items:baseline;margin-bottom:8px;padding:0}
+  .card{padding:18px 16px 6px}.story img{width:96px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="head"><div class="wrap">
+  <div class="bar"><a class="brand" href="/">MediaMinded Quest</a><a class="back" href="/">Back to the guild</a></div>
+  <h1>Patch notes</h1>
+  <p class="lede">Every change to the guild, newest first. Big updates get their own story.</p>
+  <div id="feat"></div>
+</div></header>
+
+<main class="wrap">
+  <div class="filt" role="group" aria-label="Show"><span>Show</span>
+    <button class="chip" type="button" data-f="all" aria-pressed="true">Everything</button>
+    <button class="chip" type="button" data-f="new" aria-pressed="false">New</button>
+    <button class="chip" type="button" data-f="changed" aria-pressed="false">Changes</button>
+    <button class="chip" type="button" data-f="fixed" aria-pressed="false">Fixes</button>
+    <button class="chip" type="button" data-f="big" aria-pressed="false">Big updates</button>
+  </div>
+  <ol class="log" id="log"><li class="none">Loading the patch notes…</li></ol>
+</main>
+<footer><div class="wrap"><a href="/">Back to the guild</a></div></footer>
+
+<script>
+(() => {
+const $ = s => document.getElementById(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const day = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const vnum = v => v.split('.').reduce((a, n) => a * 1000 + +n, 0);
+const anchor = v => 'v' + v.replace(/\./g, '-');
+const KINDS = [['new', 'New'], ['changed', 'Changes'], ['fixed', 'Fixes']];
+let ALL = [], filter = 'all';
+
+// "New" tags mark patches newer than the last one this browser saw here
+const seenKey = 'mmq-upd-seen';
+let seen = ''; try { seen = localStorage.getItem(seenKey) || ''; } catch {}
+
+function feat() {
+  const f = ALL.find(u => u.big && u.post);
+  $('feat').innerHTML = f ? `<a class="feat" href="${esc(f.post)}"><img src="${esc(f.image)}" alt="" width="1200" height="630"><span class="ov"><span class="kick">Big update · Patch ${esc(f.v)} · ${day(f.date)}</span><h2>${esc(f.title)}</h2><p>${esc(f.summary)}</p><span class="btn">Read the story</span></span></a>` : '';
+  return f;
+}
+function draw() {
+  const top = ALL.find(u => u.big && u.post);
+  const rows = ALL.filter(u => filter === 'all' || (filter === 'big' ? u.big : (u[filter] || []).length)).map(u => {
+    const kinds = KINDS.filter(([k]) => (filter === 'all' || filter === 'big' || filter === k) && (u[k] || []).length);
+    const fresh = seen && vnum(u.v) > vnum(seen);
+    return `<li class="p${u.big ? ' big' : ''}" id="${anchor(u.v)}">
+      <div class="meta"><a class="ver" href="#${anchor(u.v)}">Patch ${esc(u.v)}</a><time datetime="${esc(u.date)}">${day(u.date)}</time></div>
+      <div class="card"><h2>${esc(u.title)}${fresh ? '<span class="fresh">New since your last visit</span>' : ''}</h2><p class="sum">${esc(u.summary)}</p>
+        ${u.post && u !== top ? `<a class="story" href="${esc(u.post)}">${u.image ? `<img src="${esc(u.image)}" alt="" width="1200" height="630" loading="lazy">` : ''}<span><b>Read the story</b><small>Big update: ${esc(u.title)}</small></span></a>` : ''}
+        ${kinds.map(([k, label]) => `<h3 class="k ${k}">${label}</h3><ul>${u[k].map(t => `<li>${esc(t)}</li>`).join('')}</ul>`).join('')}
+      </div></li>`;
+  });
+  $('log').innerHTML = rows.join('') || '<li class="none">Nothing like that yet.</li>';
+}
+document.querySelector('.filt').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return; filter = b.dataset.f;
+  document.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', c === b));
+  draw();
+});
+fetch('updates.json', { cache: 'no-cache' }).then(r => r.json()).then(d => {
+  ALL = d.sort((a, b) => vnum(b.v) - vnum(a.v)); feat(); draw();
+  try { localStorage.setItem(seenKey, ALL[0].v); } catch {}
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+}).catch(() => { $('log').innerHTML = '<li class="none">The patch notes didn’t load. Refresh the page to try again.</li>'; });
+})();
+</script>
+</body>
+</html>
