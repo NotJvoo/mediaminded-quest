@@ -778,6 +778,8 @@ function viewQuests() {
 }
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // phones open claude.ai, which hands off to the Claude app when it's installed
 const claudeText = q => [q.title, q.notes || q.flavor, q.objectives.length ? 'Done when:\n' + q.objectives.map(o => '- ' + o).join('\n') : '', q.link_url ? 'Example: ' + (q.link_label ? q.link_label + ' ' : '') + q.link_url : '', q.code || ''].filter(Boolean).join('\n\n');
+const claudeQ = q => encodeURIComponent(claudeText(q).slice(0, 2800));   // the app takes only ?q= on claude://claude.ai/new; kept short so no app or browser trims it
+const claudeWeb = q => 'https://claude.ai/new?q=' + claudeQ(q);
 function questDetail(q) {
   const s = qStatus(q), me = S.me.id, n = q.objectives.length, done = q.checked.filter(Boolean).length;
   const mine = q.claimed_by === me, adm = isAdmin();
@@ -810,8 +812,8 @@ function questDetail(q) {
       <h3>${q.claimed_by ? (q.status === 'complete' ? 'Completed by' : 'Claimed by') : 'Who can claim it'}</h3><div class="party">${who ? `<span class="pm">${por(who, 34)}${esc(who.name)}</span>` : allowed.length ? allowed.map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') : '<span class="empty" style="padding:0">Any hero in the guild</span>'}</div>
     </div><div>
       ${q.notes || q.link_url ? `<h3>Field notes</h3>${paras(q.notes)}${q.link_url ? `<p><a href="${esc(q.link_url)}" target="_blank" rel="noopener">${esc(q.link_label || q.link_url)}</a></p>` : ''}` : ''}
-      <div class="askc"><a class="btn sm claude" href="${TOUCH ? 'https://claude.ai/new' : 'claude://'}" ${TOUCH ? 'target="_blank" rel="noopener"' : ''} data-claude="${q.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Open in Claude</a>
-        <small>Copies this quest so you can paste it in${TOUCH ? '' : '. No Claude app? <a href="https://claude.ai/new" target="_blank" rel="noopener" data-claude="' + q.id + '">Use claude.ai</a>'}</small></div>
+      <div class="askc"><a class="btn sm claude" href="${TOUCH ? claudeWeb(q) : 'claude://claude.ai/new?q=' + claudeQ(q)}" ${TOUCH ? 'target="_blank" rel="noopener"' : ''} data-claude="${q.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Open in Claude</a>
+        <small>Starts a new chat with this quest filled in${TOUCH ? '' : '. No Claude app? <a href="' + claudeWeb(q) + '" target="_blank" rel="noopener" data-claude="' + q.id + '">Use claude.ai</a>'}</small></div>
       ${q.code ? `<div class="code"><pre id="code-${q.id}">${esc(q.code)}</pre><button class="btn sm" data-copy="code-${q.id}" type="button">Copy</button></div>` : ''}
       <h3>Rewards</h3>
       <div class="rew"><div class="item"><div class="ico xp">XP</div><span>${fmt(q.xp)} experience</span></div>
@@ -1417,7 +1419,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return;
   const d = t.dataset;
   if ('dismiss' in d) t.closest('.note')?.remove();
-  if (d.claude) { const q = S.quests.find(x => x.id === +d.claude); if (q) navigator.clipboard.writeText(claudeText(q)).then(() => toast('Quest copied. Paste it into Claude.'), () => toast('Opening Claude. Copy the quest text by hand if it is not there.')); return; }   // the link itself opens Claude
+  if (d.claude) { const q = S.quests.find(x => x.id === +d.claude); if (q) navigator.clipboard.writeText(claudeText(q)).then(() => toast('Opening a new Claude chat. The quest is copied too, in case it is not filled in.'), () => toast('Opening Claude. Copy the quest text by hand if it is not there.')); return; }   // the link itself opens Claude
   if (t.id === 'spin-free' || t.id === 'spin' || t.id === 'lever') { doSpin(t.id === 'spin-free' || (t.id === 'lever' && freeReady())); return; }
   if (d.openbox) { const g = myGear().find(x => x.id == d.openbox); if (g) openBox(g); return; }
   if (d.melt) { forgePick(d.melt); return; }
