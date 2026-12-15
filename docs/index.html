@@ -112,7 +112,8 @@ main{padding-block:24px 60px}
 pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;border:2px solid #000;box-shadow:0 0 0 1px var(--gold);padding:14px;font:14px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .askc{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:14px 0 4px}
 .btn.claude{display:inline-flex;align-items:center;gap:8px;text-decoration:none;background:linear-gradient(#f2a37e,#d97757 55%,#b35a3c);color:#2a1006;border-color:#2a1006}
-.btn.claude svg{width:18px;height:18px;fill:currentColor}
+.btn.claude svg,.btn.codex svg{width:18px;height:18px;fill:currentColor}
+.btn.codex{display:inline-flex;align-items:center;gap:8px;text-decoration:none;background:linear-gradient(#4a4f5c,#23262e 55%,#111317);color:#f4f6fb;border-color:#000}
 .askc small{color:#6b4a24;font-size:13.5px}.askc small a{color:inherit}
 .code{position:relative}
 .code .btn{position:absolute;top:8px;right:8px}
@@ -778,7 +779,7 @@ function viewQuests() {
 }
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // phones open claude.ai, which hands off to the Claude app when it's installed
 const claudeText = q => [q.title, q.notes || q.flavor, q.objectives.length ? 'Done when:\n' + q.objectives.map(o => '- ' + o).join('\n') : '', q.link_url ? 'Example: ' + (q.link_label ? q.link_label + ' ' : '') + q.link_url : '', q.code || ''].filter(Boolean).join('\n\n');
-const claudeQ = q => encodeURIComponent(claudeText(q).slice(0, 2800));   // the app takes only ?q= on claude://claude.ai/new; kept short so no app or browser trims it
+const claudeQ = q => encodeURIComponent(claudeText(q).slice(0, 2800));   // Claude takes only ?q= on claude://claude.ai/new, Codex takes ?prompt= on codex://threads/new; kept short so no app or browser trims it
 const claudeWeb = q => 'https://claude.ai/new?q=' + claudeQ(q);
 function questDetail(q) {
   const s = qStatus(q), me = S.me.id, n = q.objectives.length, done = q.checked.filter(Boolean).length;
@@ -813,7 +814,8 @@ function questDetail(q) {
     </div><div>
       ${q.notes || q.link_url ? `<h3>Field notes</h3>${paras(q.notes)}${q.link_url ? `<p><a href="${esc(q.link_url)}" target="_blank" rel="noopener">${esc(q.link_label || q.link_url)}</a></p>` : ''}` : ''}
       <div class="askc"><a class="btn sm claude" href="${TOUCH ? claudeWeb(q) : 'claude://claude.ai/new?q=' + claudeQ(q)}" ${TOUCH ? 'target="_blank" rel="noopener"' : ''} data-claude="${q.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Open in Claude</a>
-        <small>Starts a new chat with this quest filled in${TOUCH ? '' : '. No Claude app? <a href="' + claudeWeb(q) + '" target="_blank" rel="noopener" data-claude="' + q.id + '">Use claude.ai</a>'}</small></div>
+        <a class="btn sm codex" href="${TOUCH ? 'https://chatgpt.com/codex' : 'codex://threads/new?prompt=' + claudeQ(q)}" ${TOUCH ? 'target="_blank" rel="noopener"' : ''} data-claude="${q.id}" data-app="Codex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm4.3 3.3L6 9.6 8.4 12 6 14.4l1.3 1.3 3.7-3.7zM12 15v2h6v-2z"/></svg>Open in Codex</a>
+        <small>Each starts a new chat with this quest filled in${TOUCH ? '' : '. No Claude app? <a href="' + claudeWeb(q) + '" target="_blank" rel="noopener" data-claude="' + q.id + '">Use claude.ai</a>'}</small></div>
       ${q.code ? `<div class="code"><pre id="code-${q.id}">${esc(q.code)}</pre><button class="btn sm" data-copy="code-${q.id}" type="button">Copy</button></div>` : ''}
       <h3>Rewards</h3>
       <div class="rew"><div class="item"><div class="ico xp">XP</div><span>${fmt(q.xp)} experience</span></div>
@@ -1419,7 +1421,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return;
   const d = t.dataset;
   if ('dismiss' in d) t.closest('.note')?.remove();
-  if (d.claude) { const q = S.quests.find(x => x.id === +d.claude); if (q) navigator.clipboard.writeText(claudeText(q)).then(() => toast('Opening a new Claude chat. The quest is copied too, in case it is not filled in.'), () => toast('Opening Claude. Copy the quest text by hand if it is not there.')); return; }   // the link itself opens Claude
+  if (d.claude) { const q = S.quests.find(x => x.id === +d.claude); if (q) navigator.clipboard.writeText(claudeText(q)).then(() => toast(`Opening a new ${d.app || 'Claude'} chat. The quest is copied too, in case it is not filled in.`), () => toast(`Opening ${d.app || 'Claude'}. Copy the quest text by hand if it is not there.`)); return; }   // the link itself opens Claude
   if (t.id === 'spin-free' || t.id === 'spin' || t.id === 'lever') { doSpin(t.id === 'spin-free' || (t.id === 'lever' && freeReady())); return; }
   if (d.openbox) { const g = myGear().find(x => x.id == d.openbox); if (g) openBox(g); return; }
   if (d.melt) { forgePick(d.melt); return; }
