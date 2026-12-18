@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The World Atlas · MediaMinded Quest</title>
+<meta name="description" content="The Expedition now starts on a map of the whole world, with acts to travel through and lands still hidden in the clouds.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="The World Atlas">
+<meta property="og:description" content="The Expedition now starts on a map of the whole world, with acts to travel through and lands still hidden in the clouds.">
+<meta property="og:url" content="https://mediaminded.quest/news/world-atlas/">
+<meta property="og:image" content="https://mediaminded.quest/news/world-atlas/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1d120a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%232a1a0e' stroke='%23d6a640' stroke-width='5'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='40' font-weight='900' fill='%23ffd21f' font-family='Georgia'%3E!%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--parch:#f0e2bf;--soft:#cdb68a;--gold:#d6a640;--gold2:#f3cf6e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1a100a;color:var(--parch);font:20px/1.6 Alegreya,Georgia,serif;overflow-x:clip}
+h1,h2{font-family:Cinzel,Georgia,serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+p{margin:0 0 1em}a{color:var(--gold2);text-underline-offset:3px}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffd21f;outline-offset:3px}
+.col{max-width:700px;margin:0 auto;padding:0 20px}.wide{max-width:1180px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font:800 17px Cinzel,serif;min-height:50px;padding:8px 26px;border-radius:6px;cursor:pointer;text-decoration:none;color:#2a1405;background:linear-gradient(#ffe48a,#d6a640 55%,#a77a20);border:2px solid #000;box-shadow:0 0 0 1px var(--gold2),0 4px 0 #000}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:translateY(3px);box-shadow:0 0 0 1px var(--gold2),0 1px 0 #000}
+.btn.dark{background:linear-gradient(#4a2e18,#2a1a0e);color:var(--gold2)}
+.top{padding:22px 0 26px}.brand{font:800 19px Cinzel,serif;color:var(--gold2);text-decoration:none;text-shadow:0 2px 0 #000}
+h1{font-size:clamp(44px,8vw,104px);letter-spacing:-.03em;color:#ffe9b0;text-shadow:0 4px 0 #000;margin:26px 0 14px}
+.lede{font-size:clamp(20px,2.1vw,25px);line-height:1.4;max-width:44ch;margin:0}
+.when{font-size:17px;color:var(--soft);margin:14px 0 0}
+/* the map you can part the clouds on */
+.map{position:relative;aspect-ratio:16/10;border:2px solid var(--gold);border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px #000,0 24px 60px #000c}
+.map img{position:absolute;inset:0;width:100%;height:100%;display:block}.map .veil{transition:opacity 2.4s ease-in-out}.map.open .veil{opacity:0}
+.map .btn{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);white-space:nowrap}
+article{padding:20px 0 0}article h2{font-size:clamp(30px,4.4vw,46px);color:var(--gold2);margin:76px 0 18px;letter-spacing:-.015em}.first{font-size:23px;line-height:1.5;margin-top:46px}
+.act{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px 44px;align-items:center;margin:76px auto 0}.act h2{margin:0 0 16px}.act.flip figure{order:2}
+.act figure{margin:0;border-radius:12px;overflow:hidden;border:2px solid var(--gold);box-shadow:0 0 0 2px #000,0 18px 44px #000a}.act img{display:block;width:100%;height:auto}
+.end{margin-top:90px;padding:70px 0 60px;background:linear-gradient(#3a2415,#1d120a);border-top:1px solid #6b4a2b;text-align:center}.end h2{font-size:clamp(32px,5.4vw,56px);color:#ffe9b0;margin-bottom:26px}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+footer{padding:26px 0 40px;font-size:15px;color:#a08a64;text-align:center;background:#120b06}
+@media(max-width:800px){body{font-size:19px}.act{grid-template-columns:1fr;margin-top:56px}.act.flip figure{order:0}article h2{margin-top:58px}.map .btn{font-size:14px;min-height:44px;padding:6px 18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wide">
+  <a class="brand" href="../../">MediaMinded Quest</a>
+  <h1>The World Atlas</h1>
+  <p class="lede">The Expedition now starts on a map of the whole world, with acts to travel through and lands still hidden in the clouds.</p>
+  <p class="when">Patch 2.6 · <time datetime="2026-12-18">December 18, 2026</time> · <a href="../../updates/#v2-6">Patch notes</a></p>
+</div></header>
+<div class="wide"><div class="map" id="map"><img src="../../expedition/art/atlas/world.webp" alt="A parchment map on a wooden table. A mushroom swamp with a horned volcano and a flooded library wrapped in tentacles rise out of it, with snowy peaks and black towers behind them in the clouds." width="1800" height="1125"><img class="veil" src="../../expedition/art/atlas/locked.webp" alt="" width="1800" height="1125"><button class="btn" type="button" id="part">Part the clouds</button></div></div>
+
+<article>
+<div class="col">
+  <p class="first">Pick a land and the view flies in. You’ll see its story, the monsters that live there, the boss at the end of the road, and how many times you’ve beaten it. Your own hero stands on the map too.</p>
+</div>
+
+<div class="wide act"><figure><img src="../../expedition/art/atlas/act1.webp" alt="Act I: giant mushrooms, dark pools, a clerk's hut and a horned volcano" width="1200" height="840" loading="lazy"></figure><div>
+  <h2>Act I: The Backlog Bog</h2><p>Every task nobody finished ends up here. Vorrak, the Burnout Demon, has moved into the horned volcano at the back. It’s open to everyone.</p></div></div>
+
+<div class="wide act flip"><figure><img src="../../expedition/art/atlas/act2.webp" alt="Act II: bookshelves and filing cabinets sinking around a domed library held by tentacles" width="1200" height="840" loading="lazy"></figure><div>
+  <h2>Act II: The Sunken Archive</h2><p>This was Map 2. Until you beat Vorrak, it sits under heavy cloud with only the dome and a few tentacles showing. After your first win, the clouds roll away and your hero walks there.</p></div></div>
+
+<div class="col">
+  <h2>Your path runs through the land</h2>
+  <p>Once you enter an act, your stops are pinned right onto it, from the edge of the map up to the boss’s door. Your hero moves from stop to stop as you go.</p>
+  <h2>And beyond the clouds?</h2>
+  <p>Two more lands are on the map, Act III and Act IV. You can see snowy peaks and black towers with the lights still on. Nobody has charted them yet.</p>
+  <h2>What stayed the same</h2>
+  <p>The fights, the bosses, the gold and the way you unlock Act II are exactly what they were, and your wins carried over.</p>
+</div>
+</article>
+
+<section class="end"><div class="col"><h2>Where to first?</h2><div class="row"><a class="btn" href="../../#expedition">Open the atlas</a><a class="btn dark" href="../../updates/">All patch notes</a></div></div></section>
+<footer><div class="col">The world was modeled and rendered for MediaMinded Quest.</div></footer>
+<script>
+const map = document.getElementById('map'), b = document.getElementById('part');
+b.onclick = () => { b.textContent = map.classList.toggle('open') ? 'Bring the clouds back' : 'Part the clouds'; };
+</script>
+</body>
+</html>

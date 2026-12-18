@@ -94,13 +94,43 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 .pk{display:flex;gap:10px;align-items:center;font-size:15px}
 .pk .ai{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--c);border:2px solid #000;flex:none}
 .pk .ai svg{width:20px;height:20px;fill:#fff}
-.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-bottom:14px}
-.mapcard{border-radius:12px;padding:16px;display:grid;gap:8px;align-content:start;border:2px solid var(--gold);background:linear-gradient(#3a2a14,#1b120b)}
-.mapcard.m2{border-color:#4fc9b0;background:linear-gradient(#0f3a44,#061a20);box-shadow:0 0 22px #4fc9b033}
-.mapcard .mt{font-size:20px;color:var(--gold2)}.mapcard.m2 .mt{color:#9fe6d8}
-.mapcard p{margin:0;font-size:15px;color:#e0cca0}.mapcard .mw{font:700 13px Cinzel,serif;color:#cdb68a}
-.mapcard.locked{filter:grayscale(.7);opacity:.75}.mapcard .btn{justify-self:start}
+/* world atlas: one picture of the world; picking an act moves the camera */
+.aview{position:relative;aspect-ratio:16/10;overflow:hidden;border:2px solid var(--gold);border-radius:12px;box-shadow:0 0 0 2px #000,0 12px 34px #000b;background:#24160d}
+.aworld{position:absolute;inset:0;transform-origin:0 0;transform:translate(var(--tx,0),var(--ty,0)) scale(var(--s,1));transition:transform 1.15s cubic-bezier(.6,.02,.2,1)}
+.aworld img{position:absolute;display:block;user-select:none;pointer-events:none}.aworld .full{inset:0;width:100%;height:100%}
+.aworld .patch{opacity:0;transition:opacity .5s .5s}.aworld .patch.on{opacity:1}
+.aworld .veil{transition:opacity 2.6s ease-in-out}.aworld .veil.gone{opacity:0}
+.aroute{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke-linecap:round}
+.aland{position:absolute;padding:0;border:0;background:none;cursor:pointer;border-radius:46%}
+.aland:focus-visible{outline-offset:-6px}
+.plq{position:absolute;left:50%;width:max-content;transform:translateX(-50%);display:grid;justify-items:center;gap:1px;padding:6px 16px 7px;white-space:nowrap;border-radius:7px;color:var(--parch);background:linear-gradient(#3b2415f2,#1c1009f2);border:1px solid #000;box-shadow:0 0 0 2px var(--gold),0 0 0 3px #000,0 6px 14px #000a;transition:box-shadow .2s,filter .2s,opacity .3s}
+.plq small{font:800 11px Cinzel,serif;letter-spacing:.14em;color:var(--gold2)}.plq b{font:800 17px/1.15 Cinzel,serif;color:#fff3d0}.plq i{font-style:normal;font-size:13px;line-height:1.2;color:#d9c49a}
+.aland:hover .plq,.aland:focus-visible .plq{filter:brightness(1.18);box-shadow:0 0 0 2px var(--yel),0 0 0 3px #000,0 8px 18px #000c}
+.aland.shut .plq{box-shadow:0 0 0 2px #8a8172,0 0 0 3px #000,0 6px 14px #0008}.aland.shut .plq small,.aland.shut .plq b{color:#d5cbb6}
+.aland.next .plq{animation:plq 1.8s ease-in-out infinite}@keyframes plq{50%{box-shadow:0 0 0 2px var(--yel),0 0 0 3px #000,0 0 24px 4px #ffc940aa}}
+.lk{width:.72em;height:.86em;margin-right:.4em;vertical-align:-.05em;fill:#cbbf9f}
+.zoom .aland{visibility:hidden}.zoom .plq{opacity:0}
+.ahero{position:absolute;width:0;height:0;pointer-events:none;transition:opacity .3s}.ahero>div{position:absolute;left:0;bottom:0;transform:translateX(-50%)}
+.ahero::before{content:"";position:absolute;left:-22px;top:-7px;width:44px;height:14px;border-radius:50%;background:#0009;filter:blur(2px)}
+.hspr{position:relative;overflow:visible}.hspr i{position:absolute;display:block;background-repeat:no-repeat;image-rendering:pixelated;animation:hs var(--d) steps(var(--n)) infinite}
+@keyframes hs{to{background-position-x:var(--to)}}
+.hspr.flip{transform:scaleX(-1)}.hspr.dk{filter:brightness(0) opacity(.75)}
+.apuff{position:absolute;width:13%;opacity:.9;animation:puff 46s linear infinite}@keyframes puff{from{transform:translateX(-120%)}to{transform:translateX(900%)}}.zoom .apuff{animation-play-state:paused;opacity:0}
+.avig{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px 8px #0009}
+.dos{position:absolute;top:14px;max-height:calc(100% - 28px);width:min(37%,400px);overflow:hidden auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:10px;border:2px solid var(--gold);background:linear-gradient(#2e1d11f5,#180f08f7);box-shadow:inset 0 0 0 2px #000,0 10px 34px #000c;animation:dos .45s .55s both}
+.dos.r{right:14px}.dos.l{left:14px}@keyframes dos{from{opacity:0;transform:translateY(14px)}}
+.dos .k{font:800 13px Cinzel,serif;letter-spacing:.16em;color:var(--gold)}.dos h2{font-size:26px;color:var(--gold2);text-shadow:0 2px 0 #000;outline:0}.dos p{margin:0;font-size:15px;line-height:1.35;color:#e6d4ab}
+.dboss{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:6px 12px;border-radius:8px;background:#0005;border:1px solid #6b4a2b;min-height:92px;flex:none;overflow:hidden}.dboss b{font:800 16px/1.15 Cinzel,serif;color:#ffb3a0}.dboss span{display:block;font-size:14px;color:#cdb68a}
+.dfoes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;align-items:end}.dfoes figure{margin:0;display:grid;justify-items:center;align-content:end;gap:3px}.dfoes figcaption{font-size:11.5px;line-height:1.05;min-height:2.1em;text-align:center;color:#bfa97d}
+.dos .btn{white-space:normal;line-height:1.2;flex:none;position:sticky;bottom:0;margin-top:6px}
+.aback{position:absolute;top:14px;z-index:2}.aback.r{right:14px}.aback.l{left:14px}
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+.acts button{display:grid;gap:1px;justify-items:start;text-align:left;padding:8px 12px;min-height:50px;border-radius:8px;cursor:pointer;background:linear-gradient(#3a2414,#20140b);border:1px solid #6b4a2b;color:#d9c49a;font-size:14px;line-height:1.15}.acts b{font:800 12px Cinzel,serif;letter-spacing:.1em;color:var(--gold2)}
+.acts button:hover{border-color:var(--gold)}.acts button[aria-pressed=true]{border-color:var(--yel);box-shadow:0 0 0 1px var(--yel);color:#fff3d0}.acts .shut,.acts .shut b{color:#a39574}
+/* the run: stops pinned on a close-up of the act */
+.runmap{position:relative}.runmap .ahero::before{left:-15px;top:-5px;width:30px;height:10px}svg.map.pic{background-size:100% 100%;filter:none}
 .credits{margin-top:40px;font-size:13px;color:#8a7656;text-align:center}.credits a{color:#a08a64}
+@media(max-width:860px){.plq{padding:3px 8px 4px;border-radius:5px}.plq small{font-size:9px}.plq b{font-size:11px}.plq i{display:none}.aworld .ahero>div{transform:translateX(-50%) scale(.55);transform-origin:50% 100%}.aworld .ahero::before{transform:scale(.55)}.runmap .ahero>div{transform:translateX(-50%) scale(.75);transform-origin:50% 100%}.dos{position:static;width:auto;max-height:none;margin-top:12px;animation-delay:.1s}.acts{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){.mapwrap{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr)}.ab{min-height:56px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -137,7 +167,7 @@ const MON = {
   warden: { n: 'Skeleton Warden', hp: 170, atk: 7, iv: 1.6, c: '#d8cbb0', art: 'skeleton', sc: 4, elite: 1, cast: { name: 'Bone Mend', every: 7, dur: 2.1, kind: 'heal', amt: .25 } },
   mino: { n: 'Deadline Minotaur', hp: 220, atk: 10, iv: 2, c: '#c98a4a', art: 'mino', sc: 2, elite: 1, cast: { name: 'Deadline Spin', every: 8.5, dur: 2.3, kind: 'slam', dmg: 40 } },
   boss: { n: 'Vorrak, the Burnout Demon', hp: 1100, atk: 9, iv: 1.8, c: '#e0582a', art: 'demon', sc: 2, boss: 1, cast: { name: 'Burnout Cleave', every: 9, dur: 2.6, kind: 'slam', dmg: 70 } },
-  // Map 2: The Sunken Archive
+  // Act II: The Sunken Archive
   rat: { n: 'Cable Rat', hp: 120, atk: 11, iv: 1.05, c: '#5a6a8a', art: 'rat', sc: 4 },
   bat: { n: 'Ping Bat', hp: 95, atk: 10, iv: .8, c: '#a0306a', art: 'bat', sc: 2, fly: 1 },
   slime: { n: 'Merge-Conflict Slime', hp: 170, atk: 12, iv: 1.5, c: '#5fd35a', art: 'slime', sc: 3, split: 'blob' },
@@ -149,14 +179,28 @@ const MON = {
     casts: [{ name: 'Agenda Beam', every: 6, dur: 2.4, kind: 'slam', dmg: 100, anim: 'attack' }, { name: 'Reply-All Lash', every: 6, dur: 2, kind: 'slam', pct: .14, anim: 'attack2', unstop: 1 }] },
 };
 Object.values(MON).forEach(t => { if (t.casts) t.cast = t.casts[0]; });
-// The two maps. Map 2 opens once the hero has beaten Vorrak (the server counts boss wins).
+// The acts. Act II opens once the hero has beaten Vorrak (the server counts boss wins).
 const MAPS = {
   1: { name: 'The Backlog Bog', boss: 'boss', first: ['mushroom', 'eye'], trash: ['mushroom', 'eye', 'goblin', 'skeleton'], elites: ['frost', 'warden', 'mino'], adds: ['mushroom', 'eye', 'goblin'], gold: 1, mimic: 0, foes: 'a pack of bog creatures',
-    blurb: 'Pick a path through five stops, fight with your hero\u2019s abilities, collect gold, and take on <b>Vorrak, the Burnout Demon</b>.' },
+    act: 'I', win: 'vorrak', story: 'Every task nobody finished ends up here. The clerks fled when the ground caught fire, and something with horns moved into the mountain.' },
   2: { name: 'The Sunken Archive', boss: 'boss2', first: ['rat', 'bat'], trash: ['rat', 'bat', 'slime'], elites: ['worm', 'wizard'], adds: ['rat', 'bat'], gold: 1.5, mimic: .4, foes: 'the archive\u2019s lurkers',
-    blurb: 'A flooded vault where old email threads go to drown. Tougher monsters, 50% more gold, treasure chests that bite, and at the bottom <b>Ny\u2019thraal, the Endless Meeting</b>.' },
+    act: 'II', win: 'nythraal', story: 'The guild\u2019s great library sank under its own email threads. Monsters hit harder and some chests bite, but you find 50% more gold.' },
 };
 const MP = () => MAPS[R.mapN || 1];
+// Places on the world picture, as fractions of it (printed by art/atlas/scene.js). win = the close-up's window.
+const ATLAS = {
+  1: { win: [.0236, .4414, .43, .4816], land: [.03, .46, .41, .52], hero: [.2307, .83], plq: 'bottom:0' },
+  2: { win: [.458, .3359, .45, .504], land: [.46, .35, .46, .56], hero: [.6886, .745], plq: 'bottom:2%' },
+  3: { act: 'III', win: [.08, .0, .42, .42], land: [.08, .04, .4, .37], plq: 'bottom:8%', story: 'Snowy peaks, and a wind that carries half a conversation. No one in the guild has made it through the clouds yet.' },
+  4: { act: 'IV', win: [.5, .0, .44, .42], land: [.5, .02, .43, .31], plq: 'bottom:6%', story: 'Black towers where the lights never go off. Who is still working up there? The clouds aren\u2019t saying.' },
+};
+const LOCK = '<svg class="lk" viewBox="0 0 20 24" aria-hidden="true"><path d="M4 10V7a6 6 0 0 1 12 0v3h1.5A1.5 1.5 0 0 1 19 11.500v10A1.500 1.500 0 0 1 17.500 23h-15A1.500 1.500 0 0 1 1 21.500v-10A1.500 1.500 0 0 1 2.500 10Zm3 0h6V7a3 3 0 0 0-6 0Zm3 4a1.800 1.800 0 0 0-1 3.300V20h2v-2.700A1.800 1.800 0 0 0 10 14Z"/></svg>';
+const ROUTE = ['M369 830C470 800 560 770 700 790S980 795 1102 745', 'M1102 745C900 650 760 540 660 460S540 400 480 370'];
+// An animated sprite, its body scaled to h px tall.
+function sprTag(k, h, cls = '') {
+  const A = ART[k], n = A.anims.idle, b = A.bb, z = h / (b[3] - b[1]), f = v => Math.round(v * 100) / 100, file = k.startsWith('h_') ? 'hero_' + k.slice(2) : k;
+  return `<div class="hspr ${cls}" aria-hidden="true" style="width:${f((b[2] - b[0]) * z)}px;height:${f(h)}px"><i style="left:${f(-b[0] * z)}px;top:${f(-b[1] * z)}px;width:${f(A.fw * z)}px;height:${f(A.fh * z)}px;background-image:url(art/${file}_idle.png);background-size:${f(A.fw * n * z)}px ${f(A.fh * z)}px;--n:${n};--d:${n / 8}s;--to:${f(-A.fw * n * z)}px"></i></div>`;
+}
 const bossShort = () => MON[MP().boss].n.split(',')[0];
 const FIREBALL = { fw: 46, fh: 46, n: 6, im: Object.assign(new Image(), { src: 'art/fireball_move.png' }) };
 // Start an effect; returns the delay (seconds) until its impact frame.
@@ -339,22 +383,25 @@ function showMap(msg) {
   B = null;
   const avail = R.at === null ? R.map[0].map(n => n.id) : nodeById(R.at).next;
   const lines = R.map.flat().flatMap(n => n.next.map(id => { const m = nodeById(id); const lit = (n.done || n.id === R.at) && (avail.includes(m.id) || m.done);
-    return `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="${lit ? '#f3cf6e' : '#5c4027'}" stroke-width="${lit ? 4 : 3}" stroke-dasharray="${lit ? '' : '6 7'}"/>`; })).join('');
+    return `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="#150b05" stroke-opacity=".55" stroke-width="${lit ? 8 : 6}" stroke-linecap="round"/><line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="${lit ? '#ffe07a' : '#f0e2bf'}" stroke-opacity="${lit ? 1 : .8}" stroke-width="${lit ? 4 : 2.5}" stroke-linecap="round" stroke-dasharray="${lit ? '' : '3 8'}"/>`; })).join('');
   const nodes = R.map.flat().map(n => { const [ic, col, label] = NODE[n.type], av = avail.includes(n.id), cur = n.id === R.at, big = n.type === 'boss' ? 1.6 : 1;
     const r = 24 * big;
-    return `<g class="node ${av ? 'avail' : ''}" ${av ? `data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(label)}"` : ''} opacity="${n.done && !cur ? .45 : av || cur ? 1 : .7}">
-      <circle class="ring" cx="${n.x}" cy="${n.y}" r="${r + 4}" fill="none" stroke="${av ? '#f3cf6e' : cur ? '#7fd65a' : '#000'}" stroke-width="${av || cur ? 4 : 2}"/>
-      <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${col}" stroke="#000" stroke-width="3"/>
+    return `<g class="node ${av ? 'avail' : ''}" ${av ? `data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(label)}"` : ''} opacity="${n.done && !cur ? .75 : 1}">
+      <ellipse cx="${n.x + 3}" cy="${n.y + r * .75}" rx="${r * 1.15}" ry="${r * .62}" fill="#000" opacity=".4"/>
+      <circle class="ring" cx="${n.x}" cy="${n.y}" r="${r + 4}" fill="none" stroke="${av ? '#ffd84f' : cur ? '#7fd65a' : '#1a0d06'}" stroke-width="4"/>
+      <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${av || cur || n.done ? col : `color-mix(in srgb,${col} 62%,#20140b)`}" stroke="#000" stroke-width="3"/>
       <g transform="translate(${n.x - 12 * big},${n.y - 12 * big}) scale(${big})" fill="#fff"><path fill-rule="evenodd" d="${ICONS[ic]}"/></g>
-      ${n.done ? `<text x="${n.x}" y="${n.y + r + 18}" text-anchor="middle" fill="#7fd65a" font-family="Cinzel" font-weight="800" font-size="13">✓</text>` : ''}
-      ${n.type === 'boss' ? `<text x="${n.x + r + 12}" y="${n.y + 5}" fill="#ffb3a0" font-family="Cinzel" font-weight="800" font-size="15">${esc(bossShort())}</text>` : ''}</g>`; }).join('');
-  view.innerHTML = `${hud()}<h1 class="h1" style="font-size:clamp(24px,4vw,34px)">${esc(MP().name)}</h1>${msg ? `<p class="tip" style="margin:0 0 10px">${msg}</p>` : ''}<p class="sub">Choose your path. Glowing stops are where you can go next. ${R.at === null ? 'Everyone starts with a fight.' : 'Your hero heals fully after every fight.'}</p>
-    <div class="mapwrap"><svg class="map" viewBox="0 0 600 420" role="group" aria-label="Expedition map"${R.mapN === 2 ? ' style="background:radial-gradient(ellipse at 50% 30%,#123a44,#06141a 75%)"' : ''}>${lines}${nodes}</svg>
+      ${n.done ? `<text x="${n.x}" y="${n.y + r + 18}" text-anchor="middle" fill="#b6ff8e" stroke="#000" stroke-width="3" paint-order="stroke" font-family="Cinzel" font-weight="800" font-size="15">✓</text>` : ''}
+      ${n.type === 'boss' ? `<text x="${n.x + r + 12}" y="${n.y + 5}" fill="#ffd0c2" stroke="#000" stroke-width="4" paint-order="stroke" font-family="Cinzel" font-weight="800" font-size="17">${esc(bossShort())}</text>` : ''}</g>`; }).join('');
+  view.innerHTML = `${hud()}<h1 class="h1" style="font-size:clamp(24px,4vw,34px)">Act ${MP().act} · ${esc(MP().name)}</h1>${msg ? `<p class="tip" style="margin:0 0 10px">${msg}</p>` : ''}<p class="sub">Choose your path. Glowing stops are where you can go next. ${R.at === null ? 'Everyone starts with a fight.' : 'Your hero heals fully after every fight.'}</p>
+    <div class="mapwrap"><div class="runmap"><svg class="map pic" viewBox="0 0 600 420" role="group" aria-label="Expedition map" style="background-image:linear-gradient(#1a0d0633,#1a0d0633),url(art/atlas/act${R.mapN}.webp)">${lines}${nodes}</svg>${runHero()}</div>
     <div class="panel legend"><b class="cz" style="color:var(--gold2)">Legend</b>${Object.entries(NODE).map(([k, [ic, col, label]]) => `<div><i style="background:${col}">${icon(ic)}</i>${esc(label)}</div>`).join('')}
       <hr style="border:0;border-top:1px solid #5c4027;width:100%"><b class="cz" style="color:var(--gold2)">Your abilities</b>
       ${R.abil.map(k => { const a = AB[k]; return `<div class="pk"><span class="ai" style="--c:${CLASSES[R.cls].c}">${icon(a[3])}</span><span><b style="color:var(--gold2)">${esc(a[2])}</b><br><small style="color:#cdb68a">${KIND_TXT[a[5]]}</small></span></div>`; }).join('')}
       <button class="btn dark sm" type="button" data-quit style="margin-top:6px">Abandon run</button></div></div>`;
 }
+// Your hero stands at the stop you're on, or at the edge of the map before the first one.
+function runHero() { const n = R.at === null ? null : nodeById(R.at), [x, y] = n ? [n.x - 40, n.y + 18] : [300, 412]; return `<div class="ahero" style="left:${x / 6}%;top:${y / 4.2}%"><div>${sprTag('h_' + R.cls, 46, ART['h_' + R.cls].fr ? '' : 'flip')}</div></div>`; }
 function enterNode(id) {
   const n = nodeById(id); R.at = id; R.row = n.row;
   if (n.type === 'fight' || n.type === 'elite' || n.type === 'boss') startBattle(n);
@@ -688,7 +735,7 @@ function draw() {
     const txt = B.over === 'win' ? (B.node.type === 'boss' ? 'VICTORY!' : 'Victory') : 'Defeated'; c.strokeText(txt, W / 2, H / 2); c.fillStyle = B.over === 'win' ? '#ffd21f' : '#ff8a70'; c.fillText(txt, W / 2, H / 2); }
   c.restore();
 }
-// Map 2 backdrop: a flooded server archive, light shafts, swaying cables and rising bubbles
+// Act II backdrop: a flooded server archive, light shafts, swaying cables and rising bubbles
 function drawArchive(c, t) {
   const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#04161f'); g.addColorStop(.6, '#0b3340'); g.addColorStop(1, '#0d2a26'); c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40);
   c.fillStyle = '#ffffff0b'; for (let i = 0; i < 4; i++) { const x = 120 + i * 190 + Math.sin(t * .3 + i) * 20; c.beginPath(); c.moveTo(x, -10); c.lineTo(x + 50, -10); c.lineTo(x + 140, 300); c.lineTo(x + 40, 300); c.fill(); }
@@ -780,7 +827,7 @@ function endRun(won, killer) {
     <p>Fights won: <b>${R.won}</b> · Gold found: <b>${R.gold}g</b></p>
     ${tips.length ? `<ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
     <p id="bank" style="color:#cdb68a;font-size:15px">${won ? 'Banking your gold…' : `Gold is only kept when you defeat ${esc(bossShort())}, so this run’s gold is lost. Win the boss fight to bank it.`}</p>
-    <div class="opts" style="max-width:420px;margin:16px auto 0"><button class="btn" type="button" data-again>Run it again</button><button class="btn dark" type="button" data-setup>Back to start</button></div></div>`;
+    <div class="opts" style="max-width:420px;margin:16px auto 0"><button class="btn" type="button" data-again>Run it again</button><button class="btn dark" type="button" data-setup>World atlas</button></div></div>`;
   view.querySelector('[data-again]').focus();
   if (won) bankGold();
 }
@@ -793,7 +840,7 @@ async function bankGold() {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return say(esc(d.error || 'Couldn’t save your gold. Check your connection.'), '#ff8a70');
     const first = R.mapN === 1 && !(ME.exp && ME.exp.vorrak); ME.exp = ME.exp || {}; ME.exp[R.mapN === 2 ? 'nythraal' : 'vorrak'] = (ME.exp[R.mapN === 2 ? 'nythraal' : 'vorrak'] || 0) + 1;
-    say(`<b>+${d.gold} gold</b> added to your hero!${first ? '<br><b style="color:#9fe6ff">Map 2 unlocked: The Sunken Archive!</b> Pick it from the start screen.' : ''}`, '#f3cf6e');
+    say(`<b>+${d.gold} gold</b> added to your hero!${first ? '<br><b style="color:#9fe6ff">Act II unlocked: The Sunken Archive!</b> Go back to the atlas and watch the clouds part.' : ''}`, '#f3cf6e');
     try { if (window.parent !== window) window.parent.postMessage('mmq-refresh', location.origin); } catch (e) {}
   } catch (e) { say('Couldn’t save your gold. Check your connection.', '#ff8a70'); }
 }
@@ -819,14 +866,8 @@ function showSetup() {
     if (t > setup.L) return `<div class="exslot off"><b>Level ${t} ability</b><span>Unlocks at level ${t}</span></div>`;
     if (!k) return `<div class="exslot off"><b>Level ${t} ability</b><span>Not chosen yet. Pick it in your Skill Tree.</span></div>`;
     return `<div class="exslot"><b>${esc(AB[k][2])}</b><span>${abTxt(AB[k])} · Level ${t}</span><span style="font-size:13px;color:#a8946c">${esc(SKILLS.effect(k))}</span></div>`; };
-  const ex = ME.exp || {}, open2 = (ex.vorrak || 0) > 0;
-  const mapCard = (k, open, wins) => `<div class="mapcard m${k}${open ? '' : ' locked'}"><div class="cz mt">Map ${k} · ${esc(MAPS[k].name)}</div><p>${MAPS[k].blurb}</p>
-    <p class="mw">${open ? (wins ? `Boss beaten ${wins} time${wins === 1 ? '' : 's'}` : 'Boss not beaten yet') : '🔒 Defeat Vorrak once to unlock'}</p>
-    <button class="btn${k === 2 ? '' : ' dark'}" type="button" data-begin="${k}" ${open ? '' : 'disabled'}>${open ? 'Begin ' + esc(MAPS[k].name) : 'Locked'}</button></div>`;
-  view.innerHTML = `<h1 class="h1">Expedition</h1>
-    <p class="sub">Pick a path through five stops, fight with your hero’s abilities and beat the boss to bank the gold you found. A run takes about 3 to 5 minutes.</p>
-    <div class="maps">${mapCard(1, true, ex.vorrak)}${mapCard(2, open2, ex.nythraal)}</div>
-    <div class="panel" style="display:grid;gap:14px">
+  atlas(0);
+  view.querySelector('#kit').innerHTML = `<div class="panel" style="display:grid;gap:14px">
       <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><span class="pk"><span class="ai" style="--c:${C.c};width:54px;height:54px"><svg viewBox="0 0 64 64" style="width:34px;height:34px;fill:#fff"><path d="${C.s}"/></svg></span></span>
         <div><div class="cz" style="font-size:22px;color:var(--gold2)">${esc(setup.name)}</div><div style="color:#cdb68a">Level ${setup.L} ${C.n} · ${C.role}</div></div></div>
       <div class="exslots">${TIERS.map(slot).join('')}</div>
@@ -834,13 +875,56 @@ function showSetup() {
       ${missing.length ? `<p style="margin:0;color:#ffb36b;font-size:15px">You have ${missing.length === 1 ? 'an ability' : missing.length + ' abilities'} waiting. Choose ${missing.length === 1 ? 'it' : 'them'} in your Skill Tree on the Hero tab to bring ${missing.length === 1 ? 'it' : 'them'} along.</p>` : ''}
       </div>
     <p style="color:#a08a64;font-size:14px;margin-top:14px">Stuck on a boss? Finish quests to level up, and spin the Shop for gear.</p>`;
-  view.querySelectorAll('[data-begin]').forEach(b => b.onclick = () => newRun(+b.dataset.begin));
+}
+const wins = k => MAPS[k] ? (ME.exp || {})[MAPS[k].win] || 0 : 0, isOpen = k => k === 1 || (k === 2 && wins(1) > 0), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const actName = k => MAPS[k] ? MAPS[k].name : 'Uncharted', actNo = k => 'Act ' + (MAPS[k] || ATLAS[k]).act, times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
+function atlas(sel) {
+  const here = isOpen(2) ? 2 : 1, seenKey = 'mmq-atlas:' + ME.name; let seen = 1; try { seen = +localStorage.getItem(seenKey) || 1; } catch (e) {}
+  const reveal = here > seen, next = [1, 2].find(k => isOpen(k) && !wins(k)), pc = v => v * 100 + '%', box = a => `left:${pc(a[0])};top:${pc(a[1])};width:${pc(a[2])};height:${pc(a[3])}`, at = ATLAS[reveal ? 1 : here].hero;
+  const note = k => !MAPS[k] ? 'Hidden by clouds' : !isOpen(k) ? 'Defeat Vorrak to part the clouds' : wins(k) ? `Boss beaten ${times(wins(k))}` : 'Boss not beaten yet';
+  const land = k => `<button type="button" class="aland${isOpen(k) ? '' : ' shut'}${k === next ? ' next' : ''}" data-act="${k}" style="${box(ATLAS[k].land)}" aria-label="${actNo(k)}: ${esc(actName(k))}. ${note(k)}"><span class="plq" style="${ATLAS[k].plq}"><small>${actNo(k).toUpperCase()}</small><b>${isOpen(k) ? '' : LOCK}${esc(actName(k))}</b><i>${note(k)}</i></span></button>`;
+  const line = (i, on) => `<path d="${ROUTE[i]}" stroke="#2a1206" stroke-opacity="${on ? .5 : .25}" stroke-width="9"/><path d="${ROUTE[i]}" stroke="${on ? '#ffe9b0' : '#4a2a14'}" stroke-opacity="${on ? 1 : .6}" stroke-width="${on ? 5 : 4}" stroke-dasharray="${on ? '16 13' : '2 13'}"/>`;
+  view.innerHTML = `<h1 class="h1">World Atlas</h1><p class="sub">Choose an act, pick your path through five stops and beat the boss to bank the gold you find. A run takes about 3 to 5 minutes.</p>
+    <div class="aview" id="av"><div class="aworld" id="aw"><img class="full" alt="" src="art/atlas/${isOpen(2) ? 'world' : 'locked'}.webp">${reveal ? '<img class="full veil" alt="" src="art/atlas/locked.webp">' : ''}
+      <svg class="aroute" viewBox="0 0 1600 1000" aria-hidden="true">${line(0, here > 1)}${wins(2) ? line(1, false) : ''}</svg>
+      ${[1, 2].map(k => isOpen(k) ? `<img class="patch" data-p="${k}" alt="" style="${box(ATLAS[k].win)}">` : '').join('')}
+      ${[3, 4, 2, 1].map(land).join('')}
+      <div class="ahero" id="ah" style="left:${pc(at[0])};top:${pc(at[1])}"><div>${sprTag('h_' + setup.cls, 58, ART['h_' + setup.cls].fr ? '' : 'flip')}</div></div>
+      ${calm() ? '' : '<img class="apuff" alt="" src="art/atlas/puff.webp" style="left:0;top:30%"><img class="apuff" alt="" src="art/atlas/puff.webp" style="left:0;top:78%;width:10%;animation-duration:64s;animation-delay:-30s">'}</div><div class="avig"></div></div>
+    <div id="dosm"></div>
+    <div class="acts" role="group" aria-label="Acts">${[1, 2, 3, 4].map(k => `<button type="button" data-act="${k}" class="${isOpen(k) ? '' : 'shut'}" aria-pressed="false"><b>${actNo(k).toUpperCase()}</b><span>${isOpen(k) ? '' : LOCK}${esc(actName(k))}</span></button>`).join('')}</div>
+    <div id="kit"></div>`;
+  if (reveal) part(seenKey, here); if (sel) goAct(sel);
+}
+// The first time Act II is open, its clouds roll away and the hero walks there.
+async function part(key, here) {
+  const aw = document.getElementById('aw'), veil = aw.querySelector('.veil'), ah = document.getElementById('ah'), end = ATLAS[here].hero, path = aw.querySelector('.aroute path'); let t0 = 0;
+  await Promise.all([...aw.querySelectorAll('.full')].map(i => i.decode().catch(() => {}))); if (!aw.isConnected) return; try { localStorage.setItem(key, here); } catch (e) {}
+  const done = () => { veil.remove(); ah.style.left = end[0] * 100 + '%'; ah.style.top = end[1] * 100 + '%'; }; if (calm()) return done();
+  setTimeout(() => veil.classList.add('gone'), 500); const L = path.getTotalLength();
+  const walk = t => { if (!aw.isConnected) return; t0 = t0 || t; const u = Math.min(1, Math.max(0, (t - t0 - 900) / 3400)), e = u < .5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u), p = path.getPointAtLength(e * L); ah.style.left = p.x / 16 + '%'; ah.style.top = p.y / 10 - Math.abs(Math.sin(u * 34)) * .7 + '%'; u < 1 ? requestAnimationFrame(walk) : done(); }; requestAnimationFrame(walk);
+}
+// Fly to an act (0 = back to the whole world) and open its page.
+function goAct(k) {
+  const av = document.getElementById('av'), aw = document.getElementById('aw'); if (!av) return; const small = matchMedia('(max-width:860px)').matches, was = av.dataset.k; av.dataset.k = k || '';
+  view.querySelectorAll('.dos,.aback').forEach(e => e.remove()); view.querySelectorAll('.acts button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.act === k)); view.querySelectorAll('.patch').forEach(i => { const on = +i.dataset.p === k; if (on && !i.getAttribute('src')) i.src = `art/atlas/act${k}.webp`; i.classList.toggle('on', on); });
+  const set = (x, y, s) => { aw.style.setProperty('--tx', x * 100 + '%'); aw.style.setProperty('--ty', y * 100 + '%'); aw.style.setProperty('--s', s); }; av.classList.toggle('zoom', !!k);
+  if (!k) { set(0, 0, 1); if (was) view.querySelector(`.aland[data-act="${was}"]`)?.focus({ preventScroll: true }); return; }
+  const w = ATLAS[k].win, cx = w[0] + w[2] / 2, cy = w[1] + w[3] / 2, left = cx > .45 && k !== 3, s = small ? 2.05 : 1.62, clamp = v => Math.min(0, Math.max(1 - s, v)); set(clamp((small ? .5 : left ? .68 : .32) - s * cx), clamp(.5 - s * cy), s);
+  const m = MAPS[k], o = isOpen(k), B1 = m && MON[m.boss], foe = f => { const t = MON[f], b = ART[t.art].bb; return `<figure>${sprTag(t.art, Math.min(t.elite ? 40 : 30, 62 * (b[3] - b[1]) / (b[2] - b[0])), (o ? '' : 'dk ') + (ART[t.art].fr ? 'flip' : ''))}<figcaption>${o ? esc(t.n) : '???'}</figcaption></figure>`; };
+  const bb = m && ART[B1.art].bb, page = `<section class="dos ${left ? 'l' : 'r'}" aria-labelledby="dosh"><span class="k">${actNo(k).toUpperCase()}</span><h2 id="dosh" tabindex="-1">${esc(actName(k))}</h2><p>${m ? m.story : ATLAS[k].story}</p>
+    ${m ? `<div class="dboss">${sprTag(B1.art, Math.min(78, 104 * (bb[3] - bb[1]) / (bb[2] - bb[0])), (o ? '' : 'dk ') + (ART[B1.art].fr ? 'flip' : ''))}<div><b>${o ? esc(B1.n) : 'Who’s down there?'}</b><span>${o ? (wins(k) ? `Beaten ${times(wins(k))}` : 'Not beaten yet') : 'Defeat Vorrak in Act I to part the clouds'}</span></div></div>
+    <div class="dfoes">${[...m.trash, ...(m.mimic ? ['mimic'] : []), ...m.elites].map(foe).join('')}</div>` : ''}
+    ${o ? `<button class="btn" type="button" data-begin="${k}">Enter ${esc(m.name)}</button>` : `<button class="btn" type="button" disabled>${m ? 'Locked' : 'Not open yet'}</button>`}</section>`;
+  const back = `<button class="btn dark sm aback ${left ? 'r' : 'l'}" type="button" data-act="0">◂ Whole world</button>`; av.insertAdjacentHTML('beforeend', back); (small ? document.getElementById('dosm') : av).insertAdjacentHTML('beforeend', page); document.getElementById('dosh').focus({ preventScroll: true });
 }
 
 // ---------- global input ----------
 document.addEventListener('click', e => {
   const t = e.target.closest('button,[data-node]'); if (!t) return;
   if (t.dataset.node) { enterNode(t.dataset.node); return; }
+  if (t.dataset.act) { goAct(+t.dataset.act); return; }
+  if (t.dataset.begin) { newRun(+t.dataset.begin); return; }
   if ('tomap' in t.dataset) showMap();
   if ('again' in t.dataset) newRun(R && R.mapN);
   if ('setup' in t.dataset) showSetup();
@@ -850,6 +934,7 @@ document.addEventListener('click', e => {
   if ('mute' in t.dataset) { SND.muted = !SND.muted; t.textContent = SND.muted ? 'Sound off' : 'Sound on'; }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && document.getElementById('av')?.dataset.k) { goAct(0); return; }
   if (e.target.matches('[data-node]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); enterNode(e.target.dataset.node); return; }
   if (B && !e.target.matches('select') && /^[1-3]$/.test(e.key)) { const k = R.abil[+e.key - 1]; if (k) useAbility(k); }
 });
