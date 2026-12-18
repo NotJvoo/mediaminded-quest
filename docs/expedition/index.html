@@ -112,7 +112,7 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 .zoom .aland{visibility:hidden}.zoom .plq{opacity:0}
 .ahero{position:absolute;width:0;height:0;pointer-events:none;transition:opacity .3s}.ahero>div{position:absolute;left:0;bottom:0;transform:translateX(-50%)}
 .ahero::before{content:"";position:absolute;left:-22px;top:-7px;width:44px;height:14px;border-radius:50%;background:#0009;filter:blur(2px)}
-.hspr{position:relative;overflow:visible}.hspr i{position:absolute;display:block;background-repeat:no-repeat;image-rendering:pixelated;animation:hs var(--d) steps(var(--n)) infinite}
+.hspr{pointer-events:none;position:relative;overflow:visible}.hspr i{position:absolute;display:block;background-repeat:no-repeat;image-rendering:pixelated;animation:hs var(--d) steps(var(--n)) infinite}
 @keyframes hs{to{background-position-x:var(--to)}}
 .hspr.flip{transform:scaleX(-1)}.hspr.dk{filter:brightness(0) opacity(.75)}
 .apuff{position:absolute;width:13%;opacity:.9;animation:puff 46s linear infinite}@keyframes puff{from{transform:translateX(-120%)}to{transform:translateX(900%)}}.zoom .apuff{animation-play-state:paused;opacity:0}

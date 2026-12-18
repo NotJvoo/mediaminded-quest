@@ -42,7 +42,7 @@ textarea{min-height:90px;resize:vertical}
 .por{position:relative;flex:none;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 70%,#fff),var(--c) 45%,color-mix(in srgb,var(--c) 45%,#000));border:3px solid #000;box-shadow:0 0 0 2px var(--gold),0 3px 8px #000a}
 .por svg{width:62%;height:62%;fill:#fff;filter:drop-shadow(0 2px 0 #0008)}
 /* animated hero sprite (idle strip from expedition/art) */
-.hspr{position:relative;flex:none}
+.hspr{pointer-events:none;position:relative;flex:none}
 .hspr i{position:absolute;background-repeat:no-repeat;image-rendering:pixelated;animation:hspr var(--d) steps(var(--n)) infinite}
 @keyframes hspr{to{background-position:var(--to) 0}}
 .por .pin{position:absolute;inset:0;border-radius:50%;overflow:hidden}
