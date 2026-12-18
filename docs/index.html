@@ -51,7 +51,7 @@ textarea{min-height:90px;resize:vertical}
 @media(prefers-reduced-motion:reduce){.hspr i{animation:none}}
 .por .lv{position:absolute;bottom:-6px;right:-6px;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:#140c06;border:2px solid var(--gold);color:var(--gold2);font:800 12px Cinzel,serif;display:grid;place-items:center}
 /* top bar */
-header.top{position:sticky;top:0;z-index:20;background:linear-gradient(#2b1b10f2,#1b120bf2);border-bottom:2px solid var(--gold);box-shadow:0 2px 0 #000,0 8px 24px #0008;backdrop-filter:blur(4px)}
+header.top{position:sticky;top:0;z-index:20;background:linear-gradient(#2b1b10,#1b120b);border-bottom:2px solid var(--gold);box-shadow:0 2px 0 #000,0 8px 24px #0008}
 .topin{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding-block:10px}
 .brand{font:800 22px Cinzel,serif;color:var(--gold2);text-shadow:0 2px 0 #000;text-decoration:none;white-space:nowrap}
 .brand b{color:var(--yel)}
@@ -265,8 +265,10 @@ nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
 @keyframes quake2{10%{transform:translate(-12px,6px) rotate(-1deg)}20%{transform:translate(12px,-8px) rotate(1deg)}30%{transform:translate(-10px,-6px)}40%{transform:translate(10px,8px)}55%{transform:translate(-6px,4px)}70%{transform:translate(5px,-3px)}85%{transform:translate(-2px,2px)}}
 /* the slot machine: 3D renders in shop/, lights as separate layers; positions are percentages of the render */
 .casino{position:relative;max-width:720px;margin:0 auto 8px}
-.casino .sm{position:relative;aspect-ratio:13.4/12.2;container-type:inline-size;isolation:isolate;filter:drop-shadow(0 18px 26px #000b);transform:translateX(4.6%)}
-.casino .sbase{position:absolute;inset:0;width:100%;height:100%;display:block}
+.casino.show{z-index:41}.shw{position:fixed;left:0;top:0;width:100%;height:100vh;pointer-events:none;z-index:40}.shw.f{z-index:45}
+.skiph{position:fixed;left:0;right:0;bottom:14px;margin:0;z-index:46;text-align:center;color:#f3e3c0;font-size:15px;text-shadow:0 1px 3px #000,0 0 8px #000;pointer-events:none;animation:fade .4s .6s backwards}
+.casino .sm{position:relative;aspect-ratio:13.4/12.2;container-type:inline-size;transform:translateX(4.6%);will-change:transform}
+.casino .sbase{position:absolute;inset:0;width:100%;height:100%;display:block;filter:drop-shadow(0 18px 26px #000b)}
 .casino #reels{position:absolute;left:17.31%;top:44.26%;width:56.12%;height:23.77%}
 .sl{position:absolute;background-size:100% 100%;mix-blend-mode:screen;pointer-events:none}
 .sl.bulb0{left:7.125%;top:11.325%;width:77.125%;height:84.146%;background-image:url(shop/bulb0.webp)}
@@ -294,8 +296,8 @@ nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
 .sbtn{position:absolute;top:78.5%;width:27.1%;height:7.5%;padding:0 2px;background:none;border:0;border-radius:10px;cursor:pointer;font:800 max(10.5px,2.5cqw)/1.1 Cinzel,serif;color:#b9a37a;text-shadow:0 1px 2px #000}
 .sbtn.l{left:16.4%}.sbtn.r{left:47.2%}
 .sbtn:not(:disabled){color:#fff;text-shadow:0 1px 3px #000c,0 0 2px #000}.sbtn:not(:disabled):hover{filter:brightness(1.15)}.sbtn:not(:disabled):active{transform:translateY(1.5px)}.sbtn:disabled{cursor:default}
-.casino.tense .sm{animation:tense .45s ease-in-out infinite}
-@keyframes tense{50%{transform:translateX(4.6%) scale(1.012)}}
+.casino.tense .sm{animation:tense .16s linear infinite}
+@keyframes tense{25%{transform:translate(calc(4.6% - 1.5px),1px)}50%{transform:translate(calc(4.6% + 1.5px),-1px)}75%{transform:translate(calc(4.6% - 1px),-1px)}}
 .casino .need{margin:6px 0 0;text-align:center;color:#e8c98a;font-size:15px}
 .oddt{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;max-width:820px;margin:14px auto 0}
 .oddt div{display:grid;justify-items:center;gap:1px;padding:8px 4px 9px;border-radius:10px;background:#1a110a;border:1px solid #4a3220;font-size:13.5px;color:#d8c49a;text-align:center}
@@ -967,26 +969,27 @@ function itemCard(g, acts, stag) {
 
 // --- sound: little synth effects (respects the sound toggle) ---
 const SFX = (() => {
-  let A = null, noise = null, lastTick = 0;
+  let A = null, noise = null, lastTick = 0, rise = [];
   const ctx = () => { if (!sound) return null;
     try { A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()); if (A.state === 'suspended') A.resume(); return A; } catch (e) { return null; } };
   const tone = (f, t0, dur, type = 'triangle', vol = .15, f2) => { const a = ctx(); if (!a) return;
     const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + t0; o.type = type; o.frequency.setValueAtTime(f, t);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
-    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .03); };
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .03); return g; };
   const nz = (t0, dur, vol, f1, f2, q = 1, rise) => { const a = ctx(); if (!a) return;
     if (!noise) { noise = a.createBuffer(1, a.sampleRate, a.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
     const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime + t0;
     s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f1, t); f.frequency.exponentialRampToValueAtTime(f2, t + dur);
     if (rise) { g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur); } else { g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur); }
-    s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + dur + .03); };
+    s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + dur + .03); return g; };
   const scale = [523, 659, 784, 1047, 1319, 1568, 2093, 2637];
   return {
     tick(p = 0) { const n = performance.now(); if (n - lastTick < 30) return; lastTick = n; tone(1300 + p * 900, 0, .035, 'square', .03); },
     lever() { nz(0, .3, .3, 900, 200, 2); tone(140, 0, .25, 'sine', .3, 55); },
     thunk(hi) { tone(hi ? 220 : 170, 0, .2, 'sine', .4, 70); nz(0, .09, .25, 2400, 400, 1); },
-    riser(d) { tone(180, 0, d, 'sawtooth', .045, 1400); tone(182, 0, d, 'square', .03, 1410); nz(0, d, .12, 300, 7000, 2, true); },
+    riser(d) { rise = [tone(180, 0, d, 'sawtooth', .045, 1400), tone(182, 0, d, 'square', .03, 1410), nz(0, d, .12, 300, 7000, 2, true)]; },
+    hush() { for (const g of rise) if (g) { g.gain.cancelScheduledValues(A.currentTime); g.gain.setTargetAtTime(0, A.currentTime, .03); } rise = []; },
     crack(i) { nz(0, .22, .45, 2500 + i * 1500, 700, .8); tone(260 + i * 160, 0, .16, 'square', .08, 120); tone(880 * i, .02, .12, 'triangle', .06); },
     boom() { nz(0, 1.2, .7, 6000, 60, .5); tone(95, 0, .9, 'sine', .55, 32); },
     stat(i) { tone(988 + i * 160, 0, .1, 'triangle', .11); tone(1976 + i * 320, .02, .08, 'sine', .04); },
@@ -1022,7 +1025,8 @@ function fxRain(sec, colors, kinds = ['conf']) {
   drop();
 }
 function fxLoop(now) {
-  const x = FXP.x, dt = Math.min(.05, (now - FXP.t) / 1000); FXP.t = now;
+  const x = FXP.x, dt = Math.min(.05, (now - FXP.t) / 1000), r = FXP.c.width / innerWidth; FXP.t = now;
+  x.setTransform(r, 0, 0, r, 0, 0);   // set every frame: a graphics reset wipes it
   x.clearRect(0, 0, innerWidth, innerHeight);
   FXP.p = FXP.p.filter(p => (p.life += dt) < p.max && p.y < innerHeight + 40);
   for (const p of FXP.p) {
@@ -1051,7 +1055,7 @@ function boom(r, x, y, big) {   // the payoff, scaled by rarity
 // --- the slot machine ---
 let shopBusy = false, lastSpin = null;
 const SLOTK = ['weapon', 'offhand', 'head', 'chest', 'legs', 'hands', 'feet', 'neck', 'ring'];   // order of the gear symbols in shop/symbols.webp
-const symImg = new Image(); symImg.onload = () => { REELS.forEach(r => r.cells = {}); reelsDraw(); };
+const symImg = new Image(); symImg.onload = () => { REELS.forEach(r => r.cells = {}); reelsDraw(); reelsWarm(); };
 // The reels roll on a real cylinder. Numbers are the render's own units: camera at (.62, 5.85, 38), cylinder radius 2.6 around y 5.1, z -3.05.
 const RG = { cx: .62, cy: 5.85, cz: 38, yc: 5.1, zc: -3.05, r: 2.6, pitch: 2.02, w: 3.4, h: 2.9, span: 7.52 };
 function Reel(i, cx, pool, sym, name, color) { Object.assign(this, { i, cx, pool, sym, name, color, keys: new Map(), pos: 0, v: 0, cells: {}, glow: 0, pop: 0, mode: '' }); }
@@ -1063,7 +1067,7 @@ Reel.prototype.cell = function (k, W, H, blur) {   // one face of the reel, draw
   else { const [sx, sy] = this.sym(k), lab = H * .135 > 9, z = H * (lab ? .79 : .9); if (symImg.naturalWidth) x.drawImage(symImg, sx * 192, sy * 192, 192, 192, (W - z) / 2, H * (lab ? .015 : .05), z, z);
     if (lab) { x.font = `800 ${H * .135}px Cinzel, serif`; x.textAlign = 'center'; x.fillStyle = this.color(k); x.shadowColor = '#000'; x.shadowBlur = H * .05; x.fillText(this.name(k), W / 2, H * .9); x.shadowBlur = 0; }
     x.fillStyle = '#c9973f66'; x.fillRect(W * .06, 0, W * .88, Math.max(1, H * .012)); }
-  return this.cells[id] = c;
+  c.addEventListener('contextrestored', reelsFresh); return this.cells[id] = c;
 };
 Reel.prototype.draw = function (x, cw, ch) {
   const u = cw / RG.span, W = Math.round(RG.w * u), H = Math.round(RG.pitch * u), left = (this.cx - RG.w / 2 + 3.76) * u, blur = this.v > 9 ? .5 : this.v > 3.5 ? .22 : 0;
@@ -1071,10 +1075,15 @@ Reel.prototype.draw = function (x, cw, ch) {
   const st = x.createLinearGradient(0, 0, 0, ch); st.addColorStop(0, '#15101c'); st.addColorStop(.42, '#4a3c5c'); st.addColorStop(.6, '#3d314d'); st.addColorStop(1, '#100b16'); x.fillStyle = st; x.fillRect(left, 0, W, ch);
   const col = this.glow ? this.color(this.key(Math.round(this.pos))) : '';
   if (this.glow) { const g = x.createRadialGradient(left + W / 2, ch / 2, 0, left + W / 2, ch / 2, W * .55); g.addColorStop(0, col + Math.round(this.glow * 150).toString(16).padStart(2, '0')); g.addColorStop(1, col + '00'); x.fillStyle = g; x.fillRect(left, 0, W, ch); }
-  for (let y = 0; y < ch; y++) {
-    const Y = RG.yc + RG.h / 2 - (y + .5) / u, dy = (Y - RG.cy) / RG.cz, A = dy * dy + 1, oy = RG.cy - RG.yc, oz = RG.cz - RG.zc, B = oy * dy - oz, D = B * B - A * (oy * oy + oz * oz - RG.r * RG.r); if (D < 0) continue;
-    const t = (-B - Math.sqrt(D)) / A, py = oy + dy * t, z = RG.cz - t, at = this.pos + Math.asin(Math.max(-1, Math.min(1, py / RG.r))) * RG.r / RG.pitch, n = Math.round(at), f = .5 - (at - n), k = RG.cz / (RG.cz - z);
-    x.drawImage(this.cell(this.key(n), W, H, blur), 0, Math.min(H - 1, f * H), W, 1, left + W / 2 + ((RG.cx + (this.cx - RG.cx) * k) - this.cx) * u - W * k / 2, y, W * k, 1.35);
+  // where a screen row meets the cylinder: which face (at) and how wide it looks (k). Bands of rows share one draw, split where two faces meet.
+  const hit = y => { const Y = RG.yc + RG.h / 2 - y / u, dy = (Y - RG.cy) / RG.cz, A = dy * dy + 1, oy = RG.cy - RG.yc, oz = RG.cz - RG.zc, B = oy * dy - oz, D = B * B - A * (oy * oy + oz * oz - RG.r * RG.r); if (D < 0) return null;
+    const t = (-B - Math.sqrt(D)) / A, z = RG.cz - t; return { y, at: this.pos + Math.asin(Math.max(-1, Math.min(1, (oy + dy * t) / RG.r))) * RG.r / RG.pitch, k: RG.cz / (RG.cz - z) }; };
+  const N = Math.min(64, Math.ceil(ch / 4)); let a = hit(0);
+  for (let q = 1; q <= N; q++) {
+    const b = hit(ch * q / N); if (a && b && a.at > b.at) {
+      const k = (a.k + b.k) / 2, dx = left + W / 2 + ((RG.cx + (this.cx - RG.cx) * k) - this.cx) * u - W * k / 2, yAt = v => a.y + (a.at - v) / (a.at - b.at) * (b.y - a.y);
+      for (let n = Math.round(a.at); n >= Math.round(b.at); n--) { const hi = Math.min(a.at, n + .5), lo = Math.max(b.at, n - .5); if (hi <= lo) continue; const s0 = (.5 - (hi - n)) * H, s1 = (.5 - (lo - n)) * H, y0 = yAt(hi); x.drawImage(this.cell(this.key(n), W, H, blur), 0, s0, W, Math.max(.01, s1 - s0), dx, y0, W * k, yAt(lo) - y0 + .6); } }
+    a = b;
   }
   if (this.pop) { const [sx, sy] = this.sym(this.key(Math.round(this.pos))), z = H * .79 * (1 + this.pop * .2); x.drawImage(symImg, sx * 192, sy * 192, 192, 192, left + (W - z) / 2, ch / 2 - H * .09 - z / 2, z, z); }
   x.globalCompositeOperation = 'source-atop'; const s = x.createLinearGradient(0, 0, 0, ch); s.addColorStop(0, '#000000e0'); s.addColorStop(.12, '#00000060'); s.addColorStop(.26, '#0000'); s.addColorStop(.78, '#0000'); s.addColorStop(.9, '#00000060'); s.addColorStop(1, '#000000f0'); x.fillStyle = s; x.fillRect(left, 0, W, ch);
@@ -1082,6 +1091,7 @@ Reel.prototype.draw = function (x, cw, ch) {
 };
 Reel.prototype.loop = function () { this.keys.clear(); this.pos = 0; this.mode = 'spin'; this.glow = this.pop = 0; this.v = 0; reelsRun(); };
 Reel.prototype.stopNow = function () { this.mode = ''; this.v = 0; this.pos = Math.round(this.pos); reelsDraw(); };
+Reel.prototype.put = function (k) { this.mode = ''; this.v = this.pop = 0; this.glow = .6; this.pos = Math.round(this.pos); this.keys.set(this.pos, k); reelsDraw(); };   // show a result right away
 // Slows down onto `final`; `near` puts tempting values right around it. onCell(key, index, last index) fires as faces pass.
 Reel.prototype.land = function (final, ms, near, onCell) {
   if (RM) ms = 300; const p0 = this.pos, N = 3, to = Math.round(p0 + Math.max(4, this.v * ms / 1000 / N)); this.keys.set(to, final); if (near) { if (near[0]) this.keys.set(to - 1, near[0]); if (near[1]) this.keys.set(to + 1, near[1]); }
@@ -1102,33 +1112,231 @@ function reelsTick(now) {
   }
   reelsDraw(); if (busy && document.getElementById('reels')) requestAnimationFrame(reelsTick); else reelsOn = false;
 }
-function slotMount() { if (!document.getElementById('reels')) return; if (!symImg.src) symImg.src = 'shop/symbols.webp'; reelsDraw(); if (REELS.some(r => r.mode)) reelsRun(); }
-addEventListener('resize', () => reelsDraw()); document.fonts?.ready.then(() => { REELS.forEach(r => r.cells = {}); reelsDraw(); });
+let freshT = 0; function reelsFresh() { clearTimeout(freshT); freshT = setTimeout(() => { REELS.forEach(r => r.cells = {}); reelsDraw(); reelsWarm(); }, 50); }   // the graphics card was reset: every saved face is blank, so draw them again
+function reelsWarm() {
+  const c = document.getElementById('reels'); if (!c || !c.width || !symImg.naturalWidth) return; const u = c.width / RG.span, W = Math.round(RG.w * u), H = Math.round(RG.pitch * u);
+  const todo = REELS.flatMap(r => (r.i ? RAR : SLOTK).flatMap(k => [0, .22, .5].map(b => [r, k, b]))).filter(([r, k, b]) => !r.cells[k + W + b]);
+  const step = () => { const t = performance.now(); while (todo.length && performance.now() - t < 4) { const [r, k, b] = todo.shift(); r.cell(k, W, H, b); } if (todo.length) setTimeout(step, 16); }; step();
+}
+function slotMount() { if (!document.getElementById('reels')) return; if (!symImg.src) symImg.src = 'shop/symbols.webp'; reelsDraw(); reelsWarm(); if (REELS.some(r => r.mode)) reelsRun(); }
+addEventListener('resize', () => reelsDraw()); document.fonts?.ready.then(() => { REELS.forEach(r => r.cells = {}); reelsDraw(); reelsWarm(); });
 function pullLever() { const l = document.querySelector('.lev'); if (!l || RM) return; const t0 = performance.now(); const f = now => { const t = now - t0, a = t < 240 ? (t / 240) ** 1.6 : t < 330 ? 1 : Math.max(0, 1 - (t - 330) / 420) ** 1.5; l.style.backgroundPositionX = Math.round(a * 11) / 11 * 100 + '%'; if (t < 760) requestAnimationFrame(f); }; requestAnimationFrame(f); }
+// --- the spin show: storm while it spins, a climb through the rarities, then the winning rarity takes over the screen.
+// Two canvases, one behind the machine and one in front, that only exist while a show is running.
+const SHOW = (() => {
+  const $ = id => document.getElementById(id), TAU = 6.2832, rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), ease = t => 1 - (1 - t) ** 3;
+  const SH = { L: [], on: false, last: 0, W: 0, H: 0, id: 0, lite: false, avg: 0 }, DEAD = {}; let CB, CF, xb, xf, spot, hint;
+  const many = n => SH.lite ? n * .45 : n, back = () => SH.lite ? .3 : .5;   // the back layer is all soft light, so a small canvas looks the same
+  function size() { if (!CB) return; SH.W = document.documentElement.clientWidth; SH.H = innerHeight; CB.width = SH.W * back(); CB.height = SH.H * back(); CF.width = SH.W; CF.height = SH.H; }
+  function light() { if (!SH.lite) { SH.lite = true; size(); } }   // weak or struggling graphics: fewer sparks, smaller canvas, for the rest of the visit
+  addEventListener('resize', size);
+  function start() {
+    stop(); const mk = k => { const c = document.createElement('canvas'); c.className = 'shw ' + k; c.setAttribute('aria-hidden', 'true'); c.addEventListener('contextlost', light); document.body.appendChild(c); return c; };
+    CB = mk('b'); CF = mk('f'); xb = CB.getContext('2d'); xf = CF.getContext('2d'); size(); SH.avg = 0; $('casino').classList.add('show');
+  }
+  function stop() { SH.id++; SH.L = []; SFX.hush(); hint?.remove(); hint = null; $('casino')?.classList.remove('show'); if (CB) { for (const c of [CB, CF]) { c.remove(); c.width = c.height = 0; } CB = CF = null; } }
+  const wait = ms => { const id = SH.id; return new Promise((ok, no) => setTimeout(() => id === SH.id ? ok() : no(DEAD), ms)); };   // a stopped show never carries on
+  const later = (f, ms) => { const id = SH.id; setTimeout(() => { if (id === SH.id) f(); }, ms); };
+  // resolves when someone clicks, taps or presses Escape, Enter or Space
+  function skipped() {
+    hint = document.createElement('p'); hint.className = 'skiph'; hint.textContent = matchMedia('(pointer:coarse)').matches ? 'Tap to skip' : 'Click to skip'; document.body.appendChild(hint);
+    const id = SH.id, t0 = performance.now();
+    return new Promise(res => { const go = e => { if (id !== SH.id) return off(); if (e.type === 'keydown' && !['Escape', 'Enter', ' '].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); if (performance.now() - t0 < 500) return; off(); res(); };
+      const off = () => { removeEventListener('click', go, true); removeEventListener('keydown', go, true); }; addEventListener('click', go, true); addEventListener('keydown', go, true); });
+  }
+  // z 0 = behind the machine, 1 = in front. draw(x, seconds alive, dt) returns false when it is finished
+  function fx(z, draw) { if (!CB || !$('reels')) return; SH.L.push({ z, draw, t: 0 }); if (!SH.on) { SH.on = true; SH.last = performance.now(); requestAnimationFrame(loop); } }
+  function loop(now) {
+    if (!CB) { SH.on = false; return; } if (now - SH.last < 12) return void requestAnimationFrame(loop);   // 60 to 80 frames a second is plenty, even on a 240 Hz screen
+    const real = Math.max(0, (now - SH.last) / 1000), dt = Math.min(.05, real), q = CB.width / SH.W; SH.last = now;   // effects age by the real clock, so a slow computer never piles them up
+    if (real < .3) { SH.avg += (real - SH.avg) * .04; if (SH.avg > .036) light(); }
+    xb.setTransform(q, 0, 0, q, 0, 0); xf.setTransform(1, 0, 0, 1, 0, 0); xb.clearRect(0, 0, SH.W, SH.H); xf.clearRect(0, 0, SH.W, SH.H);
+    const run = $('reels') ? SH.L : []; SH.L = [];
+    const keep = run.filter(e => { e.t += real; const x = e.z ? xf : xb; x.save(); const k = e.draw(x, e.t, dt) !== false; x.restore(); return k; });
+    SH.L = keep.concat(SH.L);
+    if (SH.L.length) requestAnimationFrame(loop); else { SH.on = false; xb.clearRect(0, 0, SH.W, SH.H); xf.clearRect(0, 0, SH.W, SH.H); }
+  }
+  const at = () => { const b = $('casino')?.querySelector('.sbase'), c = $('reels'); if (!b || !c) return spot; const m = b.getBoundingClientRect(), r = c.getBoundingClientRect();
+    return spot = { x: m.left + m.width * .455, y: m.top + m.height * .5, top: m.top + m.height * .12, bot: m.bottom, w: m.width * .83, h: m.height, gx: r.left + r.width * .775, gy: r.top + r.height * .45, gs: r.height * .62 }; };
+  const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+  const hue = (h, l = 55) => { h = ((Math.round(h / 15) * 15) % 360 + 360) % 360; const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - Math.min(l / 100, 1 - l / 100) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); }; return '#' + f(0) + f(8) + f(4); };
+  const GL = {};
+  function glow(c) { if (GL[c]) return GL[c]; const k = document.createElement('canvas'); k.width = k.height = 128; const x = k.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, '#ffffff'); g.addColorStop(.16, rgba(c, .95)); g.addColorStop(.45, rgba(c, .3)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); k.addEventListener('contextrestored', () => delete GL[c]); return GL[c] = k; }
+  const icon = (x, i, row, px, py, s, r = 0) => { x.save(); x.translate(px, py); x.rotate(r); x.drawImage(symImg, i * 192, row * 192, 192, 192, -s / 2, -s / 2, s, s); x.restore(); };
+  const neon = c => $('casino')?.style.setProperty('--nc', c);
+  const PC = { common: ['#b9b4c4', '#8a8698'], uncommon: ['#1eff00', '#0f9c2c'], rare: ['#2f8dff', '#37e0ff'], epic: ['#b65cff', '#ff4ad8'], legendary: ['#ff8000', '#ffd21f'], radiant: ['#fff3c8', '#9fe8ff'], mystique: ['#ff2a2a', '#8a0016'] };
+  const wedges = (x, n, R, ang, wid) => { const al = x.globalAlpha; x.globalAlpha = al * .5; for (const q of [1.35, .7]) wedge(x, n, R, ang, i => wid(i) * q); x.globalAlpha = al; };   // four widths on top of each other make soft edges
+  const wedge = (x, n, R, ang, wid) => { x.beginPath(); for (let i = 0; i < n; i++) { const r = ang(i), w = wid(i); x.moveTo(0, 0); x.lineTo(Math.cos(r - w) * R, Math.sin(r - w) * R); x.lineTo(Math.cos(r + w) * R, Math.sin(r + w) * R); x.closePath(); } x.fill(); };
+
+  // --- building blocks ---
+  function ring(z, x0, y0, c, size = 1, w = 14) {
+    fx(z, (x, t) => { const p = t / .7; if (p >= 1) return false; x.globalCompositeOperation = 'lighter'; x.strokeStyle = rgba(c, (1 - p) ** 1.5); x.lineWidth = w * (1 - p) + 1; x.beginPath(); x.arc(x0, y0, ease(p) * SH.H * .6 * size, 0, TAU); x.stroke(); });
+  }
+  function beams(st) {   // st: { col(t) => [a, b], power, off }
+    fx(0, (x, t) => {
+      st.p = (st.p || 0) + ((st.off ? 0 : st.power) - (st.p || 0)) * .07; if (st.off && st.p < .02) return false;
+      const a = at(), R = Math.hypot(SH.W, SH.H) * .75, cs = st.col(t); x.globalCompositeOperation = 'lighter'; x.translate(a.x, a.y);
+      cs.forEach((c, k) => { const g = x.createRadialGradient(0, 0, a.w * .2, 0, 0, R); g.addColorStop(0, rgba(c, .62 * st.p)); g.addColorStop(.5, rgba(c, .22 * st.p)); g.addColorStop(1, rgba(c, 0)); x.fillStyle = g;
+        wedges(x, 9, R, i => t * (k ? -.32 : .5) * (1 + st.p) + i * TAU / 9 + k * .3, i => .12 + .05 * Math.sin(t * 2.3 + i * 2 + k)); });
+      const s = a.w * (1.5 + .1 * Math.sin(t * 9)) * (.7 + st.p * .5); x.globalAlpha = st.p * .7; x.drawImage(glow(cs[0]), -s / 2, -s / 2, s, s);
+    });
+  }
+  function sparks(z, x0, y0, n, cols, pow = 1, up = false) {
+    const P = Array.from({ length: many(n) }, () => { const a = up ? rnd(-2.3, -.84) : rnd(0, TAU), v = rnd(120, 760) * pow; return { x: x0, y: y0, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: cols[Math.random() * cols.length | 0], s: rnd(8, 26), m: rnd(.6, 1.7) }; });
+    fx(z, (x, t, dt) => { x.globalCompositeOperation = 'lighter'; let live = false;
+      for (const p of P) { if (t > p.m) continue; live = true; p.vx *= 1 - 1.6 * dt; p.vy = p.vy * (1 - 1.6 * dt) + 500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; x.globalAlpha = 1 - t / p.m; x.drawImage(glow(p.c), p.x - p.s / 2, p.y - p.s / 2, p.s, p.s); }
+      return live; });
+  }
+  function veil(st) { fx(0, x => { st.a = (st.a || 0) + ((st.off ? 0 : st.to) - (st.a || 0)) * .08; if (st.off && st.a < .01) return false; x.fillStyle = `rgba(6,3,12,${st.a})`; x.fillRect(0, 0, SH.W, SH.H); }); }
+  function slam(text, c, o = {}) {
+    fx(1, (x, t) => { const p = t / (o.d || 2.1); if (p >= 1) return false;
+      const a = at(), k = t < .16 ? 3.4 - 2.4 * ease(t / .16) : 1 + .03 * Math.sin(t * 7), s = Math.min(SH.W / (text.length * .8), 112);
+      x.globalAlpha = clamp(t / .1) * clamp((1 - p) * 5); x.translate(SH.W < 700 ? SH.W / 2 : a.x, o.y ?? a.y); x.scale(k, k); x.font = `800 ${s}px Cinzel, serif`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round'; x.lineWidth = s * .16; x.strokeStyle = '#0b0610'; x.strokeText(text, 0, 0);
+      x.globalCompositeOperation = 'lighter'; const gw = s * text.length * .95; x.globalAlpha *= .5; x.drawImage(glow(c), -gw / 2, -s * 1.1, gw, s * 2.2); x.globalAlpha *= 2; x.globalCompositeOperation = 'source-over';
+      const g = x.createLinearGradient(0, -s / 2, 0, s / 2); g.addColorStop(0, '#ffffff'); g.addColorStop(.45, c); g.addColorStop(1, c); x.fillStyle = g; x.fillText(text, 0, 0); });
+  }
+
+  // --- 1. Treasure Storm: the machine pours out gear while colored beams sweep, then everything is sucked into the gem and explodes ---
+  function storm() {
+    const st = { power: .35, col: t => [hue(t * 150), hue(t * 150 + 140)] }, vl = { to: .72 }, I = []; let acc = 0, mode = 'pour', pull = 0; veil(vl); beams(st);
+    fx(1, (x, t, dt) => {
+      if (mode === 'gone') return false; const a = at();
+      if (mode === 'pour') { acc += dt * many(10 + 46 * st.power); while (acc > 1) { acc--; const gem = Math.random() < .4, sd = Math.random() < .5 ? -1 : 1; I.push({ i: Math.random() * (gem ? 7 : 9) | 0, row: gem ? 1 : 0, x: a.x + rnd(-.2, .2) * a.w, y: a.top, vx: sd * rnd(40, SH.W * .42), vy: -rnd(340, 820) * (SH.H / 900), r: rnd(0, TAU), vr: rnd(-7, 7), s: rnd(34, 74), h: rnd(0, 360) }); } }
+      else pull = Math.min(1, pull + dt / .42);
+      for (const p of I) {
+        if (mode === 'pull') { const q = 1 - Math.exp(-dt * pull * 22); p.x += (a.gx - p.x) * q; p.y += (a.gy - p.y) * q; p.r += 12 * dt; } else { p.vy += 780 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; }
+        const s = p.s * (1 - pull * .75); x.globalCompositeOperation = 'lighter'; x.globalAlpha = .6; x.drawImage(glow(p.row ? RC[RAR[p.i]] : hue(p.h + t * 200)), p.x - s * 1.1, p.y - s * 1.1, s * 2.2, s * 2.2); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; icon(x, p.i, p.row, p.x, p.y, s, p.r); }
+      for (let i = I.length; i--;) if (I[i].y > SH.H + 60) I.splice(i, 1);
+    });
+    return { heat: v => { st.power = .35 + .65 * v; },
+      async win(r) {
+        mode = 'pull'; await wait(430); mode = 'gone'; const a = at(), c = PC[r], k = RAR.indexOf(r); st.col = () => c; st.power = .5 + k * .12;
+        ring(1, a.gx, a.gy, c[0], .7 + k * .12, 20); ring(1, a.gx, a.gy, c[1], .5 + k * .12, 10); sparks(1, a.gx, a.gy, 50 + k * 34, PAL[r], .8 + k * .12);
+        const n = 8 + k * 7, J = Array.from({ length: n }, (_, i) => { const q = i / n * TAU + rnd(-.2, .2), v = rnd(300, 900); return { x: a.gx, y: a.gy, vx: Math.cos(q) * v, vy: Math.sin(q) * v - 160, r: rnd(0, TAU), vr: rnd(-8, 8), s: rnd(30, 62) }; });
+        fx(1, (x, t, dt) => { if (t > 2.4) return false; x.globalAlpha = clamp((2.4 - t) * 2); for (const p of J) { p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; icon(x, k, 1, p.x, p.y, p.s, p.r); } });
+      }, end() { mode = 'gone'; st.off = vl.off = true; } };
+  }
+
+  // --- 2. Rarity Climb: the light climbs one rarity at a time and you never know which step is the last ---
+  function climb() {
+    const vl = { to: .66 }; veil(vl); let lv = -1, off = false, bump = 0, stop = false, w = 0;
+    fx(0, (x, t, dt) => {
+      if (off && w < .02) return false; const a = at(), c = PC[RAR[Math.max(0, lv)]]; w += ((off || lv < 0 ? 0 : .35 + lv * .13) - w) * .12; bump *= Math.exp(-dt * 6); x.globalCompositeOperation = 'lighter';
+      const W = a.w * (w + .05 * Math.sin(t * 22) * w) * 1.3 * (1 + bump * .4) + 1, g = x.createLinearGradient(a.x - W, 0, a.x + W, 0); g.addColorStop(0, rgba(c[0], 0)); g.addColorStop(.3, rgba(c[1], .34)); g.addColorStop(.5, rgba(c[0], .9)); g.addColorStop(.7, rgba(c[1], .34)); g.addColorStop(1, rgba(c[0], 0));
+      x.globalAlpha = Math.min(1, w * 3); x.fillStyle = g; x.fillRect(a.x - W, 0, W * 2, SH.H); x.globalAlpha *= .8;
+      for (let i = 0; i < 16 + lv * 8; i++) { const q = (i * .618 + t * (.6 + i % 5 * .18)) % 1, s = 10 + i % 4 * 8; x.drawImage(glow(c[i % 2]), a.x + Math.sin(i * 12.9) * W * .9 - s / 2, SH.H * (1.05 - q * 1.15), s, s * 3.4); }
+    });
+    fx(1, (x, t) => {
+      if (off) return false; const a = at(), gap = Math.min(a.w / 6.4, 82), y = Math.min(a.bot + gap * .62, SH.H - gap * .6);
+      for (let i = 0; i < 7; i++) { const lit = i <= lv, top = i === lv, px = a.x + (i - 3) * gap, s = gap * (lit ? top ? .98 + bump * .5 : .74 : .5), tease = !lit && i === lv + 1 && !stop ? .35 + .35 * Math.sin(t * 12) : 0;
+        if (lit || tease) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = lit ? top ? 1 : .5 : tease; x.drawImage(glow(RC[RAR[i]]), px - s * 1.2, y - s * 1.2, s * 2.4, s * 2.4); x.globalCompositeOperation = 'source-over'; }
+        x.globalAlpha = lit ? 1 : .3 + tease * .5; icon(x, i, 1, px, y, s); }
+    });
+    const step = i => { lv = i; bump = 1; const a = at(), c = PC[RAR[i]]; neon(c[0]); ring(0, a.x, a.y, c[0], .5 + i * .12, 10 + i * 4); sparks(1, a.x, a.bot - 10, 14 + i * 12, PAL[RAR[i]], .7 + i * .12, true); quake($('casino'), i >= 4); SFX.thunk(i > 2); SFX.stat(i * 1.4); };
+    return {
+      async run(rank, ms) { const T = i => ms * ((i + 1) / (rank + 1)) ** .82; let was = 0; for (let i = 0; i < rank; i++) { await wait(T(i) - was); was = T(i); step(i); } await wait(ms - was); step(rank); stop = true; },
+      win(r) { const k = RAR.indexOf(r), c = PC[r]; for (let i = 0; i < 1 + (k >> 1); i++) later(() => { const b = at(); ring(1, b.x, b.y, c[i % 2], .8 + k * .1, 18); sparks(1, b.x + rnd(-.4, .4) * b.w, b.y + rnd(-.3, .2) * b.h, 22 + k * 12, PAL[r], 1); }, i * 260); },
+      end() { off = vl.off = true; } };
+  }
+
+  // --- 3. Gem Breakout: the winning gem smashes out of the machine, hangs in the air, cracks and shatters ---
+  async function breakout(r) {
+    const k = RAR.indexOf(r), c = PC[r], a = at(), Z = Math.min(SH.W, SH.H) * .5, hold = .9 + k * .14, cx = a.x, cy = SH.H * .46; let done = false, crack = 0, dark = 0;
+    const cr = Array.from({ length: 11 }, (_, i) => { let q = i / 11 * TAU + rnd(-.2, .2), d = 0; const p = [[0, 0]]; while (d < .31) { d = Math.min(.36, d + rnd(.05, .1)); q += rnd(-.3, .3); p.push([Math.cos(q) * d, Math.sin(q) * d]); } return p; });
+    sparks(1, a.gx, a.gy, 40, ['#ffffff', '#bfe4ff'], .9); ring(1, a.gx, a.gy, '#ffffff', .4, 8); quake($('casino'), true); SFX.crack(1);
+    fx(1, x => { dark += ((done ? 0 : .86) - dark) * .12; x.fillStyle = `rgba(5,2,10,${dark})`; x.fillRect(0, 0, SH.W, SH.H); return !(done && dark < .02); });
+    fx(1, (x, t) => {
+      if (done) return false; const p = ease(clamp(t / .55)), px = a.gx + (cx - a.gx) * p, py = a.gy + (cy - a.gy) * p - Math.sin(p * Math.PI) * SH.H * .12, s = a.gs + (Z - a.gs) * p, sh = crack * 9; x.translate(px + rnd(-sh, sh), py + rnd(-sh, sh)); x.globalCompositeOperation = 'lighter';
+      for (let q = 0; q < 2; q++) { const R = s * 1.9, g = x.createRadialGradient(0, 0, 0, 0, 0, R); g.addColorStop(0, rgba(c[q], .35 + crack * .4)); g.addColorStop(1, rgba(c[q], 0)); x.fillStyle = g; wedges(x, 12, R, i => t * (q ? -.5 : .7) + i * TAU / 12, () => .07 + crack * .08); }
+      const b = s * (1.5 + crack * .9 + .08 * Math.sin(t * 14)); x.globalAlpha = .75; x.drawImage(glow(c[0]), -b / 2, -b / 2, b, b); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; icon(x, k, 1, 0, 0, s, (1 - p) * -5 + Math.sin(t * 2) * .06);
+      if (crack) { x.globalCompositeOperation = 'lighter'; x.lineJoin = 'round'; for (const [w, col] of [[9, rgba(c[0], .55)], [3, '#fff']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); for (const l of cr.slice(0, Math.ceil(crack * cr.length))) l.forEach(([u, v], i) => i ? x.lineTo(u * s, v * s) : x.moveTo(0, 0)); x.stroke(); } }
+    });
+    await wait(560); SFX.thunk(); ring(1, cx, cy, c[0], .6, 10);
+    for (let i = 1; i <= 3; i++) { await wait(hold * 1000 / 3); crack = i / 3; SFX.crack(i); ring(1, cx, cy, '#ffffff', .25 + i * .08, 5); sparks(1, cx, cy, 10 + i * 8, PAL[r], .7); }
+    await wait(260); done = true; SFX.boom(); flash(k >= 5 ? '#fff' : c[0], .5); ring(1, cx, cy, c[0], 1.3, 30); ring(1, cx, cy, '#ffffff', .9, 14); sparks(1, cx, cy, 70 + k * 34, PAL[r], 1.4); quake($('casino'), k >= 3);
+    const N = 15, P = Array.from({ length: N }, (_, i) => { const q = (i + .5) / N * TAU, v = rnd(260, 900); return { a: i / N * TAU, b: (i + 1) / N * TAU, x: cx, y: cy, vx: Math.cos(q) * v, vy: Math.sin(q) * v - 120, r: 0, vr: rnd(-6, 6) }; });
+    fx(1, (x, t, dt) => { if (t > 1.8) return false; x.globalAlpha = clamp((1.8 - t) * 1.6); for (const p of P) { p.vy += 820 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.beginPath(); x.moveTo(0, 0); x.lineTo(Math.cos(p.a) * Z, Math.sin(p.a) * Z); x.lineTo(Math.cos(p.b) * Z, Math.sin(p.b) * Z); x.clip(); icon(x, k, 1, 0, 0, Z); x.restore(); } });
+    return cy;
+  }
+
+  // --- 4. Rarity Worlds: every rarity takes over the whole screen in its own way ---
+  function world(r) {
+    const k = RAR.indexOf(r), c = PC[r], D = [1.6, 2.6, 2.8, 3.2, 3.6, 3.8, 4.4][k], fade = t => clamp(t * 3) * clamp((D - t) * 1.8), a = at();
+    const scene = (z, f) => fx(z, (x, t, dt) => { if (t > D) return false; x.globalAlpha = fade(t); f(x, t, dt, fade(t)); });
+    const wash = (col, o) => scene(0, (x, t, dt, f) => { x.globalAlpha = f * o; x.fillStyle = col; x.fillRect(0, 0, SH.W, SH.H); });
+    const drift = (z, n, mk, dr) => { const P = Array.from({ length: many(n) }, (_, i) => mk(i)); scene(z, (x, t, dt, f) => { for (const p of P) dr(x, p, t, dt, f); }); };
+    const put = (x, col, px, py, s, sy = s) => x.drawImage(glow(col), px - s / 2, py - sy / 2, s, sy);
+    if (k === 0) drift(1, 34, () => ({ x: a.x + rnd(-.5, .5) * a.w, y: a.bot, vx: rnd(-90, 90), vy: rnd(-120, -20), s: rnd(40, 110) }), (x, p, t, dt, f) => { p.x += p.vx * dt; p.y += p.vy * dt; x.globalAlpha = f * .25; put(x, '#b9b4c4', p.x, p.y, p.s); });
+    if (k === 1) {   // a whirl of leaves
+      wash('#031a06', .8);
+      drift(1, 80, i => ({ q: rnd(0, TAU), h: rnd(0, 1), v: rnd(.16, .4), R: rnd(.3, .85), s: rnd(8, 20), c: ['#1eff00', '#7dff5a', '#0fae2c', '#d7ff8a'][i % 4] }), (x, p, t, dt) => { p.h += p.v * dt; p.q += dt * 2.4; x.save(); x.translate(a.x + Math.cos(p.q) * a.w * p.R, SH.H * (1.05 - p.h % 1 * 1.15)); x.rotate(p.q * 2); x.fillStyle = p.c; x.beginPath(); x.moveTo(-p.s, 0); const b = p.s * .7 * Math.cos(p.q * 1.7); x.quadraticCurveTo(0, -b, p.s, 0); x.quadraticCurveTo(0, b, -p.s, 0); x.fill(); x.restore(); });
+    }
+    if (k === 2) {   // a lightning storm in the snow
+      wash('#04122e', .85);
+      const bolt = () => { const b = at(), L = [], px = b.x + rnd(-.45, .45) * SH.W, tx = b.x + rnd(-.35, .35) * b.w, ty = b.y + rnd(-.35, .1) * b.h; for (let i = 0; i <= 13; i++) { const u = i / 13; L.push([px + (tx - px) * u + (i % 13 ? rnd(-34, 34) : 0), -10 + (ty + 10) * u]); } sparks(1, tx, ty, 20, PAL.rare, .7);
+        fx(1, (x, t) => { if (t > .34) return false; x.globalCompositeOperation = 'lighter'; x.globalAlpha = 1 - t / .34; for (const [w, col] of [[16, '#2f8dff55'], [6, '#7fc8ff'], [2, '#fff']]) { x.lineWidth = w; x.strokeStyle = col; x.beginPath(); L.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.stroke(); } }); };
+      for (let i = 0; i < 6; i++) later(bolt, 120 + i * 380);
+      drift(1, 90, () => ({ x: rnd(0, SH.W), y: rnd(0, SH.H), v: rnd(60, 190), s: rnd(5, 15) }), (x, p, t, dt) => { p.y = (p.y + p.v * dt) % (SH.H * 1.05); put(x, '#bfe4ff', p.x + Math.sin(t * 2 + p.s) * 12, p.y, p.s); });
+    }
+    if (k === 3) {   // a spell circle pulling motes in
+      wash('#14042a', .88);
+      scene(0, (x, t) => { const b = at(), R = b.w * (.62 + .04 * Math.sin(t * 3)) * ease(clamp(t * 1.6)); x.globalCompositeOperation = 'lighter'; x.translate(b.x, b.y); for (const [q, w] of [[1.28, 3], [1.18, 8], [.94, 3]]) { x.lineWidth = w; x.strokeStyle = w > 5 ? '#b65cff88' : '#ff7af0'; x.beginPath(); x.arc(0, 0, R * q, 0, TAU); x.stroke(); }
+        x.rotate(t * .7); x.lineWidth = 3; x.strokeStyle = '#d9a0ff'; for (const o of [0, TAU / 14]) { x.beginPath(); for (let i = 0; i <= 7; i++) { const u = o + i * 3 * TAU / 7; x[i ? 'lineTo' : 'moveTo'](Math.cos(u) * R * .94, Math.sin(u) * R * .94); } x.stroke(); } for (let i = 0; i < 14; i++) { x.save(); x.rotate(i * TAU / 14); x.translate(R * 1.23, 0); x.rotate(t * 2); x.strokeRect(-7, -7, 14, 14); x.restore(); } });
+      drift(1, 110, () => ({ q: rnd(0, TAU), R: rnd(.3, 1.2), v: rnd(.2, .6), s: rnd(10, 30) }), (x, p, t, dt) => { p.R -= p.v * dt; p.q += dt * 2.2; if (p.R < .1) p.R = 1.2; x.globalCompositeOperation = 'lighter'; put(x, p.s > 20 ? '#ff4ad8' : '#b65cff', a.x + Math.cos(p.q) * p.R * SH.W * .6, a.y + Math.sin(p.q) * p.R * SH.H * .6, p.s); });
+    }
+    if (k === 4) {   // everything burns
+      wash('#2a0800', .9);
+      const fire = (z, n, hgt, al) => drift(z, n, () => ({ x: rnd(0, SH.W), p: Math.random(), v: rnd(.5, 1.15), s: rnd(110, 260) }), (x, p, t, dt, f) => { p.p += p.v * dt; const u = p.p % 1, s = p.s * (1 - u * .75); x.globalCompositeOperation = 'lighter'; x.globalAlpha = f * (1 - u) * al; put(x, u < .22 ? '#ffc21f' : u < .55 ? '#ff7000' : '#d82a00', p.x + Math.sin(t * 4 + p.x) * 14, SH.H + 40 - u * SH.H * hgt, s, s * 1.5); });
+      fire(0, 90, .75, .62); fire(1, 28, .28, .6);
+      drift(1, 90, () => ({ x: rnd(0, SH.W), p: Math.random(), v: rnd(.25, .6), s: rnd(6, 17) }), (x, p, t, dt) => { p.p += p.v * dt; x.globalCompositeOperation = 'lighter'; put(x, '#ffb52e', p.x + Math.sin(t * 3 + p.x) * 30, SH.H * (1.05 - p.p % 1 * 1.1), p.s); }); fxRain(2.2, PAL.legendary, ['coin']);
+    }
+    if (k === 5) {   // light from above and falling stars
+      wash('#1c1a30', .8);
+      scene(0, (x, t) => { x.globalCompositeOperation = 'lighter'; x.translate(a.x, -SH.H * .12); const R = SH.H * 1.5, g = x.createRadialGradient(0, 0, 20, 0, 0, R); g.addColorStop(0, 'rgba(255,250,225,.85)'); g.addColorStop(.6, 'rgba(255,236,180,.22)'); g.addColorStop(1, 'rgba(255,236,180,0)'); x.fillStyle = g; wedges(x, 11, R, i => Math.PI / 2 + (i - 5) * .24 + Math.sin(t * .8 + i) * .05, i => .035 + .03 * Math.abs(Math.sin(t * 1.4 + i * 2))); });
+      drift(1, 46, () => ({ x: rnd(0, SH.W), y: rnd(0, SH.H), v: rnd(110, 230), q: rnd(0, TAU), s: rnd(26, 60) }), (x, p, t, dt) => { p.y = (p.y + p.v * dt) % (SH.H * 1.1); p.q += dt * 2; const px = p.x + Math.sin(p.q) * 24, y = p.y - 40; x.globalCompositeOperation = 'lighter'; put(x, '#fff3c8', px, y, p.s * 1.5); x.globalCompositeOperation = 'source-over'; icon(x, 5, 1, px, y, p.s * (.6 + .4 * Math.abs(Math.sin(p.q))), p.q); });
+    }
+    if (k === 6) {   // a blood moon rises behind the machine, with a heartbeat
+      const beat = t => Math.max(0, Math.sin(t * 5.4)) ** 6; wash('#0a0003', .96);
+      scene(0, (x, t) => { const b = at(), R = b.w * .62, y = b.y - b.h * .2 + (1 - ease(clamp(t / 1.2))) * SH.H * .7, s = R * (3.4 + beat(t) * .7); x.globalCompositeOperation = 'lighter'; put(x, '#b00012', b.x, y, s); x.globalCompositeOperation = 'source-over'; const g = x.createRadialGradient(b.x - R * .3, y - R * .3, R * .1, b.x, y, R); g.addColorStop(0, '#ff6a50'); g.addColorStop(.6, '#c8101c'); g.addColorStop(1, '#5c000c'); x.fillStyle = g; x.beginPath(); x.arc(b.x, y, R, 0, TAU); x.fill();
+        x.fillStyle = '#7a00102e'; for (const [u, v, q] of [[-.4, .3, .2], [.35, -.35, .26], [.2, .45, .13], [-.15, -.5, .12], [.6, .2, .1]]) { x.beginPath(); x.arc(b.x + u * R, y + v * R, q * R, 0, TAU); x.fill(); } });
+      drift(1, 130, () => ({ x: rnd(0, SH.W), y: rnd(0, SH.H), v: rnd(700, 1300), l: rnd(18, 54) }), (x, p, t, dt, f) => { p.y = (p.y + p.v * dt) % (SH.H + 60); x.globalAlpha = f * .7; x.fillStyle = '#e01020'; x.fillRect(p.x, p.y - 60, 2, p.l); });
+      scene(1, (x, t) => { const g = x.createRadialGradient(SH.W / 2, SH.H / 2, SH.H * .25, SH.W / 2, SH.H / 2, SH.W * .75); g.addColorStop(0, 'rgba(160,0,10,0)'); g.addColorStop(1, `rgba(160,0,10,${.3 + beat(t) * .5})`); x.fillStyle = g; x.fillRect(0, 0, SH.W, SH.H); });
+    }
+    if (k) { ring(1, a.gx, a.gy, c[0], .7 + k * .12, 16); sparks(1, a.gx, a.gy, 24 + k * 22, PAL[r], .8 + k * .1); }
+    slam(RN[r] + (k > 2 ? '!' : ''), c[0], { d: D - .3, y: a.top + a.h * .13 }); return D * 1000;
+  }
+  return { start, stop, wait, later, skipped, storm, climb, breakout, world };
+})();
 async function doSpin(free) {
   const btn = document.getElementById(free ? 'spin-free' : 'spin'); if (shopBusy || !btn || btn.disabled) return;
   shopBusy = true; const cas = document.getElementById('casino'), cr = document.getElementById('credit'); cas.querySelectorAll('button').forEach(x => x.disabled = true); cas.querySelectorAll('.lit').forEach(x => x.classList.remove('lit'));
+  const sm = cas.querySelector('.sm').getBoundingClientRect(); if (sm.top < 60 || sm.bottom > innerHeight) cas.scrollIntoView({ block: 'center', behavior: RM ? 'auto' : 'smooth' });
   pullLever(); SFX.lever(); cas.classList.remove('won'); cas.style.removeProperty('--nc'); cas.classList.add('go'); cr.className = 'credit'; cr.innerHTML = '<span>Good luck</span>';
-  let box = null, failed = null;
+  let box = null, failed = null, st = null, cl = null;
   const req = api('POST', '/shop/spin', free ? { free: true } : null).then(j => { box = lastSpin = j.box; chestLoad(box.rarity); load(true); }).catch(e => failed = e);
   const [r1, r2] = REELS; r1.pool = SLOTK; r2.pool = RAR.flatMap((r, i) => Array(Math.max(1, 7 - i)).fill(r));   // rare gems flash by now and then
+  if (!RM) { SHOW.start(); st = SHOW.storm(); }   // reduced motion gets the plain spin
   await shopWait(200); r1.loop(); await shopWait(110); r2.loop();
   await Promise.all([req, shopWait(700)]);
-  if (failed) { r1.stopNow(); r2.stopNow(); cas.classList.remove('go'); shopBusy = false; toast(failed.message, true); load(); return; }
-  const rank = RAR.indexOf(box.rarity);
-  await r1.land(box.slot, 1300 + Math.random() * 300);
-  SFX.thunk(); quake(cas, false); cr.innerHTML = `<span>${SLOTN[box.slot]}</span>`;
-  // the rarity reel keeps going, longer and tenser the better the result, and teases the tier above
-  cas.classList.add('tense');
-  const d = 2000 + rank * 420, up = RAR[Math.min(6, rank + 1 + (Math.random() < .5 ? 1 : 0))];
-  SFX.riser(d / 1000 * .85);
-  await r2.land(box.rarity, d, rank < 6 ? [RAR[Math.min(6, rank + 1 + (Math.random() * 3 | 0))], up] : null, (k, i, F) => { if (i > F - 6) cas.style.setProperty('--nc', RC[k]); });
-  cas.classList.remove('go', 'tense'); cas.classList.add('won'); cas.style.setProperty('--nc', RC[box.rarity]);
-  SFX.thunk(true); SFX.win(rank);
-  cr.className = `credit hit r-${box.rarity}`; cr.innerHTML = `<span>${RN[box.rarity]}!</span>`;
-  const b = document.getElementById('reels').getBoundingClientRect(); boom(box.rarity, b.left + b.width * .77, b.top + b.height / 2, false);
-  if (rank >= 3) quake(cas, rank >= 4);
-  await shopWait(rank >= 4 ? 2100 : rank >= 2 ? 1400 : 1000);
+  if (failed) { SHOW.stop(); r1.stopNow(); r2.stopNow(); cas.classList.remove('go'); shopBusy = false; toast(failed.message, true); load(); return; }
+  const rar = box.rarity, rank = RAR.indexOf(rar);
+  const won = () => { cas.classList.remove('go', 'tense'); cas.classList.add('won'); cas.style.setProperty('--nc', RC[rar]); cr.className = `credit hit r-${rar}`; cr.innerHTML = `<span>${RN[rar]}!</span>`; };
+  const play = async () => {
+    st?.heat(.25); await r1.land(box.slot, 1300 + Math.random() * 300);
+    SFX.thunk(); quake(cas, false); cr.innerHTML = `<span>${SLOTN[box.slot]}</span>`; st?.heat(.6);
+    // the rarity reel keeps going, longer and tenser the better the result, and teases the tier above
+    cas.classList.add('tense'); if (st) cl = SHOW.climb();
+    const d = (cl ? 2300 : 2000) + rank * 420, up = RAR[Math.min(6, rank + 1 + (Math.random() < .5 ? 1 : 0))];
+    SFX.riser(d / 1000 * .85); if (st) SHOW.later(() => st.heat(1), d * .5);
+    const ran = cl?.run(rank, d); ran?.catch(() => {});
+    await r2.land(rar, d, rank < 6 ? [RAR[Math.min(6, rank + 1 + (Math.random() * 3 | 0))], up] : null, (k, i, F) => { if (!cl && i > F - 6) cas.style.setProperty('--nc', RC[k]); }); await ran;
+    won(); SFX.thunk(true);
+    if (!st) { SFX.win(rank); const b = document.getElementById('reels').getBoundingClientRect(); boom(rar, b.left + b.width * .77, b.top + b.height / 2, false); return shopWait(rank >= 4 ? 2100 : rank >= 2 ? 1400 : 1000); }
+    await st.win(rar); SFX.win(rank); cl.win(rar); if (rank >= 3) { quake(cas, rank >= 4); await SHOW.wait(500); }
+    st.end(); cl.end(); if (rank >= 3) await SHOW.breakout(rar);
+    await SHOW.wait(SHOW.world(rar));
+  };
+  if (st) { await Promise.race([play().catch(e => { if (e instanceof Error) console.error(e); }), SHOW.skipped()]); SHOW.stop(); r1.put(box.slot); r2.put(rar); won(); } else await play();
   shopBusy = false; openBox(box, true);
 }
 

@@ -1,5 +1,23 @@
 [
   {
+    "v": "2.5", "date": "2026-12-18", "title": "The Full Show",
+    "summary": "Shop spins now put on a show, and the machine runs a lot smoother.",
+    "new": [
+      "Gear and gems pour out of the Gilded Gamble while it spins, with colored beams sweeping the whole screen.",
+      "The light climbs one rarity at a time while the second reel slows down. You never know which step is the last.",
+      "Every rarity takes over the screen in its own way when you win. From epic up, the gem bursts out of the machine and shatters first.",
+      "In a hurry? Click, tap or press Escape to skip straight to your chest."
+    ],
+    "changed": [
+      "With reduced motion turned on, you get the simple spin without the show.",
+      "The odds and prizes are the same as before."
+    ],
+    "fixed": [
+      "The Shop got slow and choppy during spins.",
+      "The reels could go blank if your computer's graphics restarted."
+    ]
+  },
+  {
     "v": "2.4", "date": "2026-12-18", "title": "A free spin every 8 hours",
     "summary": "The Shop's free spin now comes back every 8 hours instead of once a day.",
     "changed": [
