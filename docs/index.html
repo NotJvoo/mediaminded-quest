@@ -722,7 +722,7 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#quests">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('raid', 'Raid')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free daily spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${tab('quests', 'Quest Log', mineReady)}${tab('expedition', 'Expedition')}${tab('raid', 'Raid')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isAdmin() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest comes up for grabs or a raid opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
@@ -1242,7 +1242,7 @@ function openBox(g, won) {
   document.body.appendChild(o); chestLoad(g.rarity).then(() => { c.classList.replace('wait', 'drop'); c.focus(); });
 }
 const vaultOpen = () => lvl(meP().xp) >= 10;          // gold spins, for good, from level 10
-const freeReady = () => !!S && !S.free_next;   // the free daily spin
+const freeReady = () => !!S && !S.free_next;   // the free spin, every 8 hours
 function viewShop() { return viewCasino(); }
 function viewCasino() {
   const p = meP(), gear = myGear(), boxes = unopened(), eq = gear.filter(g => g.equipped), vault = vaultOpen(), free = freeReady();
@@ -1255,13 +1255,13 @@ function viewCasino() {
   const race = `<h2 class="shoph">Race to Level 10</h2><p class="shops">Level 10 unlocks the vault for good: gold spins whenever you like, as many as your gold allows.${!vault ? ` You need <b style="color:var(--gold2)">${fmt(goal - p.xp)} more XP</b>.` : ''}</p>
     <div class="race">${racers.map(x => { const pc = Math.min(100, (x.xp || 0) / goal * 100), done = lvl(x.xp || 0) >= 10;
       return `<div class="rr${x.id === S.me.id ? ' me' : ''}${done ? ' done' : ''}"><span class="rn">${esc(x.name)}</span><div class="track" role="img" aria-label="${esc(x.name)}: ${done ? 'vault unlocked' : 'level ' + lvl(x.xp || 0) + ' of 10'}"><i style="width:${pc}%"></i><span class="runner" style="left:${pc}%">${por(x, 30, false, true)}</span><span class="flag" aria-hidden="true">10</span></div><span class="rv">${done ? 'Unlocked' : 'Lv ' + lvl(x.xp || 0)}</span></div>`; }).join('')}</div>`;
-  return `<h1 class="h1">Shop</h1><p class="sub">Spin the guild casino. Every spin wins a loot box: the first reel picks the gear, the second picks the rarity. Everyone gets one free spin a day.</p>
+  return `<h1 class="h1">Shop</h1><p class="sub">Spin the guild casino. Every spin wins a loot box: the first reel picks the gear, the second picks the rarity. Everyone gets a free spin every 8 hours.</p>
     <div class="casino" id="casino"${lastSpin ? ` style="--nc:${RC[lastSpin.rarity]}"` : ''}><div class="sm"><img class="sbase" src="shop/machine.webp" alt="The Gilded Gamble, a brass and red slot machine" width="1440" height="1311">
         <canvas id="reels" role="img" aria-label="Two reels: gear and rarity"></canvas>
         ${['bulb0', 'bulb1', 'bulb2', 'neon0', 'neon1'].map(k => `<div class="sl ${k}"></div>`).join('')}<div class="sl btn0${free ? ' lit' : ''}"></div><div class="sl btn1${vault && p.gold >= 100 ? ' lit' : ''}"></div>
         <div class="lev"></div><button class="levhit" id="lever" type="button" aria-label="Pull the lever to spin" ${free || (vault && p.gold >= 100) ? '' : 'disabled'}></button>
         <div class="credit" id="credit" aria-live="polite"><span><b>${fmt(p.gold)}</b> gold</span></div>
-        <button class="sbtn l" id="spin-free" type="button" ${free ? '' : 'disabled'}>${free ? 'Free daily spin' : `Next free: <b data-plain data-until="${esc(S.free_next)}">${dur(new Date(S.free_next) - nowS()).replace(' left', '')}</b>`}</button>
+        <button class="sbtn l" id="spin-free" type="button" ${free ? '' : 'disabled'}>${free ? 'Free spin' : `Next free: <b data-plain data-until="${esc(S.free_next)}">${dur(new Date(S.free_next) - nowS()).replace(' left', '')}</b>`}</button>
         <button class="sbtn r" id="spin" type="button" ${vault && p.gold >= 100 ? '' : 'disabled'} ${vault ? '' : 'title="Reach level 10 to unlock gold spins for good"'}>${vault ? 'Spin · 100g' : '100g at Lv 10'}</button></div>
       ${vault && p.gold < 100 ? `<p class="need">You need ${fmt(100 - p.gold)} more gold for a gold spin. Quests and Expedition boss wins pay gold.</p>` : ''}</div>
     <div class="oddt">${RAR.map((r, i) => `<div class="r-${r}"><i style="--i:${i}" aria-hidden="true"></i><b>${RN[r]}</b><span><em>${FODDS[r]}%</em> free</span><span><em>${RODDS[r]}%</em> 100g</span></div>`).join('')}</div>

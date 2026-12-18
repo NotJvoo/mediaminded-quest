@@ -125,10 +125,9 @@ select jsonb_build_object(
   'picks', coalesce((select jsonb_agg(jsonb_build_object('player_id', pa.player_id, 'class', pa.class, 'tier', pa.tier, 'key', pa.ability_key))
                      from quest.player_abilities pa), '[]'::jsonb),
   'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active), '[]'::jsonb),
-  -- when the hero's next free daily spin is ready (null = ready now); the day turns over at midnight US Eastern
-  'free_next', case when exists (select 1 from quest.xp_log f where f.player_id = me.id and f.reason = 'Shop: free daily spin'
-                     and (f.created_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date)
-                    then (date_trunc('day', now() at time zone 'America/New_York') + interval '1 day') at time zone 'America/New_York' end,
+  -- when the hero's next free spin is ready (null = ready now): 8 hours after their last one
+  'free_next', (select max(f.created_at) + interval '8 hours' from quest.xp_log f where f.player_id = me.id
+                  and f.reason = 'Shop: free daily spin' and f.created_at > now() - interval '8 hours'),
   'gear', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at desc) from quest.gear g where g.player_id = me.id), '[]'::jsonb),
   'exp', (select jsonb_build_object('vorrak', count(*) filter (where x.reason like 'Expedition: defeated Vorrak%'),
                                     'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'))
@@ -277,23 +276,23 @@ begin
   end if;
 
   -- ---------- shop and gear ----------
-  -- A spin costs 100 gold (level 10+), or is the free daily spin (any level, harsher odds); it rolls a slot and a rarity
+  -- A spin costs 100 gold (level 10+), or is the free spin (any level, every 8 hours, harsher odds); it rolls a slot and a rarity
   -- and gives an unopened loot box.
   if p_method = 'POST' and p_path = '/shop/spin' then
     perform 1 from quest.players where id = me.id for update;   -- one spend at a time per hero
     select coalesce(sum(amount), 0), coalesce(sum(gold), 0) into v_amt, v_gold from quest.xp_log where player_id = me.id;
     v_r := random() * 100;
     if coalesce(b->>'free', '') = 'true' then
-      -- one free spin a day for every hero at any level, with harsher odds
+      -- a free spin every 8 hours for every hero at any level, with harsher odds (the log keeps its first name, 'free daily spin')
       if exists (select 1 from quest.xp_log where player_id = me.id and reason = 'Shop: free daily spin'
-                   and (created_at at time zone 'America/New_York')::date = (now() at time zone 'America/New_York')::date) then
-        raise exception '[400] You already used today''s free spin. A new one is ready at midnight';
+                   and created_at > now() - interval '8 hours') then
+        raise exception '[400] Your next free spin is not ready yet. You get one every 8 hours';
       end if;
       v_rar := case when v_r < 55 then 'common' when v_r < 80 then 'uncommon' when v_r < 92 then 'rare' when v_r < 97 then 'epic'
                     when v_r < 99.2 then 'legendary' when v_r < 99.8 then 'radiant' else 'mystique' end;
       insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, 0, 'Shop: free daily spin');
     else
-      if quest.level(v_amt) < 10 then raise exception '[403] Gold spins unlock at level 10. Use your free daily spin'; end if;
+      if quest.level(v_amt) < 10 then raise exception '[403] Gold spins unlock at level 10. Use your free spin'; end if;
       if v_gold < 100 then raise exception '[400] A spin costs 100 gold. You have %', v_gold; end if;
       v_rar := case when v_r < 45 then 'common' when v_r < 72 then 'uncommon' when v_r < 87 then 'rare' when v_r < 95 then 'epic'
                     when v_r < 98.5 then 'legendary' when v_r < 99.7 then 'radiant' else 'mystique' end;
