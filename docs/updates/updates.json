@@ -6,7 +6,8 @@
       "Each guild can have its own Quest Log. You only see your own guild's quests.",
       "Guilds can be set up differently. The Quest Log, Bounty Board, Expedition, Raid, Shop and level rewards can each be on or off for a guild.",
       "Guildmasters can post, edit, hand out and approve quests for their own guild.",
-      "Admins get an All guilds page in the Guild Hall: start a guild, choose what it gets, set how many bounties it posts and what they pay, pick its Guildmaster, and see what's waiting in each one."
+      "Admins get an All guilds page in the Guild Hall: start a guild, choose what it gets, set how many bounties it posts and what they pay, pick its Guildmaster, and see what's waiting in each one.",
+      "Admins can rename players, themselves included, under Players in the Guild Hall."
     ],
     "changed": [
       "Only an admin can change what quests and bounties pay. Guildmasters still word their own board and choose who gets it.",
