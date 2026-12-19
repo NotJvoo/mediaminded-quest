@@ -246,7 +246,7 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 .gcard dl{display:flex;gap:22px;margin:0}.gcard dt{font-size:14px;color:#cdb68a}.gcard dd{margin:0;font:700 22px Cinzel,serif}.gacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
 .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.chips li{font-size:14px;font-weight:600;padding:2px 10px;border-radius:20px;border:1px solid #8a6a35;background:#3b2612;color:#ffe2a0}.chips li.off{border:1px dashed #6b543a;background:none;color:#a58f6c;text-decoration:line-through}
 .wholist.parts{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:6px 18px}.parts .chk{align-items:flex-start;padding:5px 0}.parts small{display:block;color:#cdb68a;font-size:14px}.payline{margin:0;color:#e0cca0}.payline b{color:var(--gold2)}.payline .link,.panel .link{color:var(--gold2)}
-.acc .chk{min-height:40px;display:inline-flex;align-items:center}.acc .chk span{display:none}.acc .everyone td{background:#ffffff0a}.acc select{min-height:40px;max-width:100%}
+#addplayer .field{align-self:end}.acc .chk{min-height:40px;display:inline-flex;align-items:center}.acc .chk span{display:none}.acc .everyone td{background:#ffffff0a}.acc select{min-height:40px;max-width:100%}
 @media(max-width:820px){.acc thead{display:none}.acc,.acc tbody{display:block}.acc tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:12px 8px;border-bottom:1px solid #5c4027}.acc td{border:0;padding:0;background:none!important}.acc td:first-child{align-self:center;font-size:17px;overflow-wrap:anywhere}.acc .chk span{display:inline}}
 .gsel{display:flex;align-items:center;gap:10px;margin:0 0 16px;flex-wrap:wrap}.gsel select{width:auto;max-width:100%;background:#140c06;color:var(--parch);border-color:#806240}
 .paidp{width:230px;margin:0 auto 14px;transform:none;cursor:default;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}.paidp .seal{animation:stamp .45s .55s cubic-bezier(.3,0,.2,1) both}
@@ -669,7 +669,7 @@ async function load(quiet) {
     const prev = S; S = await api('GET', '/state');
     SKEW = new Date(S.now) - Date.now();
     if (location.hash !== '#raid') celebrate(prev); notify();   // never cover a raid fight; it shows on the next tab
-    if (quiet && (ovOpen || document.querySelector('#questform,#bountyform,#guildset,#accessform') || [...document.querySelectorAll('#guildform input,#guildform textarea,#addplayer input')].some(x => x.value !== x.defaultValue || x.checked !== x.defaultChecked) || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
+    if (quiet && (ovOpen || document.querySelector('#questform,#bountyform,#guildset') || [...document.querySelectorAll('#guildform input,#guildform textarea,#addplayer input,#accessform input')].some(x => x.value !== x.defaultValue || x.checked !== x.defaultChecked) || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
 }
@@ -914,15 +914,15 @@ function guildPlayers() {
     <div class="scroll"><table class="tbl"><thead><tr><th>Player</th><th>Class</th><th>Level</th><th>Last seen</th><th></th></tr></thead><tbody>${S.players.filter(p => p.guild_id === G()).map(p => `<tr style="${p.active ? '' : 'opacity:.5'}"><td><b>${esc(p.name)}</b>${p.role !== 'player' ? ` <span class="tag" style="border-color:#806240">${ROLE[p.role]}</span>` : ''}${p.active ? '' : ' (inactive)'}</td>
       <td>${esc(CLASSES[p.class]?.n || '-')}</td><td>${lvl(p.xp)} <span style="color:#bfa77c">(${fmt(p.xp)} XP)</span></td><td style="white-space:nowrap">${p.last_seen ? rel(p.last_seen) : 'never'}</td>
       <td style="white-space:nowrap">${adm ? `<button class="btn sm dark" type="button" data-rename="${p.id}">Rename</button> ` : ''}${mayEdit(p) ? `<button class="btn sm dark" type="button" data-setpin="${p.id}">Set PIN</button>` : ''} ${p.id === S.me.id || !mayEdit(p) ? '' : `${adm ? `<button class="btn sm dark" type="button" data-role="${p.id}">Role and guild</button> ` : ''}<button class="btn sm dark" type="button" data-active="${p.id}">${p.active ? 'Deactivate' : 'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div>
-    <p class="sub" style="margin-top:14px">To invite someone: add them here, then send them the site link with their name and PIN. Heroes can’t change their own PIN; use Set PIN here.${adm ? ' To put someone in charge of this guild, use Role and guild and pick Guildmaster.' : ''}</p>`;
+    <p class="sub" style="margin-top:14px">To invite someone: add them here, then send them the site link with their name and PIN. Heroes can’t change their own PIN; use Set PIN here.${adm ? ' To put someone in charge of this guild, use Role and guild and pick Guildmaster.' : ''}</p>${adm ? guildAccess() : ''}`;
 }
 // who in a guild gets which parts: a row for each hero, a box for each part the guild has
 const presetOf = v => v.every(x => x[1]) ? 'all' : v.every(([k, on]) => on === (k === 'bounties')) ? 'bounties' : v.some(x => x[1]) ? 'mix' : 'none';
 function guildAccess() {
   const g = G(), ks = Object.keys(PARTS).filter(k => gHas(g, k)), off = Object.keys(PARTS).filter(k => !gHas(g, k)), hs = S.players.filter(p => p.role === 'player' && p.active && p.guild_id === g).sort((a, b) => a.name.localeCompare(b.name));
   const note = off.length ? `<p class="payline">Off for the whole guild: ${off.map(k => PARTS[k][0]).join(', ')}. You can turn ${off.length > 1 ? 'these' : 'this'} on in <button class="link" type="button" data-gtab="gset">Guild settings</button></p>` : '';
-  if (!hs.length || !ks.length) return `<p class="empty">${hs.length ? 'Everything is off for this guild.' : 'No heroes in this guild yet. Add them under Players.'}</p>${note}`;
-  return `<form class="panel dark-in" id="accessform"><h2 style="font-size:24px;color:var(--gold2)">Who gets what</h2><p style="margin:6px 0 14px;color:#e0cca0">Uncheck a box and that part of the site disappears for that hero. They keep everything they earned. Guildmasters always get everything their guild has.</p>
+  if (!hs.length || !ks.length) return hs.length ? note : '';
+  return `<form class="panel dark-in" id="accessform" style="margin-top:26px"><h2 style="font-size:24px;color:var(--gold2)">Who gets what</h2><p style="margin:6px 0 14px;color:#e0cca0">Uncheck a box and that part of the site disappears for that hero. They keep everything they earned. Guildmasters always get everything their guild has.</p>
     <table class="tbl acc"><thead><tr><th>Hero</th><th>Gets</th>${ks.map(k => `<th>${PARTS[k][0]}</th>`).join('')}</tr></thead><tbody>
       ${hs.length > 1 ? `<tr class="everyone"><td><b>Everyone</b></td><td></td>${ks.map(k => `<td><label class="chk"><input type="checkbox" data-col="${k}" ${hs.every(p => pGets(p, k)) ? 'checked' : ''} aria-label="${PARTS[k][0]} for everyone"><span>${PARTS[k][0]}</span></label></td>`).join('')}</tr>` : ''}
       ${hs.map(p => `<tr data-hero="${p.id}"><td><b>${esc(p.name)}</b></td><td><select data-preset aria-label="What ${esc(p.name)} gets">${[['all', 'Everything'], ks.includes('bounties') && ks.length > 1 && ['bounties', 'Bounty Board only'], ['none', 'Nothing'], ['mix', 'Custom']].filter(Boolean).map(([v, l]) => `<option value="${v}" ${v === presetOf(ks.map(k => [k, pGets(p, k)])) ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
@@ -1800,14 +1800,13 @@ function viewGuild() {
   const owed = S.reward_claims.filter(c => !c.delivered_at);
   const tabs = all ? [['guilds', 'Guilds'], ['rewardsgh', 'Reward claims', owed.length], ['bonus', 'Bonus XP']]
     : [(on('quests') || pend.length) && ['turnins', 'Quest turn-ins', pend.length], (on('bounties') || waitingIn(g)) && ['bturn', 'Bounty turn-ins', waitingIn(g)], on('quests') && ['claims', 'Claims'], on('quests') && ['quests', 'Quests'],
-      on('bounties') && ['blist', 'Bounty Board'], ['players', 'Players'], adm && ['access', 'Who gets what'], adm && ['gset', 'Guild settings']].filter(Boolean);
+      on('bounties') && ['blist', 'Bounty Board'], ['players', 'Players'], adm && ['gset', 'Guild settings']].filter(Boolean);
   if (!tabs.some(t => t[0] === gtab)) gtab = tabs[0][0];
   let body = '';
   if (gtab === 'bturn') body = guildTurnins();
   if (gtab === 'blist') body = boardSettings();
   if (gtab === 'guilds') body = guildList();
   if (gtab === 'gset') body = guildSettings();
-  if (gtab === 'access') body = guildAccess();
   if (gtab === 'rewardsgh') {
     const rw = k => S.rewards.find(r => r.key === k) || { title: k, level: '?' };
     body = S.reward_claims.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Hero</th><th>Reward</th><th>Claimed</th><th>Status</th><th></th></tr></thead><tbody>${S.reward_claims.map(c => { const w = pById(c.player_id), r = rw(c.reward_key);
