@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Bounty Board · MediaMinded Quest</title>
+<meta name="description" content="Guildmasters can now post bounties. Bring back proof, get the nod, and get paid.">
+<meta property="og:type" content="article">
+<meta property="og:title" content="The Bounty Board">
+<meta property="og:description" content="Guildmasters can now post bounties. Bring back proof, get the nod, and get paid.">
+<meta property="og:url" content="https://mediaminded.quest/news/bounty-board/">
+<meta property="og:image" content="https://mediaminded.quest/news/bounty-board/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1d120a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='29' fill='%232a1a0e' stroke='%23d6a640' stroke-width='5'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='40' font-weight='900' fill='%23ffd21f' font-family='Georgia'%3E!%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--parch:#f0e2bf;--soft:#cdb68a;--gold:#d6a640;--gold2:#f3cf6e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1a100a;color:var(--parch);font:20px/1.6 Alegreya,Georgia,serif;overflow-x:clip}
+h1,h2{font-family:Cinzel,Georgia,serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+p{margin:0 0 1em}a{color:var(--gold2);text-underline-offset:3px}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ffd21f;outline-offset:3px}
+.col{max-width:700px;margin:0 auto;padding:0 20px}.wide{max-width:1180px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font:800 17px Cinzel,serif;min-height:50px;padding:8px 26px;border-radius:6px;cursor:pointer;text-decoration:none;color:#2a1405;background:linear-gradient(#ffe48a,#d6a640 55%,#a77a20);border:2px solid #000;box-shadow:0 0 0 1px var(--gold2),0 4px 0 #000}
+.btn:hover{filter:brightness(1.08)}.btn:active{transform:translateY(3px);box-shadow:0 0 0 1px var(--gold2),0 1px 0 #000}
+.btn.dark{background:linear-gradient(#4a2e18,#2a1a0e);color:var(--gold2)}
+.top{padding:22px 0 26px}.brand{font:800 19px Cinzel,serif;color:var(--gold2);text-decoration:none;text-shadow:0 2px 0 #000}
+h1{font-size:clamp(44px,8vw,104px);letter-spacing:-.03em;color:#ffe9b0;text-shadow:0 4px 0 #000;margin:26px 0 14px}
+.lede{font-size:clamp(20px,2.1vw,25px);line-height:1.4;max-width:44ch;margin:0}
+.when{font-size:17px;color:var(--soft);margin:14px 0 0}
+/* the board: the same three renders the game uses, stacked */
+.bw{container-type:inline-size;overflow:hidden}.bd{--u:calc(min(100cqw,1240px)/23);position:relative;width:calc(23*var(--u));left:50%;transform:translateX(-50%);padding:calc(7.4*var(--u)) 0 calc(3.6*var(--u))}
+.bd .m{position:absolute;left:calc(1.5*var(--u));width:calc(20*var(--u));top:calc(4*var(--u));bottom:calc(1.6*var(--u));background:url(../../bounty/mid.webp) 0 0/calc(20*var(--u)) calc(8*var(--u)) repeat-y}.bd>img{position:absolute;left:0;width:100%;height:auto}.bd .t{top:0}.bd .f{bottom:0}
+.ps{position:relative;display:flex;justify-content:center;gap:calc(.5*var(--u));margin:0 auto}.p{position:relative;width:min(270px,calc(5.4*var(--u)));aspect-ratio:540/680;transform:rotate(var(--r,0deg));container-type:inline-size}.p::before{content:"";position:absolute;inset:0;background:var(--s) 0 0/100% 100%;filter:drop-shadow(0 8px 6px #000a)}
+.p>span{position:absolute;inset:13% 13% 8.5%;display:flex;flex-direction:column;align-items:center;gap:1.6cqw;text-align:center;color:#3a2109}.p em{font:800 13.2cqw/1 Cinzel,serif;letter-spacing:.05em;color:#5b1408}.p u{flex:1 1 0;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;text-decoration:none;border-block:1.5px solid #5a34126b}.p b{font:800 7.2cqw/1.12 Cinzel,serif}.p strong{font:800 7cqw/1.1 Cinzel,serif;color:#7a1608;white-space:nowrap}.p small{font:600 5.6cqw/1.15 Alegreya,serif;color:#573511}
+.spr{position:relative;flex:none;display:block}.spr i{position:absolute;image-rendering:pixelated;animation:sp var(--d) steps(var(--n)) infinite}@keyframes sp{to{background-position-x:var(--to)}}
+.seal{position:absolute;width:50%;height:auto;right:-3%;top:23%;transform:rotate(-14deg);opacity:0;filter:drop-shadow(0 4px 3px #0008)}.paid .seal{opacity:1;animation:stamp .45s cubic-bezier(.3,0,.2,1)}@keyframes stamp{from{transform:rotate(20deg) scale(3.4);opacity:0}70%{transform:rotate(-14deg) scale(.92);opacity:1}to{transform:rotate(-14deg)}}
+.ok{position:relative;text-align:center;margin-top:24px}
+article{padding:20px 0 0}article h2{font-size:clamp(30px,4.4vw,46px);color:var(--gold2);margin:76px 0 18px;letter-spacing:-.015em}.first{font-size:23px;line-height:1.5;margin-top:46px}
+.act{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px 44px;align-items:center;margin:76px auto 0}.act h2{margin:0 0 16px}.act.flip figure{order:2}
+.act figure{margin:0;border-radius:12px;overflow:hidden;border:2px solid var(--gold);box-shadow:0 0 0 2px #000,0 18px 44px #000a}.act img{display:block;width:100%;height:auto}
+.end{margin-top:90px;padding:70px 0 60px;background:linear-gradient(#3a2415,#1d120a);border-top:1px solid #6b4a2b;text-align:center}.end h2{font-size:clamp(32px,5.4vw,56px);color:#ffe9b0;margin-bottom:26px}
+.row{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+footer{padding:26px 0 40px;font-size:15px;color:#a08a64;text-align:center;background:#120b06}
+@container(max-width:215px){.spr{transform:scale(.6);transform-origin:50% 100%}}
+@media(max-width:700px){.bd{--u:calc(100cqw/13.4)}.p{width:calc(6.2*var(--u))}.p.x{display:none}}
+@media(max-width:800px){body{font-size:19px}.act{grid-template-columns:1fr;margin-top:56px}.act.flip figure{order:0}article h2{margin-top:58px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wide">
+  <a class="brand" href="../../">MediaMinded Quest</a>
+  <h1>The Bounty Board</h1>
+  <p class="lede">Guildmasters can now post bounties. Bring back proof, get the nod, and get paid.</p>
+  <p class="when">Patch 2.7 · <time datetime="2026-12-18">December 18, 2026</time> · <a href="../../updates/#v2-7">Patch notes</a></p>
+</div></header>
+<div class="bw"><div class="bd"><div class="m"></div><img class="t" src="../../bounty/head.webp" alt="A wooden board under a shingled roof, with a skull and crossed swords above a sign that says Bounty Board" width="2070" height="864"><img class="f" src="../../bounty/foot.webp" alt="" width="2070" height="570">
+  <div class="ps"><div class="p x" style="--s:url(../../bounty/sheet2.webp);--r:-1.6deg"><span><em>Wanted</em><u><span class="spr" aria-hidden="true" style="width:131.87px;height:92px"><i style="left:-171.73px;top:-162.53px;width:447.73px;height:447.73px;background:url(../../expedition/art/mimic_idle.png) 0 0/4029.6px 447.73px;--n:9;--d:1.125s;--to:-4029.6px"></i></span></u><b>A customer who cancelled</b><strong>200 XP · 100 gold</strong><small>Pays every time</small></span></div><div class="p " style="--s:url(../../bounty/sheet1.webp);--r:0.8deg" id=demo><span><em>Wanted</em><u><span class="spr" aria-hidden="true" style="width:79.1px;height:92px"><i style="left:-85.98px;top:-44.71px;width:247.63px;height:137.57px;background:url(../../expedition/art/demon_idle.png) 0 0/1485.76px 137.57px;--n:6;--d:0.75s;--to:-1485.76px"></i></span></u><b>One confirmed set</b><strong>200 XP · 100 gold</strong><small>Pays every time</small></span><img class="seal" src="../../bounty/seal.webp" alt="" width="260" height="260"></div><div class="p " style="--s:url(../../bounty/sheet3.webp);--r:1.4deg"><span><em>Wanted</em><u><span class="spr" aria-hidden="true" style="width:81.18px;height:92px"><i style="left:-108.24px;top:-90.2px;width:270.59px;height:270.59px;background:url(../../expedition/art/skeleton_idle.png) 0 0/1082.35px 270.59px;--n:4;--d:0.5s;--to:-1082.35px"></i></span></u><b>A set for Saturday</b><strong>300 XP · 150 gold</strong><small>3 of 3 left</small></span></div></div>
+  <p class="ok"><button class="btn" type="button" id="pay">That’s the one. Pay it.</button></p></div></div>
+
+<article><div class="col">
+  <p class="first">Some work doesn’t come with steps. Nobody can tell you where the next win is, only that the guild wants it. So now it goes on a poster: here’s what we’re after, here’s what it pays.</p>
+  <h2>Go out, bring it back</h2>
+  <p>Open a poster to see what counts as proof. When you’ve got it, turn it in: say who or what you brought back, and add a link or a note if it helps. You can turn in as many as you bring.</p>
+  <h2>The Guildmaster takes a look</h2>
+  <p>If it’s the right one, the poster gets stamped and the XP and gold are yours on the spot. If it isn’t, it comes back with a note saying why, and you can try again.</p>
+  <h2>Read the small print</h2>
+  <p>Some bounties pay every single time. Some pay a set number of times, and the poster shows how many are left. And some go to whoever gets there first. A few run out on a date.</p>
+  <p>What a bounty paid when you turned it in is what you get, even if the poster changes later.</p>
+  <h2>More than one guild</h2>
+  <p>Other teams can now have a guild of their own, with their own Guildmaster, bounties and leaderboard. The Shop, the Expedition and the Raid are still shared by everyone.</p>
+</div></article>
+
+<section class="end"><div class="col"><h2>Someone’s still out there</h2><div class="row"><a class="btn" href="../../#bounties">See the bounties</a><a class="btn dark" href="../../updates/">All patch notes</a></div></div></section>
+<footer><div class="col">The board was modeled and rendered for MediaMinded Quest. Monster art credits are in the <a href="https://github.com/NotJvoo/mediaminded-quest/blob/main/docs/expedition/art/CREDITS.txt">credits file</a>.</div></footer>
+<script>
+const demo = document.getElementById('demo'), b = document.getElementById('pay');
+b.onclick = () => { b.textContent = demo.classList.toggle('paid') ? 'Put it back up' : 'That’s the one. Pay it.'; };
+</script>
+</body>
+</html>

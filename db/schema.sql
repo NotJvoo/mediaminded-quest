@@ -291,3 +291,54 @@ create table if not exists quest.raid_tries (
   created_at timestamptz not null default now()
 );
 create index if not exists raid_tries_player on quest.raid_tries(player_id, starts_at);
+
+-- Guilds (added 2026-12-18): each management team has its own. A 'gm' runs one guild; an 'admin' runs them all.
+-- Quests, bounties, the leaderboard and the chronicle stay inside a guild. Shop, Expedition and Raid are shared.
+create table if not exists quest.guilds (
+  id         serial primary key,
+  name       text not null,
+  created_at timestamptz not null default now()
+);
+insert into quest.guilds(id, name) values (1, 'MediaMinded') on conflict do nothing;
+select setval('quest.guilds_id_seq', (select max(id) from quest.guilds));
+alter table quest.players add column if not exists guild_id int not null default 1 references quest.guilds(id);
+alter table quest.quests  add column if not exists guild_id int not null default 1 references quest.guilds(id);
+alter table quest.events  add column if not exists guild_id int references quest.guilds(id);   -- null = the guild of its hero or quest
+alter table quest.players drop constraint if exists players_role_check;
+alter table quest.players add constraint players_role_check check (role in ('player', 'gm', 'admin'));
+
+-- The Bounty Board (added 2026-12-18): a standing offer. Nobody claims it; whoever brings the proof gets paid once a Guildmaster approves.
+create table if not exists quest.bounties (
+  id          serial primary key,
+  guild_id    int not null references quest.guilds(id),
+  title       text not null,
+  flavor      text not null default '',
+  proof       text not null default '',                          -- what a hero has to bring back
+  target      text not null default 'goblin',                    -- the monster on the poster
+  xp          int not null default 200 check (xp between 0 and 10000),
+  gold        int not null default 100 check (gold between 0 and 10000),
+  max_payouts int check (max_payouts between 1 and 1000),        -- null = pays every time, 1 = first one wins
+  ends_at     timestamptz,
+  active      boolean not null default true,
+  created_by  uuid references quest.players(id) on delete set null,
+  created_at  timestamptz not null default now()
+);
+create index if not exists bounties_guild on quest.bounties(guild_id);
+create table if not exists quest.bounty_turnins (
+  id           bigserial primary key,
+  bounty_id    int  not null references quest.bounties(id),
+  player_id    uuid not null references quest.players(id) on delete cascade,
+  target       text not null,                                    -- who or what they brought back. Only the hero and their Guildmasters see it
+  note         text not null default '',
+  link_url     text not null default '',
+  status       text not null default 'pending' check (status in ('pending', 'approved', 'rejected', 'withdrawn')),
+  feedback     text not null default '',
+  xp           int  not null,                                    -- the pay that was promised when it was turned in
+  gold         int  not null,
+  submitted_at timestamptz not null default now(),
+  reviewed_at  timestamptz,
+  reviewed_by  uuid references quest.players(id) on delete set null
+);
+create index if not exists bounty_turnins_bounty on quest.bounty_turnins(bounty_id, status);
+create index if not exists bounty_turnins_player on quest.bounty_turnins(player_id);
+alter table quest.xp_log add column if not exists bounty_id int references quest.bounties(id) on delete set null;

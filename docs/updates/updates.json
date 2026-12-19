@@ -1,5 +1,21 @@
 [
   {
+    "v": "2.7", "date": "2026-12-18", "title": "The Bounty Board", "big": true,
+    "post": "/news/bounty-board/", "image": "/news/bounty-board/card.jpg",
+    "summary": "Guildmasters can now post bounties. Bring back proof, get the nod, and get paid.",
+    "new": [
+      "The Bounty Board: wanted posters for things the guild is after. Open one, turn in your proof, and get paid when the Guildmaster approves it.",
+      "Each poster shows its XP and gold, and if it pays every time, a set number of times, or only once.",
+      "You get an alert when a new bounty goes up, and your poster gets stamped when you're paid.",
+      "Teams can have their own guild, with their own Guildmaster, bounties and leaderboard. The Shop, Expedition and Raid stay shared.",
+      "Guildmasters can post bounties, approve turn-ins and manage their heroes in the Guild Hall. It points out when two heroes turn in the same thing."
+    ],
+    "changed": [
+      "The leaderboard counts bounties as well as quests.",
+      "On narrower screens, the menu gets its own row."
+    ]
+  },
+  {
     "v": "2.6", "date": "2026-12-18", "title": "The World Atlas", "big": true,
     "post": "/news/world-atlas/", "image": "/news/world-atlas/card.jpg",
     "summary": "The Expedition now starts on a map of the whole world, with acts to travel through and lands still hidden in the clouds.",
