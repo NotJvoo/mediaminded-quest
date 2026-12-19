@@ -103,6 +103,18 @@ async function seal() {
   const font = new Font(new TTFLoader().parse(await (await fetch('/sign.ttf')).arrayBuffer())), t = new TextGeometry('PAID', { font, size: .46, depth: .05, curveSegments: 10, bevelEnabled: true, bevelSize: .016, bevelThickness: .03, bevelSegments: 3 }); t.computeBoundingBox(); const b = t.boundingBox; t.translate(-(b.min.x + b.max.x) / 2, -(b.min.y + b.max.y) / 2, 0); add(t, M.wax, X, 0, .22, 0, 0, 0);
 }
 
+// ---------- the dagger stuck in a bounty that has been paid out: the point is at 0, 0 and the handle leans towards us ----------
+function knife() {
+  const g = new THREE.Group(); g.rotation.set(q('tilt', .72), 0, q('lean', -.62), 'ZXY'); scene.add(g); const a = (geo, m, X, Y, Z, rx, ry, rz) => add(geo, m, X, Y, Z, rx, ry, rz, g);
+  const st = [[.36, .085, .05], [.9, .165, .09], [1.5, .225, .12], [2.1, .265, .14], [2.5, .285, .15], [2.7, .285, .15]], v = [], tri = (...p) => p.forEach(x => v.push(...x));   // [along, half width, half thickness]
+  const ring = ([y, w, d]) => [[-w, y, 0], [-w * .66, y, d * .5], [0, y, d], [w * .66, y, d * .5], [w, y, 0], [0, y, -d]];   // a ridge down the middle and ground edges
+  for (let i = 0; i + 1 < st.length; i++) { const A = ring(st[i]), B = ring(st[i + 1]); for (let k = 0; k < 6; k++) { const n = (k + 1) % 6; tri(A[k], A[n], B[n]); tri(A[k], B[n], B[k]); } }
+  const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(v.length / 3 * 2), 2)); b.computeVertexNormals(); a(b, P({ color: C('#dfe4ec'), metalness: 1, roughness: .2, side: THREE.DoubleSide }));
+  a(new RoundedBoxGeometry(1.2, .2, .3, 5, .09), M.gold, 0, 2.74, 0); for (const k of [-1, 1]) { a(new THREE.SphereGeometry(.16, 28, 20), M.gold, k * .64, 2.7, 0); a(new THREE.TorusGeometry(.15, .022, 10, 30).rotateY(1.57), M.goldD, k * .52, 2.73, 0); } a(new THREE.SphereGeometry(.13, 28, 20), M.ruby, 0, 2.75, .12); a(new THREE.TorusGeometry(.135, .03, 12, 34), M.goldD, 0, 2.75, .14);
+  a(new THREE.CylinderGeometry(.155, .135, 1.2, 36), P({ color: C('#5a1d12'), roughness: .62, clearcoat: .25 }), 0, 3.42, 0); for (let i = 0; i < 13; i++) a(new THREE.TorusGeometry(.142 + i * .0015, .03, 10, 34).rotateX(1.57), P({ color: C(i % 2 ? '#3a1009' : '#6d2717'), roughness: .7 }), 0, 2.94 + i * .083, 0, .16, 0, 0);
+  a(new THREE.CylinderGeometry(.2, .17, .12, 36), M.goldD, 0, 4.06, 0); a(new THREE.SphereGeometry(.21, 36, 26), M.gold, 0, 4.22, 0); a(new THREE.SphereGeometry(.1, 22, 16), M.ruby, 0, 4.39, 0);
+}
+
 // ---------- light, camera, rendering ----------
 function sky() { const W = 1024, H = 512, d = new Float32Array(W * H * 4), su = q('su', .70), sv = q('sv', .79), sr = q('sr', .06), sp = q('sun', 20), am = q('amb', .55);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, t = y / H; let du = Math.abs(x / W - su); du = Math.min(du, 1 - du); const s = Math.exp(-(du * du * 2 + Math.pow(t - sv, 2)) / (sr * sr)) * sp, up = ss(.35, 1, t); d[i] = (.55 + up * .5) * am + s; d[i + 1] = (.46 + up * .5) * am + s * .82; d[i + 2] = (.44 + up * .62) * am + s * .56; d[i + 3] = 1; }
@@ -122,6 +134,7 @@ async function shot(name, [cx, cy, w, h], res, n) {   // a window of w x h units
     if (j === 'mid') { planks(-PER - 4, 12); await shot('mid', [0, -PER / 2, 2 * HALF, PER], res, n); }   // y from 0 down to -8
     if (j === 'foot') { foot(); await shot('foot', [0, .4, 23, 7.2], res, n); }                       // y from 4 down to -3.2
     if (j === 'sheets') { for (let i = 0; i < 3; i++) sheet((i - 1) * 5.4, 4.6, 6.1, i + 1); await shot('sheets', [0, 0, 16.2, 6.8], res, n); }
+    if (j === 'knife') { knife(); await shot('knife', [1.05, 1.5, 3.6, 3.6], res, n); }
     if (j === 'seal') { await seal(); await shot('seal', [0, 0, 2.8, 2.8], res, n); }
   }
   await log('DONE'); await fetch('/done');

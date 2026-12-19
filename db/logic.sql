@@ -27,12 +27,18 @@ $f$;
 create or replace function quest.can(p quest.players, part text) returns boolean language sql stable as $f$
   select p.role = 'admin' or (quest.has(p.guild_id, part) and (p.role = 'gm' or case part when 'bounties' then p.board else part <> all(p.off_parts) end))
 $f$;
--- Switch parts on or off for one hero: {"quests": false, "bounties": true}. Parts not listed stay as they were.
+-- Which Bounty Board a hero is on: the one picked for them, or else their guild's main board.
+create or replace function quest.board_of(p quest.players) returns int language sql stable as $f$
+  select id from quest.bounties where guild_id = p.guild_id and (main or (id = p.board_id and active)) order by main limit 1
+$f$;
+-- A Guildmaster always has the rest of their guild's parts; for them this only sets the Bounty Board.
+-- Switch parts on or off for one hero: {"quests": false, "bounties": true}. Parts not listed stay as they were. board_id picks their Bounty Board.
 create or replace function quest.set_access(p_id uuid, a jsonb) returns void language sql as $f$
   update quest.players set board = case when a->>'bounties' in ('true', 'false') then (a->>'bounties')::boolean else board end,
-    off_parts = (select coalesce(array_agg(k), '{}') from unnest(array['quests', 'expedition', 'raid', 'shop', 'rewards']) k
-                  where case when a->>k in ('true', 'false') then a->>k = 'false' else k = any(off_parts) end)
-   where id = p_id and role = 'player' and jsonb_typeof(a) = 'object'
+    board_id = case when a->>'board_id' ~ '^\d{1,9}$' then (select bo.id from quest.bounties bo where bo.id = (a->>'board_id')::int and bo.guild_id = quest.players.guild_id and not bo.main and bo.active) else board_id end,
+    off_parts = case when role = 'gm' then off_parts else (select coalesce(array_agg(k), '{}') from unnest(array['quests', 'expedition', 'raid', 'shop', 'rewards']) k
+                  where case when a->>k in ('true', 'false') then a->>k = 'false' else k = any(off_parts) end) end
+   where id = p_id and role in ('player', 'gm') and jsonb_typeof(a) = 'object'
 $f$;
 create or replace function quest.features(b jsonb, was jsonb) returns jsonb language sql immutable as $f$
   select jsonb_object_agg(k, case when b->>k in ('true', 'false') then (b->>k)::boolean else coalesce((was->>k)::boolean, true) end)
@@ -132,6 +138,7 @@ select jsonb_build_object(
               'title', coalesce(p.title,''), 'active', p.active,
               'guild_id', p.guild_id,
               'board', case when me.role in ('admin', 'gm') then p.board end,
+              'board_id', case when me.role in ('admin', 'gm') then quest.board_of(p) end,
               'off', case when me.role in ('admin', 'gm') then p.off_parts end,
               'last_seen', case when me.role in ('admin', 'gm') then p.last_seen end,
               'xp', coalesce(x.xp,0), 'gold', coalesce(x.gold,0), 'week', coalesce(x.week,0),
@@ -141,11 +148,11 @@ select jsonb_build_object(
      where (p.active or me.role in ('admin', 'gm')) and (me.role = 'admin' or p.guild_id = me.guild_id)), '[]'::jsonb),
   'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'name', gu.name, 'features', gu.features, 'quest_xp', gu.quest_xp, 'quest_gold', gu.quest_gold) order by gu.id) from quest.guilds gu
              where me.role = 'admin' or gu.id = me.guild_id),
-  -- a guild sees its own board, except heroes whose access is switched off; what was turned in is only for the hero who brought it and the Guildmasters.
+  -- a hero sees the one board they're on, unless their access is switched off; Guildmasters see all of their guild's boards; what was turned in is only for the hero who brought it and the Guildmasters.
   -- dups: for a Guildmaster, who else turned in the same one (by name or link), at any time
   'board', jsonb_build_object('day', quest.board_day(), 'ends_at', quest.board_ends()),
-  'bounties', coalesce((select jsonb_agg(to_jsonb(bo) order by bo.guild_id) from quest.bounties bo
-                        where (me.role = 'admin' or bo.guild_id = me.guild_id) and ((quest.has(bo.guild_id, 'bounties') and me.board) or me.role in ('admin', 'gm'))), '[]'::jsonb),
+  'bounties', coalesce((select jsonb_agg(case when me.role = 'player' then to_jsonb(bo) - 'name' else to_jsonb(bo) end order by bo.guild_id, bo.main desc, bo.id) from quest.bounties bo
+                        where (bo.main or bo.active) and case me.role when 'admin' then true when 'gm' then bo.guild_id = me.guild_id else quest.can(me, 'bounties') and bo.id = quest.board_of(me) end), '[]'::jsonb),
   'turnins', coalesce((
      select jsonb_agg(to_jsonb(z) || case when me.role in ('admin', 'gm') and z.status = 'pending' then jsonb_build_object('dups', coalesce((
               select jsonb_agg(jsonb_build_object('name', dp.name, 'status', d.status, 'submitted_at', d.submitted_at) order by d.submitted_at)
@@ -153,7 +160,7 @@ select jsonb_build_object(
                where d.bounty_id = z.bounty_id and d.id <> z.id and d.status in ('pending', 'approved')
                  and (quest.name_key(d.target) = quest.name_key(z.target) or (z.link_url <> '' and d.link_url = z.link_url))), '[]'::jsonb)) else '{}'::jsonb end
               order by z.submitted_at desc, z.id desc)
-     from (select t.*, bo.title as bounty, bo.guild_id from quest.bounty_turnins t join quest.bounties bo on bo.id = t.bounty_id
+     from (select t.*, bo.title as bounty, bo.guild_id, bo.main from quest.bounty_turnins t join quest.bounties bo on bo.id = t.bounty_id
             where case me.role when 'admin' then true when 'gm' then bo.guild_id = me.guild_id else t.player_id = me.id end and t.status <> 'withdrawn'
             order by (t.status = 'pending') desc, t.submitted_at desc limit 600) z), '[]'::jsonb),
   'board_bonuses', coalesce((
@@ -500,9 +507,9 @@ begin
   -- Every hero has their own posters for the day. Each one is good for one turn-in; a sent-back or withdrawn one is up again.
   m := regexp_match(p_path, '^/bounties/(\d{1,9})/turnin$');
   if p_method = 'POST' and m is not null then
-    if me.role <> 'player' then raise exception '[400] Guildmasters pay bounties out; heroes collect them'; end if;
-    if not me.board then raise exception '[403] The Bounty Board isn''t open to you. Ask your Guildmaster'; end if;
-    select * into bo from quest.bounties where id = m[1]::int and guild_id = me.guild_id and quest.has(guild_id, 'bounties') for update;
+    if me.role = 'admin' then raise exception '[400] Admins pay bounties out; heroes and Guildmasters collect them'; end if;
+    if not me.board then raise exception '[403] The Bounty Board isn''t open to you'; end if;
+    select * into bo from quest.bounties where id = m[1]::int and id = quest.board_of(me) and quest.has(guild_id, 'bounties') for update;
     if bo.id is null then raise exception '[404] The board is down right now'; end if;
     v_day := quest.board_day();
     if coalesce(b->>'day', v_day::text) <> v_day::text then raise exception '[409] A new board went up at 7:30. Pick a poster from today''s'; end if;
@@ -544,17 +551,22 @@ begin
       select * into bo from quest.bounties where id = m[1]::int and (me.role = 'admin' or guild_id = me.guild_id) for update;
       if bo.id is null then raise exception '[404] Board not found'; end if;
       if trim(coalesce(b->>'title', '')) = '' then raise exception '[400] Say what heroes have to bring in'; end if;
+      v_name := left(trim(coalesce(b->>'name', bo.name)), 40);
+      if v_name = '' then raise exception '[400] Give the board a name'; end if;
+      if exists (select 1 from quest.bounties where guild_id = bo.guild_id and id <> bo.id and (main or active) and quest.name_key(name) = quest.name_key(v_name)) then raise exception '[400] This guild already has a board called %', v_name; end if;
       if me.role <> 'admin' then b := b - array['xp', 'gold', 'posters', 'goal', 'bonus_xp', 'bonus_gold']; end if;
       v_amt := quest.toint(b->>'xp', 0, 10000, bo.xp); v_gold := quest.toint(b->>'gold', 0, 10000, bo.gold);
       if v_amt = 0 and v_gold = 0 then raise exception '[400] A poster has to pay something'; end if;
       n := quest.toint(b->>'posters', 1, 40, bo.posters); i := quest.toint(b->>'goal', 1, 40, bo.goal);
       if i > n then raise exception '[400] The bonus can''t need more than the % posters on the board', n; end if;
-      update quest.bounties set title = left(trim(b->>'title'), 120), proof = left(trim(coalesce(b->>'proof', '')), 1000), xp = v_amt, gold = v_gold, posters = n, goal = i,
+      update quest.bounties set name = v_name, title = left(trim(b->>'title'), 120), proof = left(trim(coalesce(b->>'proof', '')), 1000), xp = v_amt, gold = v_gold, posters = n, goal = i,
         bonus_xp = quest.toint(b->>'bonus_xp', 0, 10000, bo.bonus_xp), bonus_gold = quest.toint(b->>'bonus_gold', 0, 10000, bo.bonus_gold) where id = bo.id;
-      -- who gets the board: {"<hero id>": true or false}; anyone not listed stays as they were
+      -- who gets the board: {"<hero id>": true or false}; anyone not listed stays as they were. false only counts for someone on this
+      -- board. An admin's true also moves them here from another board; a 'gm' can't, since boards can pay differently.
       if jsonb_typeof(b->'access') = 'object' then
-        update quest.players pl set board = (x.value = 'true') from jsonb_each_text(b->'access') x
-         where pl.id::text = x.key and pl.guild_id = bo.guild_id and pl.role = 'player' and x.value in ('true', 'false');
+        update quest.players pl set board = (x.value = 'true'), board_id = case when x.value = 'true' then case when bo.main then null else bo.id end else pl.board_id end from jsonb_each_text(b->'access') x
+         where pl.id::text = x.key and pl.guild_id = bo.guild_id and (pl.role = 'player' or (pl.role = 'gm' and me.role = 'admin')) and x.value in ('true', 'false')
+           and (quest.board_of(pl) = bo.id or (me.role = 'admin' and x.value = 'true'));
       end if;
       return jsonb_build_object('ok', true, 'id', bo.id);
     end if;
@@ -569,6 +581,7 @@ begin
       if bt.status = 'approved' then raise exception '[400] This one is already paid'; end if;
       if bt.status = 'withdrawn' then raise exception '[400] The hero took this one back'; end if;
       select * into p from quest.players where id = bt.player_id;
+      if me.role <> 'admin' and p.role <> 'player' then raise exception '[403] An admin has to approve what a Guildmaster brings in'; end if;   -- nobody pays themselves
       if coalesce((b->>'approve')::boolean, false) then
         -- one that was sent back may have lost its poster to another turn-in: pin it on a free one (or none)
         if bt.status = 'rejected' and exists (select 1 from quest.bounty_turnins o where o.player_id = bt.player_id and o.board_day = bt.board_day and o.slot = bt.slot and o.status in ('pending', 'approved')) then
@@ -580,7 +593,7 @@ begin
         insert into quest.events(kind, player_id, guild_id, text)
           values ('b_paid', bt.player_id, bo.guild_id, p.name || ' got paid for a bounty (+' || to_char(bt.xp, 'FM999,999') || ' XP and ' || to_char(bt.gold, 'FM999,999') || ' gold)');
         -- the day's bonus, once. It counts by the day a set was turned in, so a late approval still counts for that day.
-        select count(*) into n from quest.bounty_turnins where player_id = bt.player_id and bounty_id = bo.id and board_day = bt.board_day and status = 'approved';
+        select count(*) into n from quest.bounty_turnins where player_id = bt.player_id and board_day = bt.board_day and status = 'approved';   -- moving to another board that day doesn't start the count over
         if n >= bo.goal and bo.bonus_xp + bo.bonus_gold > 0 then
           insert into quest.board_bonuses(player_id, board_day, xp, gold) values (bt.player_id, bt.board_day, bo.bonus_xp, bo.bonus_gold) on conflict do nothing;
           if found then
@@ -832,6 +845,26 @@ begin
     perform quest.set_access(p.id, b->'access');
     insert into quest.events(kind, player_id, text) values ('join', p.id, v_name || ' joined the guild');
     return jsonb_build_object('ok', true, 'id', p.id);
+  end if;
+
+  -- Another Bounty Board for a guild, with its own work and pay, and removing one. Its heroes go back to the main board.
+  if p_method = 'POST' and p_path = '/admin/bounties' then
+    v_guild := quest.toint(b->>'guild_id', 1, 2000000000, me.guild_id);
+    if not exists (select 1 from quest.guilds where id = v_guild) then raise exception '[404] Guild not found'; end if;
+    if (select count(*) from quest.bounties where guild_id = v_guild and active) >= 20 then raise exception '[400] A guild can have up to 20 boards'; end if;
+    if trim(coalesce(b->>'name', '')) = '' then raise exception '[400] Give the board a name'; end if;
+    insert into quest.bounties(guild_id, main, name, title, created_by) values (v_guild, false, '', '', me.id) returning * into bo;
+    return quest.api(p_token, 'PUT', '/master/bounties/' || bo.id, b);
+  end if;
+  m := regexp_match(p_path, '^/admin/bounties/(\d{1,9})$');
+  if p_method = 'DELETE' and m is not null then
+    select * into bo from quest.bounties where id = m[1]::int and (main or active) for update;
+    if bo.id is null then raise exception '[404] Board not found'; end if;
+    if bo.main then raise exception '[400] The main board can''t be removed. You can switch the Bounty Board off for the guild instead'; end if;
+    update quest.players set board_id = null where board_id = bo.id;
+    if exists (select 1 from quest.bounty_turnins where bounty_id = bo.id) then update quest.bounties set active = false where id = bo.id;   -- keeps what was turned in
+    else delete from quest.bounties where id = bo.id; end if;
+    return jsonb_build_object('ok', true);
   end if;
 
   -- Who gets what: {"access": {"<hero id>": {"quests": true, "bounties": false, ...}}}

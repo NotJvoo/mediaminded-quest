@@ -343,14 +343,18 @@ create index if not exists bounty_turnins_bounty on quest.bounty_turnins(bounty_
 create index if not exists bounty_turnins_player on quest.bounty_turnins(player_id);
 alter table quest.xp_log add column if not exists bounty_id int references quest.bounties(id) on delete set null;
 
--- The daily board (2026-12-18): each guild has ONE bounty row, its settings. Every hero gets their own set of posters,
+-- The daily board (2026-12-18): each row in quest.bounties is one board's settings. Every hero gets their own set of posters,
 -- swept clean at 7:30 am US Eastern (quest.board_day()), and a bonus once enough of a day's turn-ins are paid.
 -- flavor, target, max_payouts and ends_at are left over from the first version and are not used.
 alter table quest.bounties add column if not exists posters    int not null default 20   check (posters between 1 and 40);
 alter table quest.bounties add column if not exists goal       int not null default 10   check (goal between 1 and 40);
 alter table quest.bounties add column if not exists bonus_xp   int not null default 2000 check (bonus_xp between 0 and 10000);
 alter table quest.bounties add column if not exists bonus_gold int not null default 500  check (bonus_gold between 0 and 10000);
-create unique index if not exists bounties_one_per_guild on quest.bounties(guild_id);
+-- A guild has one main board, and can have more for some of its heroes (2026-12-19). A removed board that was used stays, with active = false.
+alter table quest.bounties add column if not exists name text not null default 'Main board';   -- only Guildmasters see it
+alter table quest.bounties add column if not exists main boolean not null default true;
+create unique index if not exists bounties_one_main on quest.bounties(guild_id) where main;
+drop index if exists quest.bounties_one_per_guild;   -- from when a guild could only have one
 alter table quest.bounty_turnins add column if not exists board_day date;   -- the morning of the board it was turned in on
 alter table quest.bounty_turnins add column if not exists slot int;         -- which poster
 create unique index if not exists bounty_turnins_slot on quest.bounty_turnins(player_id, board_day, slot) where status in ('pending', 'approved');
@@ -368,6 +372,7 @@ insert into quest.bounties(guild_id, title, proof)
 
 -- Who in a guild gets its Bounty Board. Picked in the board's settings; new heroes start with it on.
 alter table quest.players add column if not exists board boolean not null default true;
+alter table quest.players add column if not exists board_id int references quest.bounties(id) on delete set null;   -- which board; null = the guild's main one. See quest.board_of()
 -- The other parts of the site an admin switched off for one hero (quests, expedition, raid, shop, rewards). See quest.can().
 alter table quest.players add column if not exists off_parts text[] not null default '{}';
 

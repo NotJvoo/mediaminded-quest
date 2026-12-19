@@ -8,6 +8,9 @@
       "Guildmasters can post, edit, hand out and approve quests for their own guild.",
       "Admins get an All guilds page in the Guild Hall: start a guild, choose what it gets, set how many bounties it posts and what they pay, pick its Guildmaster, and see what's waiting in each one.",
       "Admins can pick what each player gets. Someone can have just the Bounty Board while the rest of their guild has quests, the Shop and the Raid too.",
+      "A guild can have more than one Bounty Board. Admins can give some heroes their own board, with different work, pay and monsters.",
+      "Guildmasters can hunt bounties too, and show up on the leaderboard when they do. An admin approves what they bring in.",
+      "When a bounty is paid, the poster gets a large X and a dagger through it.",
       "Admins can rename players, themselves included, under Players in the Guild Hall."
     ],
     "changed": [
