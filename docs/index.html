@@ -158,7 +158,7 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .feed{display:grid;gap:0;max-height:640px;overflow:auto}
 .ev{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14;font-size:15px}
 .ev .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--gold)}
-.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.reward,.ev .dot.delivered{background:#ff9d00}.ev .dot.ability,.ev .dot.b_paid{background:#c79bff}.ev .dot.b_reject{background:#e0533f}.ev .dot.b_submit{background:#7fd65a}.ev .dot.assign{background:#7fd65a}.ev .dot.update,.ev .dot.extend{background:var(--yel)}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
+.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.reward,.ev .dot.delivered{background:#ff9d00}.ev .dot.ability,.ev .dot.b_paid{background:#c79bff}.ev .dot.b_bonus{background:#ffd21f}.ev .dot.b_reject{background:#e0533f}.ev .dot.b_submit{background:#7fd65a}.ev .dot.assign{background:#7fd65a}.ev .dot.update,.ev .dot.extend{background:var(--yel)}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
 .ev time{display:block;font-size:13px;color:#a08a64}
 /* hero */
 .hero{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;align-items:start}
@@ -207,12 +207,12 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .bbd{--u:calc(100cqw/23);position:relative;width:calc(23*var(--u));left:50%;transform:translateX(-50%)}
 .bbmid{position:absolute;left:calc(1.5*var(--u));width:calc(20*var(--u));top:calc(4*var(--u));bottom:calc(1.6*var(--u));background:url(bounty/mid.webp) 0 0/calc(20*var(--u)) calc(8*var(--u)) repeat-y}
 .bbtop,.bbft{position:absolute;left:0;width:100%;height:auto;display:block;pointer-events:none}.bbtop{top:0}.bbft{bottom:0}
-.bbin{position:relative;width:min(17.2*var(--u),100cqw - 24px);margin:0 auto;padding:calc(7.6*var(--u)) 0 calc(3.9*var(--u));min-height:calc(21*var(--u))}
+.bbin{position:relative;width:min(18.4*var(--u),100cqw - 24px);margin:0 auto;padding:calc(7.6*var(--u)) 0 calc(3.9*var(--u));min-height:calc(21*var(--u))}
 .bbname{text-align:center;margin:0 auto 10px;font:800 clamp(19px,2.2cqw,27px) Cinzel,serif;color:#ffe2a0;text-shadow:0 2px 0 #000,0 0 14px #000,0 0 5px #000}
 .bbsay{text-align:center;max-width:62ch;margin:0 auto 14px;color:#fff0cf;font-weight:600;text-wrap:balance;text-shadow:0 1px 2px #000,0 0 8px #000,0 0 14px #000}
 .bbacts{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:0 0 18px}.bbacts .gsel{margin:0}.bbacts .gsel label{font-weight:700;text-shadow:0 1px 2px #000,0 0 8px #000}
-.bbgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(8px,1.6cqw,20px) clamp(4px,1.4cqw,16px)}
-.wp{--r:0deg;--s:url(bounty/sheet1.webp);position:relative;container-type:inline-size;flex:0 0 auto;width:min(268px,calc(50cqw - 18px));aspect-ratio:540/680;padding:0;border:0;background:none;color:#3a2109;cursor:pointer;transform:rotate(var(--r));transform-origin:50% 6%;transition:transform .25s cubic-bezier(.2,1.5,.4,1)}
+.bbgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(10px,1.5cqw,20px) clamp(6px,1cqw,14px)}
+.wp{--r:0deg;--s:url(bounty/sheet1.webp);position:relative;container-type:inline-size;flex:0 0 auto;width:clamp(min(168px,calc(50cqw - 18px)),calc((100% - 60px)/5),215px);aspect-ratio:540/680;padding:0;border:0;background:none;color:#3a2109;cursor:pointer;transform:rotate(var(--r));transform-origin:50% 6%;transition:transform .25s cubic-bezier(.2,1.5,.4,1)}
 /* the paper and its shadow are a layer of their own: a shadow on the whole poster makes Chrome drop the text next to the moving monster */
 .wp::before{content:"";position:absolute;inset:0;background:var(--s) center/100% 100%;filter:drop-shadow(0 7px 5px #000a)}
 .wp:nth-child(3n+2){--r:-1.6deg;--s:url(bounty/sheet2.webp)}.wp:nth-child(3n){--r:1.3deg;--s:url(bounty/sheet3.webp)}.wp:nth-child(4n+1){--r:.9deg}
@@ -223,24 +223,33 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 .wpi b{font:800 clamp(13px,7.2cqw,20px)/1.12 Cinzel,serif;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .wpi .pay{font:800 clamp(13px,7cqw,19px)/1.1 Cinzel,serif;color:#7a1608;white-space:nowrap}.wpi small{font:600 clamp(12px,5.2cqw,14.5px)/1.15 Alegreya,serif;color:#573511}
 .wp.shut .wpi{opacity:.5}.seal{position:absolute;width:46%;height:auto;right:1%;top:25%;transform:rotate(-14deg);filter:drop-shadow(0 4px 3px #0008);pointer-events:none}
-.wp .mine{position:absolute;left:50%;top:-2%;transform:translateX(-50%);white-space:nowrap;background:#8e2216;color:#fff3dc;border:2px solid #000;border-radius:20px;padding:1px 10px;font:700 13px Alegreya,serif;z-index:1}.wp .mine.ok{background:#2f6420}
+.wp .mine{position:absolute;left:50%;top:-2%;transform:translateX(-50%);white-space:nowrap;background:#8e2216;color:#fff3dc;border:2px solid #000;border-radius:20px;padding:1px 10px;font:700 13px Alegreya,serif;z-index:1}.wp .mine.pending{background:#7a5208}
 .bmod{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr);gap:8px 20px;align-items:center}.bmod .pic{display:flex;justify-content:center;align-items:flex-end;height:130px;overflow:hidden}.bmod h2{font-size:clamp(24px,4vw,32px);color:#4a2a0f;overflow-wrap:anywhere}.bmod p{margin:6px 0 0}
 .parch.box:focus{outline:none}.parch.box{max-height:calc(100vh - 40px);overflow:auto}.modal form h3{font-size:18px;color:#5a3412;margin:18px 0 8px;border-bottom:1px solid var(--line);padding-bottom:4px}.modal .field{margin-top:10px}.field small{font-weight:400}
 .tins{display:grid;gap:8px;margin:0;padding:0;list-style:none}.tins li{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:6px;padding:8px 12px;overflow-wrap:anywhere}.tins q{flex-basis:100%;font-style:italic;color:#7a1a10}
 .stt{font-weight:700;white-space:nowrap}.stt.pending{color:#7a5208}.stt.approved{color:#2b5a1c}.stt.rejected{color:#9e2417}
 .ti.bt{grid-template-columns:92px minmax(0,1fr);gap:4px 20px}.ti.bt .pic{align-self:center;display:flex;justify-content:center;align-items:flex-end;height:96px;overflow:hidden}.ti.bt h2{font-size:24px;color:#4a2a0f;overflow-wrap:anywhere}.ti.bt p{margin:4px 0 0;overflow-wrap:anywhere}
-.mons{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;border:1px solid #5c4027;border-radius:8px;padding:10px 14px;margin:0}.mons label{position:relative;height:92px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px;border:2px solid #5c4027;border-radius:8px;background:#140c06;cursor:pointer;overflow:hidden}.mons input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer}.mons label:has(:checked){border-color:var(--gold2);background:#3a2414;box-shadow:0 0 0 1px var(--gold2)}.mons label:has(:focus-visible){outline:3px solid var(--yel);outline-offset:2px}
-input[type=datetime-local]{width:100%;font-size:16px;padding:10px 12px;border-radius:6px;border:2px solid #806240;min-height:44px;color-scheme:dark}
+.foe{display:contents}.foe .hspr i{filter:hue-rotate(var(--hue))}
+.bbsay .want{color:#ffd76a}
+/* the day's progress: iron rail, gold links, chest at the end */
+.hunt{position:relative;max-width:820px;margin:0 auto 26px;padding:14px 150px 12px 22px;border:2px solid #000;border-radius:12px;background:linear-gradient(#35200f,#180e07);box-shadow:0 0 0 2px var(--gold),0 10px 22px #000b,inset 0 1px 0 #ffffff1f}
+.htop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 14px;margin-bottom:8px}.htop b{font:800 clamp(18px,2vw,22px) Cinzel,serif;color:#ffe2a0}.htop span{color:#f0bf63}.hunt p{margin:9px 0 0;color:#f0dfba}.hunt p b{color:#ffd76a;white-space:nowrap}
+.hbar{display:flex;gap:3px;padding:4px;border-radius:9px;background:#060302;box-shadow:inset 0 2px 5px #000,0 1px 0 #ffffff26}.hbar i{flex:1;height:22px;border-radius:4px;background:linear-gradient(#2b1c10,#1b1109);box-shadow:inset 0 1px 0 #ffffff12}
+.hbar i.on{background:linear-gradient(#fff3b8,#ffcf45 32%,#d98a12 72%,#a65c08);box-shadow:inset 0 1px 0 #fff9,0 0 9px #ffae2b8c}.hbar i.wait{background:repeating-linear-gradient(-45deg,#8a6020 0 6px,#5c3d12 6px 12px)}
+.hchest,.bchest{background:url(shop/chest_legendary.webp) 0 0/1200% 100% no-repeat}.hchest{position:absolute;right:6px;bottom:-8px;width:146px;aspect-ratio:1;filter:drop-shadow(0 6px 6px #000a)}.hunt.won .hchest{background-position-x:100%;filter:drop-shadow(0 0 16px #ffb52e)}
+.bchest{width:min(260px,60vw);aspect-ratio:1;margin:-20px auto 0;background-position-x:100%;filter:drop-shadow(0 0 34px #ffb52e);animation:chopen .9s .3s steps(11) both}@keyframes chopen{from{background-position-x:0}}
+.crew{max-width:760px;margin:0 auto 26px;padding:14px 22px 16px;border:2px solid #000;border-radius:12px;background:linear-gradient(#35200f,#180e07);box-shadow:0 0 0 2px var(--gold),0 10px 22px #000b}.crew h2{font-size:20px;color:#ffe2a0;margin-bottom:8px}.crew>div{display:grid;grid-template-columns:minmax(80px,150px) 1fr 130px;gap:14px;align-items:center;padding:4px 0}.crew>div>b{overflow-wrap:anywhere}.crew .hbar i{height:13px}.crew span{color:#e0cca0;font-size:16px}.crew p{margin:0}
 .gsel{display:flex;align-items:center;gap:10px;margin:0 0 16px;flex-wrap:wrap}.gsel select{width:auto;max-width:100%;background:#140c06;color:var(--parch);border-color:#806240}
 .paidp{width:230px;margin:0 auto 14px;transform:none;cursor:default;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}.paidp .seal{animation:stamp .45s .55s cubic-bezier(.3,0,.2,1) both}
 @keyframes stamp{from{transform:rotate(20deg) scale(3.2);opacity:0}70%{transform:rotate(-14deg) scale(.92);opacity:1}to{transform:rotate(-14deg) scale(1)}}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@container(max-width:215px){.wpi .hspr{transform:scale(.6);transform-origin:50% 100%}}
+@container(max-width:216px){.wpi .hspr{transform:scale(.78);transform-origin:50% 100%}}
+@container(max-width:176px){.wpi .hspr{transform:scale(.64)}}
 @media(max-width:1020px){nav.tabs{order:3;flex:1 0 100%}.topin .me{margin-left:auto}}
 @media(max-width:900px){.bbd{--u:calc(100cqw/17)}}
-@media(max-width:700px){header.top{position:static}.bbd{--u:calc(100cqw/13.4)}.bbin{padding-top:calc(7.7*var(--u));min-height:0}.bmod{grid-template-columns:1fr}.bmod .pic{height:110px}.ti.bt{grid-template-columns:1fr}.ti.bt .pic{justify-content:flex-start;height:74px}}
+@media(max-width:700px){header.top{position:static}.bbd{--u:calc(100cqw/13.4)}.bbin{padding-top:calc(7.7*var(--u));min-height:0}.bmod{grid-template-columns:1fr}.bmod .pic{height:110px}.ti.bt{grid-template-columns:1fr}.ti.bt .pic{justify-content:flex-start;height:74px}.hunt{padding:12px 14px 10px}.hunt .htop,.hunt .hbar{margin-right:78px}.hchest{width:92px;right:0;top:-6px;bottom:auto}.crew{padding:12px 14px}.crew>div{grid-template-columns:1fr auto;gap:2px 10px}.crew .hbar{grid-column:1/-1;grid-row:2}}
 @media(max-width:600px){.topin{gap:10px 12px}.brand{font-size:19px}}
-@media(prefers-reduced-motion:reduce){.wp,.paidp .seal,.paidp{transition:none;animation:none}}
+@media(prefers-reduced-motion:reduce){.wp,.paidp .seal,.paidp,.bchest{transition:none;animation:none}}
 /* login */
 .gate{min-height:100vh;display:grid;place-items:center;position:relative;overflow:hidden;padding:24px 16px}
 .gate>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -660,16 +669,17 @@ function celebrate(prev) {
   const me = meP(), key = 'mmq-seen-' + S.me.id;
   const seen = ls.get(key, null);
   const mine = S.quests.filter(q => q.status === 'complete' && q.claimed_by === S.me.id);
-  const L = lvl(me.xp), paid = S.turnins.filter(t => t.status === 'approved' && t.player_id === S.me.id), keep = () => ls.set(key, { q: mine.map(q => q.id), l: L, b: paid.map(t => t.id) });
+  const L = lvl(me.xp), paid = S.turnins.filter(t => t.status === 'approved' && t.player_id === S.me.id), keep = () => ls.set(key, { q: mine.map(q => q.id), l: L, b: paid.map(t => t.id), bb: bon.map(x => x.board_day) }), bon = S.board_bonuses.filter(x => x.player_id === S.me.id);
   if (!seen) { keep(); return; }
-  const pays = paid.filter(t => !(seen.b || []).includes(t.id));
+  const pays = paid.filter(t => !(seen.b || []).includes(t.id)), wins = bon.filter(x => !(seen.bb || []).includes(x.board_day));
   const fresh = mine.filter(q => !seen.q.includes(q.id));
   const up = L > (seen.l || 1);
-  if (!fresh.length && !up && !pays.length) return;
+  if (!fresh.length && !up && !pays.length && !wins.length) return;
   keep();
   const show = (i) => {
     if (i < fresh.length) return overlay(questDoneHtml(fresh[i]), () => show(i + 1), true);
     if (i === fresh.length && pays.length) return overlay(bountyPaidHtml(pays), () => show(i + 1), true);
+    if (i <= fresh.length + 1 && wins.length) return overlay(bonusHtml(wins.shift()), () => show(i), true);
     const nr = S.rewards.filter(r => r.level > (seen.l || 1) && r.level <= L && !myClaim(r));
     const nt = me.class ? tiersOf(me.class).filter(t => t > (seen.l || 1) && t <= L) : [];
     if (nt.length) nr.unshift({ icon: '★', title: 'a new ' + (CLASSES[me.class]?.n || '') + ' ability (choose it on the Hero page)', key: '_ab' });
@@ -683,15 +693,16 @@ function notify() {
   ls.set(key, top);
   if (last !== null) {
     const fresh = S.events.filter(e => +e.id > last).sort((a, b) => a.id - b.id);
+    const subs = fresh.filter(e => e.kind === 'b_submit' && e.guild_id === S.me.guild_id);   // one pop-up for all of them
     for (const e of fresh) {
       const q = S.quests.find(x => x.id === e.quest_id);
       if (isMaster()) {
-        if (e.kind === 'b_submit' && e.guild_id === S.me.guild_id) alertNote('Bounty turned in', e.text + '.', null, 'guild');
+        if (e === subs[0]) alertNote(subs.length > 1 ? subs.length + ' bounties turned in' : 'Bounty turned in', subs.length > 1 ? 'They’re waiting in the Guild Hall.' : e.text + '.', null, 'guild');
+        if (e.kind === 'b_bonus' && e.guild_id === S.me.guild_id) alertNote('Daily bonus won', e.text + '.', null, 'bounties');
         if (['claim', 'submit', 'expired', 'drop', 'reward'].includes(e.kind)) alertNote({ claim: 'Quest claimed', submit: 'Quest turned in', expired: 'Claim ran out', drop: 'Quest dropped', reward: 'Reward claimed' }[e.kind], e.text + (e.kind === 'reward' ? ' Mark it delivered in the Guild Hall once it is set up.' : ''), q);
       } else if (['expired', 'drop', 'release', 'unlock', 'new'].includes(e.kind) && q && claimableByMe(q)) {
         alertNote(e.kind === 'new' ? 'New quest posted' : 'Quest available!', q.title + (e.kind === 'expired' && e.player_id === S.me.id ? ': your claim ran out, so it went back on the board.' : ' is up for grabs. Claim it before someone else does.'), q);
-      } else if (e.kind === 'b_new') { alertNote('New bounty posted!', e.text.replace(/^New bounty: /, ''), null, 'bounties');
-      } else if (e.kind === 'b_reject' && e.player_id === S.me.id) { alertNote('Not the right one', e.text.replace(/^.*?turn-in for /, 'Sent back: ') + '. Open the bounty to see why.', null, 'bounties');
+      } else if (e.kind === 'b_reject' && e.player_id === S.me.id) { alertNote('Not the right one', 'One of your bounties was sent back. The board says why, and the poster is up again.', null, 'bounties');
       } else if (e.kind === 'expired' && e.player_id === S.me.id) {
         alertNote('Your claim ran out', (q ? q.title : 'A quest') + ' went back on the board.', q);
       } else if (['reject', 'extend', 'release', 'delivered', 'assign', 'update'].includes(e.kind) && e.player_id === S.me.id) {
@@ -699,6 +710,8 @@ function notify() {
       }
     }
   }
+  const bd = isHero() && boardOf(S.me.guild_id), dk = 'mmq-day-' + S.me.id, was = ls.get(dk, null);   // a new board went up since they were last here
+  if (bd && was !== S.board.day) { ls.set(dk, S.board.day); if (was) alertNote('A new Bounty Board is up', `${bd.posters} new targets are posted. Get ${bd.goal} paid today to win the bonus.`, null, 'bounties'); }
   if (raidMine() && location.hash !== '#raid' && ls.get('mmq-raid', '') !== S.raid.starts_at) {
     ls.set('mmq-raid', S.raid.starts_at);
     alertNote('The raid gate is open!', `Quotagor is here until ${new Date(S.raid.ends_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. Join your party and bring him down for loot.`, null, 'raid');
@@ -765,95 +778,106 @@ const waitingIn = g => S.turnins.filter(t => t.status === 'pending' && t.guild_i
 const guildPick = () => isAdmin() && S.guilds.length > 1 ? `<div class="gsel"><label for="gsel">Guild</label><select id="gsel">${S.guilds.map(g => `<option value="${g.id}" ${g.id === G() ? 'selected' : ''}>${esc(g.name)}${waitingIn(g.id) ? ` (${waitingIn(g.id)} waiting)` : ''}</option>`).join('')}</select></div>` : '';
 
 // ---------- the Bounty Board ----------
+// Every hero has a set of posters a day. Each one takes one turn-in, and enough of them paid in a day wins a bonus.
 // monsters for the posters: [frame w, frame h, idle frames, body box]
 const MSPR = {"goblin":[150,150,4,[58,65,91,101]],"skeleton":[150,150,4,[60,50,105,101]],"mushroom":[150,150,4,[64,64,87,101]],"eye":[150,150,8,[56,60,98,93]],"rat":[70,70,10,[15,25,55,45]],"bat":[87,87,11,[14,16,81,71]],"slime":[156,156,14,[56,67,100,87]],"mimic":[146,146,9,[56,53,99,83]],"wizard":[150,150,8,[54,44,89,102]],"worm":[90,90,9,[17,13,69,58]],"mino":[288,160,16,[103,36,207,144]],"frost":[192,128,6,[55,18,136,110]],"demon":[288,160,6,[100,52,192,159]],"cthulu":[192,112,15,[64,32,124,96]]};
-const MNAME = { goblin: 'Goblin', skeleton: 'Skeleton', mushroom: 'Shroom', eye: 'Eye', rat: 'Rat', bat: 'Bat', slime: 'Slime', mimic: 'Mimic', wizard: 'Sorcerer', worm: 'Worm', mino: 'Minotaur', frost: 'Guardian', demon: 'Demon', cthulu: 'Tentacled one' };
 function monSpr(k, h, w = 999) {
   const [fw, fh, n, b] = MSPR[k] || MSPR.goblin, z = Math.min(h / (b[3] - b[1]), w / (b[2] - b[0])), r = v => Math.round(v * 100) / 100;
   return `<span class="hspr" aria-hidden="true" style="display:block;width:${r((b[2] - b[0]) * z)}px;height:${r((b[3] - b[1]) * z)}px"><i style="left:${r(-b[0] * z)}px;top:${r(-b[1] * z)}px;width:${r(fw * z)}px;height:${r(fh * z)}px;background-image:url(expedition/art/${MSPR[k] ? k : 'goblin'}_idle.png);background-size:${r(fw * n * z)}px ${r(fh * z)}px;--n:${n};--d:${n / 8}s;--to:${r(-fw * n * z)}px"></i></span>`;
 }
-let editB = null;
-const bById = id => S.bounties.find(b => b.id === id);
-const bLeft = b => b.max_payouts == null ? Infinity : b.max_payouts - b.paid;
-const bOver = b => !!b.ends_at && Date.parse(b.ends_at) <= nowS();
-const bOpen = b => b.active && bLeft(b) > 0 && !bOver(b);
-const bPay = b => [b.xp ? fmt(b.xp) + ' XP' : '', b.gold ? fmt(b.gold) + ' gold' : ''].filter(Boolean).join(' · ');
-const bEnds = b => { const ms = Date.parse(b.ends_at) - nowS(); return ms < 86400000 ? 'Ends in ' + dur(ms).replace(' left', '') : 'Ends ' + new Date(b.ends_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
-const bTerms = b => !b.active ? 'Off the board' : bLeft(b) <= 0 ? 'Collected' : bOver(b) ? 'Time ran out' : [b.max_payouts == null ? 'Pays every time' : b.max_payouts === 1 ? 'First one wins' : `${bLeft(b)} of ${b.max_payouts} left`, b.ends_at ? bEnds(b) : ''].filter(Boolean).join(' · ');
+// The board is the same for everyone in a guild and different every day: monsters, colours and names are shuffled from the
+// board's day, so nothing has to be stored. The day changes at 7:30 am Eastern (quest.board_day() in db/logic.sql).
+const FIRST = 'Grubnak,Skarn,Morwen,Vex,Thistle,Rattlejaw,Murk,Fenwick,Zulgath,Brindle,Hexa,Oggo,Snaggle,Wartlin,Gloam,Drusk,Nettle,Bogrin,Krell,Pim,Ashmaw,Torvik,Sable,Quill,Mudge,Ragna,Issik,Crumb,Velda,Hobb,Jinx,Orsa,Blight,Tumble,Yorick,Cinder,Fang,Lurk,Maddox,Wisp'.split(',');
+const LAST = 'the Unbooked,the Undecided,the Elusive,of the Voicemail,the Long-Silent,the Hard-to-Reach,the Wandering,the Unanswered,the Busy,the Rescheduler,the Half-Asleep,the Vanished,of the Empty Porch,the Second-Guesser,the Unconfirmed,the Out-of-Town,the Night Owl,the Door-Closer,the Last-Minute,the Never-Home'.split(',');
+const HUES = [0, 0, 35, 90, 160, 215, 285, 325];
+const targetsOf = (cache => (day, g) => cache[day + g] ||= (() => {
+  let h = 1779033703; for (const c of `${day}/${g}`) h = Math.imul(h ^ c.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19;
+  const rnd = () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const mix = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const all = Object.keys(MSPR), f = mix(FIRST), l = [...mix(LAST), ...mix(LAST)], k = [...mix(all), ...mix(all), ...mix(all)], hue = [];
+  for (let i = 0; i < 40; i++) hue.push(i < all.length ? (rnd() < .5 ? 0 : HUES[Math.floor(rnd() * HUES.length)]) : HUES[2 + Math.floor(rnd() * 6)]);
+  return f.map((x, i) => ({ k: k[i], hue: hue[i], name: `${x} ${l[i]}` }));
+})())({});
+const foeOf = t => (t.board_day && t.slot && targetsOf(t.board_day, t.guild_id)[t.slot - 1]) || { k: 'goblin', hue: 0, name: t.bounty };
+const foeSpr = (f, h, w) => `<span class="foe" style="--hue:${f.hue}deg">${monSpr(f.k, h, w)}</span>`;
+
+const boardOf = g => S.bounties.find(b => b.guild_id === g);
+const pay = (xp, gold) => [xp ? fmt(xp) + ' XP' : '', gold ? fmt(gold) + ' gold' : ''].filter(Boolean).join(' · '), bPay = b => pay(b.xp, b.gold);
 const STT = { pending: 'Waiting for approval', approved: 'Paid', rejected: 'Sent back' };
-const bWait = id => S.turnins.filter(t => t.status === 'pending' && t.bounty_id === id).length;
-const myTurnins = id => S.turnins.filter(t => t.bounty_id === id && t.player_id === S.me.id);
-function poster(b) {
-  const mine = myTurnins(b.id), w = isMaster() ? bWait(b.id) : mine.filter(t => t.status === 'pending').length, done = mine.filter(t => t.status === 'approved').length;
-  return `<button class="wp ${bOpen(b) ? '' : 'shut'}" type="button" data-bounty="${b.id}" aria-label="${esc(`${b.title}. Pays ${bPay(b)}. ${bTerms(b)}${w ? `. ${w} waiting` : ''}`)}">
-    <span class="wpi"><em>Wanted</em><span class="pic">${monSpr(b.target, 92, 150)}</span><b>${esc(b.title)}</b><span class="pay">${bPay(b)}</span><small>${esc(bTerms(b))}</small></span>
-    ${bLeft(b) <= 0 ? '<img class="seal" src="bounty/seal.webp" alt="" width="260" height="260">' : ''}${w ? `<span class="mine">${w} waiting</span>` : done ? `<span class="mine ok">You got ${done === 1 ? 'one' : done}</span>` : ''}</button>`;
+const onDay = (pid, day = S.board.day) => S.turnins.filter(t => t.player_id === pid && t.board_day === day);
+const onSlot = slot => onDay(S.me.id).filter(t => t.slot === slot);   // newest first
+const cnt = (ts, s) => ts.filter(t => t.status === s).length;
+const bonusWon = (pid, day = S.board.day) => S.board_bonuses.some(x => x.player_id === pid && x.board_day === day);
+const nextBoard = () => `New board in ${dur(Math.max(60000, Date.parse(S.board.ends_at) - nowS())).replace(' left', '')}`;
+
+// the day's progress: one link of the bar per bounty, with the bonus chest at the end
+function huntBar(b, pid, small) {
+  const ts = onDay(pid), done = cnt(ts, 'approved'), wait = cnt(ts, 'pending'), won = bonusWon(pid), full = Math.min(done, b.goal), left = b.goal - done, prize = pay(b.bonus_xp, b.bonus_gold);
+  const bar = `<div class="hbar" role="progressbar" aria-label="Paid today" aria-valuemin="0" aria-valuemax="${b.goal}" aria-valuenow="${full}">${Array.from({ length: b.goal }, (_, i) => `<i class="${i < done ? 'on' : i < done + wait ? 'wait' : ''}"></i>`).join('')}</div>`;
+  if (small) return bar;
+  return `<div class="hunt ${won ? 'won' : ''}"><div class="hmid"><div class="htop"><b>${done} of ${b.goal} paid today</b><span>${wait ? `${wait} waiting for approval` : ''}</span></div>${bar}
+    <p>${won ? `You won today’s bonus: ${prize}. Every one you bring in still pays.` : !prize ? '' : left > 0 ? `${left === b.goal ? `Bring in ${b.goal} before the board resets and win` : `${left} more paid from today’s board wins`} <b>${prize}</b> on top.` : `Bonus: ${prize}`}</p></div>${prize ? '<div class="hchest" aria-hidden="true"></div>' : ''}</div>`;
+}
+function poster(b, f, slot) {
+  const ts = onSlot(slot), t = ts.find(x => x.status !== 'rejected') || ts[0], st = isHero() && t ? t.status : '', tag = isHero() ? 'button' : 'div';
+  return `<${tag} class="wp ${st === 'approved' ? 'shut' : ''}" ${tag === 'button' ? `type="button" data-bounty="${slot}" aria-label="${esc(`${f.name}. ${bPay(b)}${st ? '. ' + STT[st] : ''}`)}"` : ''}>
+    <span class="wpi"><em>Wanted</em><span class="pic">${foeSpr(f, 92, 150)}</span><b>${esc(f.name)}</b><span class="pay">${bPay(b)}</span></span>
+    ${st === 'approved' ? '<img class="seal" src="bounty/seal.webp" alt="" width="260" height="260">' : st ? `<span class="mine ${st}">${st === 'pending' ? 'Waiting' : 'Sent back'}</span>` : ''}</${tag}>`;
 }
 function viewBounties() {
-  const all = S.bounties.filter(b => b.guild_id === G() && b.active), open = all.filter(bOpen), shut = all.filter(b => !bOpen(b)).slice(0, 8), m = isMaster(), w = waitingIn(G());
+  const g = G(), b = boardOf(g), m = isMaster(), w = waitingIn(g), up = b && b.active, foes = up ? targetsOf(S.board.day, g).slice(0, b.posters) : [];
+  const old = isHero() ? S.turnins.filter(t => t.board_day !== S.board.day && (t.status === 'pending' || (t.status === 'rejected' && Date.parse(t.reviewed_at) > nowS() - 3 * 86400000))).slice(0, 10) : [];
+  const crew = m ? S.players.filter(p => p.role === 'player' && p.active && p.guild_id === g).map(p => ({ p, n: cnt(onDay(p.id), 'approved') })).sort((x, y) => y.n - x.n) : [];
   return (homeTab() === 'bounties' ? newsBar() : '') + `<section class="bbw"><div class="bbd"><div class="bbmid"></div><img class="bbtop" src="bounty/head.webp" alt="" width="2070" height="864"><img class="bbft" src="bounty/foot.webp" alt="" width="2070" height="570">
-    <div class="bbin"><h1 class="vh">Bounty Board</h1><p class="bbname">${esc(guildName(G()))}</p>
-      <p class="bbsay">${m ? 'Post what you want brought in. Heroes turn in proof, you decide if it’s the right one, and they get paid on the spot.' : 'Nobody knows where they are, only that the guild wants them. Bring back proof, and you get paid once the Guildmaster says it’s the right one.'}</p>
-      ${m ? `<div class="bbacts">${guildPick()}<button class="btn" type="button" data-editb="new">Post a bounty</button>${w ? `<button class="btn dark" type="button" data-gobt>Review ${w} turn-in${w === 1 ? '' : 's'}</button>` : ''}</div>` : ''}
-      <div class="bbgrid">${open.concat(shut).map(poster).join('') || `<p class="bbsay">${m ? 'The board is empty. Post the first bounty.' : 'No bounties are posted right now. You’ll get an alert when one goes up.'}</p>`}</div></div></div></section>`;
+    <div class="bbin"><h1 class="vh">Bounty Board</h1><p class="bbname">${esc(guildName(g))}</p>
+      <p class="bbsay">${!up ? (m ? 'The board is down. Put it back up in the board settings.' : 'The board is down right now. Check back later.') : `${m ? 'Heroes bring in' : 'Bring in'} <b class="want">${esc(b.title.charAt(0).toLowerCase() + b.title.slice(1))}</b> ${m ? 'to claim a poster' : 'and claim any poster you like'}. ${nextBoard()}.`}</p>
+      ${m ? `<div class="bbacts">${guildPick()}${w ? `<button class="btn" type="button" data-gobt>Review ${w} turn-in${w === 1 ? '' : 's'}</button>` : ''}<button class="btn dark" type="button" data-gobs>Board settings</button></div>` : ''}
+      ${up && isHero() ? huntBar(b, S.me.id) : ''}${up && m ? `<div class="crew"><h2>Today’s hunt</h2>${crew.map(({ p, n }) => `<div><b>${esc(p.name)}</b>${huntBar(b, p.id, true)}<span>${n} of ${b.goal}${bonusWon(p.id) ? ', bonus won' : ''}</span></div>`).join('') || '<p>No heroes in this guild yet. Add them in the Guild Hall.</p>'}</div>` : ''}
+      <div class="bbgrid">${foes.map((f, i) => poster(b, f, i + 1)).join('')}</div></div></div></section>${old.length ? `<section class="parch" style="padding:18px 22px;margin-top:22px"><h2 style="font-size:22px;color:#4a2a0f;margin-bottom:10px">From earlier boards</h2>${turninList(old)}</section>` : ''}`;
 }
-function openBounty(b) {
-  const mine = myTurnins(b.id), can = isHero() && bOpen(b), w = bWait(b.id);
-  const paras = t => t.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
-  modal(`<div class="bmod"><div class="pic">${monSpr(b.target, 120, 140)}</div><div><h2>${esc(b.title)}</h2><p class="meta">${esc(bTerms(b))}${b.paid ? ` · Paid ${b.paid} time${b.paid === 1 ? '' : 's'}` : ''}</p></div></div>
-    ${b.flavor ? `<div class="flav">${paras(b.flavor)}</div>` : ''}
-    ${b.proof ? `<h3>What to bring back</h3>${paras(b.proof)}` : ''}
-    <h3>The reward</h3><div class="rew">${b.xp ? `<div class="item"><div class="ico xp">XP</div><span>${fmt(b.xp)} experience</span></div>` : ''}${b.gold ? `<div class="item"><div class="ico co">G</div><span>${fmt(b.gold)} gold</span></div>` : ''}</div>
-    ${can ? `<h3>Turn one in</h3><label class="field"><span>Who or what did you bring back?</span><input type="text" name="target" id="bt-target" maxlength="200" required autocomplete="off"></label>
+const turninList = ts => `<ul class="tins">${ts.map(t => `<li><span><b>${esc(t.target)}</b> · ${rel(t.submitted_at)}</span><span><span class="stt ${t.status}">${STT[t.status]}</span>${t.status === 'pending' ? ` <button class="link" style="color:#7b2c10" type="button" data-takeback="${t.id}">Take it back</button>` : ''}</span>${t.feedback && t.status !== 'pending' ? `<q>${esc(t.feedback)}</q>` : ''}</li>`).join('')}</ul>`;
+function openBounty(slot) {
+  const b = boardOf(S.me.guild_id), day = S.board.day, f = targetsOf(day, S.me.guild_id)[slot - 1], ts = onSlot(slot); if (!b || !f) return;
+  const can = !ts.some(t => t.status !== 'rejected');
+  modal(`<div class="bmod"><div class="pic">${foeSpr(f, 120, 140)}</div><div><h2>${esc(f.name)}</h2><p class="meta">Wanted for ${esc(b.title.charAt(0).toLowerCase() + b.title.slice(1))} · Pays ${bPay(b)}</p></div></div>
+    ${ts.length ? `<h3>What you’ve turned in</h3>${turninList(ts)}` : ''}
+    ${can ? `${b.proof ? `<h3>What to bring back</h3><p>${esc(b.proof).replace(/\n/g, '<br>')}</p>` : ''}<h3>Turn one in</h3><label class="field"><span>Who did you bring back?</span><input type="text" name="target" id="bt-target" maxlength="200" required autocomplete="off"></label>
       <label class="field"><span>Link to the proof <small>(optional)</small></span><input type="url" name="link_url" id="bt-link" maxlength="1000" placeholder="https://"></label>
       <label class="field"><span>Anything the Guildmaster should know <small>(optional)</small></span><textarea name="note" id="bt-note" maxlength="2000"></textarea></label>` : ''}
-    ${mine.length ? `<h3>What you’ve turned in</h3><ul class="tins">${mine.slice(0, 12).map(t => `<li><span><b>${esc(t.target)}</b> · ${rel(t.submitted_at)}</span><span><span class="stt ${t.status}">${STT[t.status]}</span>${t.status === 'pending' ? ` <button class="link" style="color:#7b2c10" type="button" data-takeback="${t.id}">Take it back</button>` : ''}</span>${t.feedback && t.status !== 'pending' ? `<q>${esc(t.feedback)}</q>` : ''}</li>`).join('')}</ul>${mine.length > 12 ? `<p class="meta">And ${mine.length - 12} older.</p>` : ''}` : ''}
-    <div class="foot" style="justify-content:flex-end">${isMaster() ? `<button class="btn dark" type="button" data-close data-editb="${b.id}">Edit bounty</button>${w ? `<button class="btn" type="button" data-close data-gobt>Review ${w} turn-in${w === 1 ? '' : 's'}</button>` : ''}` : ''}<button class="btn dark" type="button" data-close>${can ? 'Not yet' : 'Close'}</button>${can ? '<button class="btn" type="submit">Turn it in</button>' : ''}</div>`,
-    async fd => { await api('POST', `/bounties/${b.id}/turnin`, Object.fromEntries(fd)); chime(); toast('Turned in. You get paid once the Guildmaster approves it.'); }, true);
+    <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>${can ? 'Not yet' : 'Close'}</button>${can ? '<button class="btn" type="submit">Turn it in</button>' : ''}</div>`,
+    async fd => { await api('POST', `/bounties/${b.id}/turnin`, { ...Object.fromEntries(fd), slot, day }); chime(); toast('Turned in. You get paid once the Guildmaster approves it.'); }, true);
 }
 // the pop-up when the Guildmaster says "that's the one": the poster gets its PAID seal stamped on
 function bountyPaidHtml(ts) {
-  const b = bById(ts[0].bounty_id) || { title: ts[0].bounty, target: 'goblin' }, pay = { xp: ts.reduce((a, t) => a + t.xp, 0), gold: ts.reduce((a, t) => a + t.gold, 0) }, say = ts.find(t => t.feedback);
+  const f = foeOf(ts[0]), xp = ts.reduce((a, t) => a + t.xp, 0), gold = ts.reduce((a, t) => a + t.gold, 0), say = ts.find(t => t.feedback);
   return `<h2>${ts.length > 1 ? ts.length + ' bounties paid!' : 'Bounty paid!'}</h2><p class="what">${ts.length > 1 ? 'The Guildmaster approved them all' : 'That’s the one: ' + esc(ts[0].target)}</p>
-    <div class="wp paidp"><span class="wpi"><em>Wanted</em><span class="pic">${monSpr(b.target, 92, 150)}</span><b>${esc(b.title)}</b></span><img class="seal" src="bounty/seal.webp" alt="Paid" width="260" height="260"></div>
-    <div class="gains">${pay.xp ? `<div class="item"><div class="ico xp">XP</div><span>+${fmt(pay.xp)} experience</span></div>` : ''}${pay.gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(pay.gold)} gold</span></div>` : ''}</div>
-    ${say ? `<p style="color:#e0cca0;font-style:italic">The Guildmaster says: “${esc(say.feedback)}”</p>` : ''}<button class="btn" data-close>Take the money</button>`;
+    <div class="wp paidp"><span class="wpi"><em>Wanted</em><span class="pic">${foeSpr(f, 92, 150)}</span><b>${esc(f.name)}</b></span><img class="seal" src="bounty/seal.webp" alt="Paid" width="260" height="260"></div>
+    ${gains(xp, gold)}${say ? `<p style="color:#e0cca0;font-style:italic">The Guildmaster says: “${esc(say.feedback)}”</p>` : ''}<button class="btn" data-close>Take the money</button>`;
 }
-// Guild Hall: what heroes brought in, waiting for a yes or no. Two people turning in the same thing gets pointed out.
-const catchKey = s => s.trim().toLowerCase().replace(/\s+/g, ' ');
-const sameCatch = t => S.turnins.filter(o => o.id !== t.id && o.guild_id === t.guild_id && o.status !== 'rejected' && (catchKey(o.target) === catchKey(t.target) || (t.link_url && o.link_url === t.link_url)));
+const gains = (xp, gold) => `<div class="gains">${xp ? `<div class="item"><div class="ico xp">XP</div><span>+${fmt(xp)} experience</span></div>` : ''}${gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(gold)} gold</span></div>` : ''}</div>`;
+const bonusHtml = x => `<div class="bchest" aria-hidden="true"></div><h2>Daily bonus!</h2><p class="what">You cleared the hunt${x.board_day === S.board.day ? ' today' : ` on ${new Date(x.board_day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })}`}</p>${gains(x.xp, x.gold)}<button class="btn" data-close>Take the loot</button>`;
+
+// Guild Hall: what heroes brought in, waiting for a yes or no. The server points out when the same one was turned in before.
 const tLink = t => t.link_url ? `<p><a href="${esc(t.link_url)}" target="_blank" rel="noopener noreferrer">${esc(t.link_url.length > 90 ? t.link_url.slice(0, 90) + '…' : t.link_url)}</a></p>` : '';
 function guildTurnins() {
-  const ts = S.turnins.filter(t => t.guild_id === G()), wait = ts.filter(t => t.status === 'pending').reverse(), done = ts.filter(t => t.status !== 'pending').sort((a, b) => Date.parse(b.reviewed_at) - Date.parse(a.reviewed_at)).slice(0, 40);
-  return `${wait.length ? `<div class="cards">${wait.map(t => { const p = pById(t.player_id), b = bById(t.bounty_id), dup = sameCatch(t);
-    return `<article class="parch ti bt"><div class="pic">${monSpr(b?.target, 92, 92)}</div><div><h2>${esc(t.target)}</h2><p class="meta">${esc(p?.name || 'A hero')} brought this in for <b>${esc(t.bounty)}</b> ${rel(t.submitted_at)}</p>${t.note ? `<p>${esc(t.note).replace(/\n/g, '<br>')}</p>` : ''}${tLink(t)}
-      ${dup.length ? `<div class="banner r">Check this one: ${dup.slice(0, 3).map(o => `${esc(pById(o.player_id)?.name || 'a hero')} also turned it in for ${esc(o.bounty)} ${rel(o.submitted_at)} (${STT[o.status].toLowerCase()})`).join(', ')}.</div>` : ''}${b && bLeft(b) <= 0 ? '<div class="banner y">Every payout on this bounty is used up. Raise the limit to pay this one too.</div>' : ''}
+  const ts = S.turnins.filter(t => t.guild_id === G()), b = boardOf(G()), wait = ts.filter(t => t.status === 'pending').reverse(), done = ts.filter(t => t.status !== 'pending').sort((x, y) => Date.parse(y.reviewed_at) - Date.parse(x.reviewed_at)).slice(0, 60);
+  return `${wait.length ? `<div class="cards">${wait.map(t => { const p = pById(t.player_id), n = cnt(onDay(t.player_id, t.board_day), 'approved'), bonus = b && n + 1 === b.goal && !bonusWon(t.player_id, t.board_day) && pay(b.bonus_xp, b.bonus_gold);
+    return `<article class="parch ti bt"><div class="pic">${foeSpr(foeOf(t), 92, 92)}</div><div><h2>${esc(t.target)}</h2><p class="meta">${esc(p?.name || 'A hero')} brought this in ${rel(t.submitted_at)}${t.board_day === S.board.day ? '' : ' on an earlier board'} · ${n} paid that day so far</p>${t.note ? `<p>${esc(t.note).replace(/\n/g, '<br>')}</p>` : ''}${tLink(t)}
+      ${t.dups?.length ? `<div class="banner r">Check this one: ${t.dups.slice(0, 3).map(o => `${esc(o.name)} also turned it in ${rel(o.submitted_at)} (${STT[o.status].toLowerCase()})`).join(', ')}.</div>` : ''}${bonus ? `<div class="banner y">Paying this one makes ${b.goal}, so ${esc(p?.name || 'they')} also wins the daily bonus of ${bonus}.</div>` : ''}
       <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-btok="${t.id}">Pay ${bPay(t)}</button><button class="btn sm dark" type="button" data-btno="${t.id}">Send back</button></div></div></article>`; }).join('')}</div>` : '<p class="empty">Nothing is waiting for you. Turn-ins show up here as heroes bring them in.</p>'}
-    ${done.length ? `<h2 style="font-size:22px;color:var(--gold2);margin:26px 0 10px">Decided</h2><div class="scroll"><table class="tbl"><thead><tr><th>Brought in</th><th>Hero</th><th>Bounty</th><th>Decision</th><th></th></tr></thead><tbody>${done.map(t => `<tr><td><b>${esc(t.target)}</b></td><td>${esc(pById(t.player_id)?.name || 'unknown')}</td><td>${esc(t.bounty)}</td><td>${t.status === 'approved' ? `<span style="color:#7fd65a">Paid ${bPay(t)}</span>` : '<span style="color:#ff9b86">Sent back</span>'} <span style="color:#bfa77c">${rel(t.reviewed_at)}</span></td><td>${t.status === 'rejected' ? `<button class="btn sm dark" type="button" data-btok="${t.id}">Pay it after all</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    ${done.length ? `<h2 style="font-size:22px;color:var(--gold2);margin:26px 0 10px">Decided</h2><div class="scroll"><table class="tbl"><thead><tr><th>Brought in</th><th>Hero</th><th>Decision</th><th></th></tr></thead><tbody>${done.map(t => `<tr><td><b>${esc(t.target)}</b></td><td>${esc(pById(t.player_id)?.name || 'unknown')}</td><td>${t.status === 'approved' ? `<span style="color:#7fd65a">Paid ${bPay(t)}</span>` : '<span style="color:#ff9b86">Sent back</span>'} <span style="color:#bfa77c">${rel(t.reviewed_at)}</span></td><td>${t.status === 'rejected' ? `<button class="btn sm dark" type="button" data-btok="${t.id}">Pay it after all</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
-function guildBounties() {
-  if (editB !== null) return bountyEditor();
-  const bs = S.bounties.filter(b => b.guild_id === G());
-  return `<p><button class="btn" type="button" data-editb="new">Post a bounty</button></p>${bs.length ? `<div class="scroll"><table class="tbl"><thead><tr><th></th><th>Bounty</th><th>Pays</th><th>Status</th><th>Paid out</th><th></th></tr></thead><tbody>${bs.map(b => `<tr><td>${monSpr(b.target, 34, 50)}</td><td><b>${esc(b.title)}</b></td><td style="white-space:nowrap">${bPay(b)}</td><td>${esc(bTerms(b))}</td><td>${b.paid}${b.waiting ? ` <span style="color:var(--gold2)">(${b.waiting} waiting)</span>` : ''}</td>
-    <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-editb="${b.id}">Edit</button> <button class="btn sm dark" type="button" data-showb="${b.id}">${b.active ? 'Take down' : 'Put back up'}</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No bounties yet. Post the first one and every hero in the guild gets an alert.</p>'}`;
-}
-const bBody = b => ({ title: b.title, flavor: b.flavor, proof: b.proof, target: b.target, xp: b.xp, gold: b.gold, max_payouts: b.max_payouts, ends_at: b.ends_at, active: b.active });
-const localDT = iso => { if (!iso) return ''; const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
-function bountyEditor() {
-  const n = editB === 'new', b = n ? { title: '', flavor: '', proof: '', target: 'goblin', xp: 200, gold: 100, max_payouts: null, ends_at: null, active: true, paid: 0 } : bById(editB);
-  if (!b) { editB = null; return guildBounties(); }
-  const how = b.max_payouts == null ? 'every' : b.max_payouts === 1 ? 'one' : 'some', used = !n && S.turnins.some(t => t.bounty_id === b.id);
-  return `<form class="form dark-in panel" id="bountyform"><h2 class="wide" style="font-size:24px;color:var(--gold2)">${n ? `Post a bounty for ${esc(guildName(G()))}` : 'Edit bounty'}</h2>
-    <label class="field wide"><span>What do you want brought in?</span><input type="text" name="title" id="be-title" maxlength="120" required value="${esc(b.title)}" placeholder="One confirmed set" autocomplete="off"></label>
-    <label class="field wide"><span>What counts as proof</span><textarea name="proof" id="be-proof" maxlength="1000" placeholder="The customer’s name and a link to the set, once it’s confirmed.">${esc(b.proof)}</textarea></label>
-    <label class="field"><span>XP</span><input type="number" name="xp" id="be-xp" min="0" max="10000" required value="${b.xp}"></label><label class="field"><span>Gold</span><input type="number" name="gold" id="be-gold" min="0" max="10000" required value="${b.gold}"></label>
-    <label class="field"><span>How many times it pays</span><select name="how" id="be-how"><option value="every" ${how === 'every' ? 'selected' : ''}>Every time, no limit</option><option value="some" ${how === 'some' ? 'selected' : ''}>A set number of times</option><option value="one" ${how === 'one' ? 'selected' : ''}>Once, first one wins</option></select></label>
-    <label class="field ${how === 'some' ? '' : 'hidden'}" id="be-maxw"><span>Payouts in total</span><input type="number" name="max" id="be-max" min="2" max="1000" value="${how === 'some' ? b.max_payouts : 5}"></label>
-    <label class="field"><span>Ends (leave empty for no end)</span><input type="datetime-local" name="ends" id="be-ends" value="${localDT(b.ends_at)}"></label>
-    <label class="field wide"><span>Story on the poster (optional)</span><textarea name="flavor" id="be-flavor" maxlength="2000">${esc(b.flavor)}</textarea></label>
-    <fieldset class="mons wide"><legend style="padding:0 6px;font-weight:600">Face on the poster</legend>${Object.keys(MSPR).map(k => `<label title="${MNAME[k]}"><input type="radio" name="target" value="${k}" aria-label="${MNAME[k]}" ${k === b.target ? 'checked' : ''}>${monSpr(k, 66, 74)}</label>`).join('')}</fieldset>
-    <label class="chk wide"><input type="checkbox" name="active" ${b.active ? 'checked' : ''}> On the board, where heroes can see it</label>
-    <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="submit">${n ? 'Post bounty' : 'Save changes'}</button><button class="btn dark" type="button" data-editb="">Cancel</button>${n || used ? '' : '<span style="flex:1"></span><button class="btn red" type="button" data-delb>Delete bounty</button>'}</div></form>`;
+function boardSettings() {
+  const b = boardOf(G()); if (!b) return '<p class="empty">This guild has no board yet.</p>';
+  const num = (k, label, lo, hi) => `<label class="field"><span>${label}</span><input type="number" name="${k}" id="be-${k}" min="${lo}" max="${hi}" required value="${b[k]}"></label>`;
+  return `<form class="form dark-in panel" id="bountyform"><h2 class="wide" style="font-size:24px;color:var(--gold2)">Daily board for ${esc(guildName(G()))}</h2>
+    <p class="wide" style="margin:0;color:#e0cca0">Every hero gets their own posters. They’re swept away at 7:30 every morning (Eastern) and new monsters go up. Changes here show up right away, and what’s already turned in keeps the pay it had.</p>
+    <label class="field wide"><span>What heroes bring in</span><input type="text" name="title" id="be-title" maxlength="120" required value="${esc(b.title)}" autocomplete="off"></label>
+    <label class="field wide"><span>What counts as proof</span><textarea name="proof" id="be-proof" maxlength="1000">${esc(b.proof)}</textarea></label>
+    ${num('xp', 'XP for each', 0, 10000)}${num('gold', 'Gold for each', 0, 10000)}${num('posters', 'Posters a day', 1, 40)}
+    ${num('goal', 'Paid in a day to win the bonus', 1, 40)}${num('bonus_xp', 'Bonus XP', 0, 10000)}${num('bonus_gold', 'Bonus gold', 0, 10000)}
+    <label class="chk wide"><input type="checkbox" name="active" ${b.active ? 'checked' : ''}> The board is up, where heroes can see it</label>
+    <div class="wide"><button class="btn" type="submit">Save changes</button></div></form>`;
 }
 const ROLE = { player: 'Hero', gm: 'Guildmaster of one guild', admin: 'Guildmaster of every guild' };
 const roleOpts = r => Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === r ? 'selected' : ''}>${v}</option>`).join(''), guildOpts = g => S.guilds.map(x => `<option value="${x.id}" ${x.id === g ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
@@ -868,8 +892,8 @@ function guildPlayers() {
       <td style="white-space:nowrap">${mayEdit(p) ? `<button class="btn sm dark" type="button" data-setpin="${p.id}">Set PIN</button>` : ''} ${p.id === S.me.id || !mayEdit(p) ? '' : `${adm ? `<button class="btn sm dark" type="button" data-role="${p.id}">Role and guild</button> ` : ''}<button class="btn sm dark" type="button" data-active="${p.id}">${p.active ? 'Deactivate' : 'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div>
     <p class="sub" style="margin-top:14px">To invite someone: add them here, then send them the site link with their name and PIN. Heroes can’t change their own PIN; use Set PIN here.</p>`;
 }
-const guildList = () => `<div class="scroll"><table class="tbl"><thead><tr><th>Guild</th><th>Guildmaster</th><th>Heroes</th><th>Bounties up</th><th></th></tr></thead><tbody>${S.guilds.map(g => { const ps = S.players.filter(p => p.guild_id === g.id && p.active); return `<tr><td><b>${esc(g.name)}</b></td><td>${esc(ps.filter(p => p.role !== 'player').map(p => p.name).join(', ') || 'Nobody yet')}</td><td>${ps.filter(p => p.role === 'player').length}</td><td>${S.bounties.filter(b => b.guild_id === g.id && bOpen(b)).length}</td><td><button class="btn sm dark" type="button" data-rename="${g.id}">Rename</button></td></tr>`; }).join('')}</tbody></table></div>
-  <form class="form dark-in panel" id="guildform" style="margin-top:22px"><h2 class="wide" style="font-size:22px;color:var(--gold2)">Start a new guild</h2><p class="wide" style="margin:0;color:#e0cca0">Its Guildmaster adds heroes, posts bounties and approves turn-ins for that guild only. They can’t see or change yours.</p>
+const guildList = () => `<div class="scroll"><table class="tbl"><thead><tr><th>Guild</th><th>Guildmaster</th><th>Heroes</th><th>Paid today</th><th></th></tr></thead><tbody>${S.guilds.map(g => { const ps = S.players.filter(p => p.guild_id === g.id && p.active); return `<tr><td><b>${esc(g.name)}</b></td><td>${esc(ps.filter(p => p.role !== 'player').map(p => p.name).join(', ') || 'Nobody yet')}</td><td>${ps.filter(p => p.role === 'player').length}</td><td>${S.turnins.filter(t => t.guild_id === g.id && t.board_day === S.board.day && t.status === 'approved').length}</td><td><button class="btn sm dark" type="button" data-rename="${g.id}">Rename</button></td></tr>`; }).join('')}</tbody></table></div>
+  <form class="form dark-in panel" id="guildform" style="margin-top:22px"><h2 class="wide" style="font-size:22px;color:var(--gold2)">Start a new guild</h2><p class="wide" style="margin:0;color:#e0cca0">Its Guildmaster adds heroes, runs their own daily board and approves turn-ins for that guild only. They can’t see or change yours.</p>
     <label class="field"><span>Guild name</span><input type="text" name="guild" id="ng-name" maxlength="40" required autocomplete="off"></label><label class="field"><span>Guildmaster’s sign-in name</span><input type="text" name="name" id="ng-gm" maxlength="40" required autocomplete="off"></label>
     <label class="field"><span>Guildmaster’s PIN (6 to 12 digits)</span><input type="text" name="pin" id="ng-pin" inputmode="numeric" pattern="[0-9]{6,12}" required autocomplete="off"></label><div style="align-self:end"><button class="btn" type="submit">Start the guild</button></div></form>`;
 
@@ -877,16 +901,14 @@ const guildList = () => `<div class="scroll"><table class="tbl"><thead><tr><th>G
 async function bountyClick(t, d) {
   const run = async (f, ok) => { t.disabled = true; try { await f(); if (ok) toast(ok); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return true; };
   const goHall = tab => { gtab = tab; if (location.hash !== '#guild') location.hash = '#guild'; else { render(); scrollTo(0, 0); } return true; };
-  if (d.bounty) { const b = bById(+d.bounty); if (b) openBounty(b); return true; }
-  if ('editb' in d) { editB = d.editb === 'new' ? 'new' : d.editb ? +d.editb : null; return goHall('blist'); }
-  if ('gobt' in d) { editB = null; return goHall('bturn'); }
+  if (d.bounty) { openBounty(+d.bounty); return true; }
+  if ('gobs' in d) return goHall('blist');
+  if ('gobt' in d) return goHall('bturn');
   if (d.takeback) return run(async () => { await api('POST', `/turnins/${d.takeback}/withdraw`); t.closest('.ov')?.remove(); ovOpen = false; }, 'Taken back. You can turn it in again.');
   if (d.btok) { const x = S.turnins.find(o => o.id === +d.btok); return run(async () => { await api('POST', `/master/turnins/${d.btok}/review`, { approve: true }); chime(true); }, `Paid ${pById(x?.player_id)?.name || 'the hero'} ${bPay(x)}`); }
   if (d.btno) { const x = S.turnins.find(o => o.id === +d.btno), who = pById(x.player_id)?.name || 'the hero';
     modal(`<h2 style="font-size:28px;color:#4a2a0f">Send back ${esc(x.target)}?</h2><p>${esc(who)} gets no pay for this one, but can turn it in again. You can still pay it later.</p><label class="field"><span>Tell ${esc(who)} why</span><textarea name="feedback" id="bn-why" maxlength="1000" placeholder="Not the one we are after."></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn red" type="submit">Send back</button></div>`, async fd => { await api('POST', `/master/turnins/${x.id}/review`, { approve: false, feedback: fd.get('feedback') }); toast('Sent back to ' + who); }); return true; }
-  if (d.showb) { const b = bById(+d.showb); return run(() => api('PUT', '/master/bounties/' + b.id, { ...bBody(b), active: !b.active }), b.active ? 'Taken off the board' : 'Back on the board'); }
-  if ('delb' in d) { if (!d.armed) { d.armed = 1; t.textContent = 'Click again to delete for good'; setTimeout(() => { if (t.isConnected) { delete d.armed; t.textContent = 'Delete bounty'; } }, 3500); return true; } return run(async () => { await api('DELETE', '/master/bounties/' + editB); editB = null; }, 'Bounty deleted'); }
   if (d.rename) { const g = S.guilds.find(x => x.id === +d.rename); modal(`<h2 style="font-size:28px;color:#4a2a0f">Rename ${esc(g.name)}</h2><label class="field"><span>Guild name</span><input type="text" name="name" id="rg-name" maxlength="40" required value="${esc(g.name)}" autocomplete="off"></label><div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>`, async fd => { await api('PUT', '/admin/guilds/' + g.id, { name: fd.get('name') }); toast('Guild renamed'); }); return true; }
   if (d.role) { const p = pById(d.role); modal(`<h2 style="font-size:28px;color:#4a2a0f">${esc(p.name)}: role and guild</h2><label class="field"><span>Role</span><select name="role" id="rr-role">${roleOpts(p.role)}</select></label><label class="field"><span>Guild</span><select name="guild_id" id="rr-guild">${guildOpts(p.guild_id)}</select></label>
       <label class="field"><span>New PIN ${p.role === 'player' ? '(a new Guildmaster needs one with 6 to 12 digits)' : '(optional)'}</span><input type="text" name="pin" id="rr-pin" inputmode="numeric" pattern="[0-9]{4,12}" autocomplete="off"></label><div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>`,
@@ -895,9 +917,7 @@ async function bountyClick(t, d) {
 }
 async function bountyForm(f, d) {
   if (f.id === 'bountyform') {
-    const b = editB === 'new' ? null : editB, body = { title: d.title, proof: d.proof, flavor: d.flavor, target: d.target, xp: d.xp, gold: d.gold, guild_id: G(), active: !!d.active, max_payouts: d.how === 'every' ? null : d.how === 'one' ? 1 : d.max, ends_at: d.ends ? new Date(d.ends).toISOString() : null };
-    await api(b ? 'PUT' : 'POST', '/master/bounties' + (b ? '/' + b : ''), body); editB = null; toast(b ? 'Bounty saved' : body.active ? 'Bounty posted. Your heroes get an alert.' : 'Bounty saved, not on the board yet'); await load();
-    if (!b && body.active) { chime(); location.hash = '#bounties'; }
+    await api('PUT', '/master/bounties/' + boardOf(G()).id, { ...d, active: !!d.active }); toast('Board saved'); await load();
   }
   if (f.id === 'guildform') {
     const g = (await api('POST', '/admin/guilds', { name: d.guild })).id;
@@ -923,7 +943,7 @@ function render() {
       <a class="brand" href="#${homeTab()}">MediaMinded <b>Quest</b></a>
       <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${tab('bounties', 'Bounty Board')}${tab('expedition', 'Expedition')}${tab('raid', 'Raid')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
-      ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest or bounty is posted or a raid opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
+      ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest is posted, a new Bounty Board goes up or a raid opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
     </div></header><main class="wrap" id="main"></main>`;
   refreshTop();
@@ -1693,11 +1713,11 @@ function viewGuild() {
   const pend = S.quests.filter(q => q.status === 'submitted');
   const claimed = S.quests.filter(q => q.claimed_by && q.status !== 'complete');
   const owed = S.reward_claims.filter(c => !c.delivered_at);
-  const tabs = !isAdmin() ? [['bturn', 'Bounty turn-ins', waitingIn(G())], ['blist', 'Bounties'], ['players', 'Heroes']] : [['turnins', 'Quest turn-ins', pend.length], ['bturn', 'Bounty turn-ins', waitingIn(S.me.guild_id)], ['claims', 'Claims'], ['rewardsgh', 'Rewards', owed.length], ['quests', 'Quests'], ['blist', 'Bounties'], ['players', 'Players'], ['bonus', 'Bonus XP'], ['guilds', 'Guilds']];
+  const tabs = !isAdmin() ? [['bturn', 'Bounty turn-ins', waitingIn(G())], ['blist', 'Board settings'], ['players', 'Heroes']] : [['turnins', 'Quest turn-ins', pend.length], ['bturn', 'Bounty turn-ins', waitingIn(S.me.guild_id)], ['claims', 'Claims'], ['rewardsgh', 'Rewards', owed.length], ['quests', 'Quests'], ['blist', 'Bounty Board'], ['players', 'Players'], ['bonus', 'Bonus XP'], ['guilds', 'Guilds']];
   if (!tabs.some(t => t[0] === gtab)) gtab = tabs[0][0];
   let body = '';
   if (gtab === 'bturn') body = guildPick() + guildTurnins();
-  if (gtab === 'blist') body = (editB === null ? guildPick() : '') + guildBounties();
+  if (gtab === 'blist') body = guildPick() + boardSettings();
   if (gtab === 'guilds') body = guildList();
   if (gtab === 'rewardsgh') {
     const rw = k => S.rewards.find(r => r.key === k) || { title: k, level: '?' };
@@ -1733,7 +1753,7 @@ function viewGuild() {
       <label class="field"><span>Gold</span><input type="number" name="gold" id="bx-gold" step="1" value="0"></label>
       <label class="field wide"><span>Reason (shows in the chronicle)</span><input type="text" name="reason" id="bx-reason" maxlength="200" placeholder="Closed a huge deal"></label>
       <div><button class="btn" type="submit">Award</button></div></form>`;
-  return `<h1 class="h1">Guild Hall</h1><p class="sub">${isAdmin() ? 'Approve turn-ins, watch who has claimed what, deliver rewards, post quests and bounties, and manage every guild.' : 'Approve what your heroes bring in, post bounties and manage your guild.'}</p>
+  return `<h1 class="h1">Guild Hall</h1><p class="sub">${isAdmin() ? 'Approve turn-ins, watch who has claimed what, deliver rewards, post quests, and manage every guild and its daily board.' : 'Approve what your heroes bring in, run your daily board and manage your guild.'}</p>
     <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
 }
 function questEditor() {
@@ -1816,7 +1836,6 @@ document.addEventListener('submit', async e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'gsel') { viewG = +t.value; ls.set('mmq-guild', viewG); t.blur(); render(); return; }
-  if (t.id === 'be-how') { document.getElementById('be-maxw').classList.toggle('hidden', t.value !== 'some'); return; }
   if (t.name === 'elite' && t.form?.id === 'questform') {   // regular quests pay 100 gold, elite ones 200; a custom amount is left alone
     const g = t.form.elements.gold; if (g.value === (t.checked ? '100' : '200')) g.value = t.checked ? '200' : '100'; return;
   }
@@ -1866,7 +1885,7 @@ document.addEventListener('click', async e => {
   if (d.q) { selQ = +d.q; render(); if (innerWidth < 900) document.querySelector('.qd')?.scrollIntoView({ behavior: 'smooth' }); return; }
   if (d.board) { boardMode = d.board; render(); return; }
   if (d.htab) { heroTab = d.htab; render(); document.querySelector(`[data-htab="${d.htab}"]`)?.focus(); return; }
-  if (d.gtab) { gtab = d.gtab; editQ = null; editB = null; render(); return; }
+  if (d.gtab) { gtab = d.gtab; editQ = null; render(); return; }
   if (d.goq) { selQ = +d.goq; if (location.hash === '#quests' || !location.hash) render(); else location.hash = '#quests'; return; }
   if (d.cls) { pickSel = d.cls; renderPick(); document.querySelector(`[data-cls="${d.cls}"]`)?.focus(); return; }
   if ('pick' in d) { picking = true; pickSel = S.me.class; render(); scrollTo(0, 0); return; }

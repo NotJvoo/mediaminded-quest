@@ -84,6 +84,14 @@ create or replace function quest.raid_today(pid uuid, slot timestamptz default n
     'next', case when won or used >= 2 then (quest.raid_window((day + 1)::timestamp at time zone 'America/New_York')->>'starts_at')::timestamptz else at end) from h
 $f$;
 
+-- The Bounty Board is swept clean at 7:30 am US Eastern. A board's day is the date of that morning.
+create or replace function quest.board_day(at timestamptz default now()) returns date language sql stable as $f$
+  select ((at at time zone 'America/New_York') - interval '7 hours 30 minutes')::date
+$f$;
+create or replace function quest.board_ends(at timestamptz default now()) returns timestamptz language sql stable as $f$
+  select ((quest.board_day(at) + 1) + time '07:30') at time zone 'America/New_York'
+$f$;
+
 create or replace function quest.pub(p quest.players) returns jsonb language sql stable as $f$
   select jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class, 'title', coalesce(p.title,''), 'guild_id', p.guild_id)
 $f$;
@@ -111,17 +119,25 @@ select jsonb_build_object(
      where (p.active or me.role in ('admin', 'gm')) and (me.role = 'admin' or p.guild_id = me.guild_id)), '[]'::jsonb),
   'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'name', gu.name) order by gu.id) from quest.guilds gu
              where me.role = 'admin' or gu.id = me.guild_id),
-  -- a guild sees its own bounties; what was turned in is only for the hero who brought it and the Guildmasters
-  'bounties', coalesce((
-     select jsonb_agg(to_jsonb(bo) || jsonb_build_object(
-              'paid', (select count(*) from quest.bounty_turnins t where t.bounty_id = bo.id and t.status = 'approved'),
-              'waiting', (select count(*) from quest.bounty_turnins t where t.bounty_id = bo.id and t.status = 'pending')) order by bo.created_at desc, bo.id desc)
-     from quest.bounties bo where (me.role = 'admin' or bo.guild_id = me.guild_id) and (bo.active or me.role in ('admin', 'gm'))), '[]'::jsonb),
+  -- a guild sees its own board; what was turned in is only for the hero who brought it and the Guildmasters.
+  -- dups: for a Guildmaster, who else turned in the same one (by name or link), at any time
+  'board', jsonb_build_object('day', quest.board_day(), 'ends_at', quest.board_ends()),
+  'bounties', coalesce((select jsonb_agg(to_jsonb(bo) order by bo.guild_id) from quest.bounties bo
+                        where (me.role = 'admin' or bo.guild_id = me.guild_id) and (bo.active or me.role in ('admin', 'gm'))), '[]'::jsonb),
   'turnins', coalesce((
-     select jsonb_agg(to_jsonb(z) order by z.submitted_at desc, z.id desc)
+     select jsonb_agg(to_jsonb(z) || case when me.role in ('admin', 'gm') and z.status = 'pending' then jsonb_build_object('dups', coalesce((
+              select jsonb_agg(jsonb_build_object('name', dp.name, 'status', d.status, 'submitted_at', d.submitted_at) order by d.submitted_at)
+                from quest.bounty_turnins d join quest.players dp on dp.id = d.player_id
+               where d.bounty_id = z.bounty_id and d.id <> z.id and d.status in ('pending', 'approved')
+                 and (quest.name_key(d.target) = quest.name_key(z.target) or (z.link_url <> '' and d.link_url = z.link_url))), '[]'::jsonb)) else '{}'::jsonb end
+              order by z.submitted_at desc, z.id desc)
      from (select t.*, bo.title as bounty, bo.guild_id from quest.bounty_turnins t join quest.bounties bo on bo.id = t.bounty_id
             where case me.role when 'admin' then true when 'gm' then bo.guild_id = me.guild_id else t.player_id = me.id end and t.status <> 'withdrawn'
-            order by (t.status = 'pending') desc, t.submitted_at desc limit 400) z), '[]'::jsonb),
+            order by (t.status = 'pending') desc, t.submitted_at desc limit 600) z), '[]'::jsonb),
+  'board_bonuses', coalesce((
+     select jsonb_agg(to_jsonb(bb) order by bb.board_day desc) from quest.board_bonuses bb join quest.players bp on bp.id = bb.player_id
+      where bb.board_day > quest.board_day() - 30
+        and case me.role when 'admin' then true when 'gm' then bp.guild_id = me.guild_id else bb.player_id = me.id end), '[]'::jsonb),
   'quests', coalesce((
      select jsonb_agg(to_jsonb(k) || jsonb_build_object(
               'party', coalesce((select jsonb_agg(qp.player_id) from quest.quest_party qp where qp.quest_id = k.id), '[]'::jsonb),
@@ -180,7 +196,7 @@ end $f$;
 create or replace function quest.api(p_token text, p_method text, p_path text, b jsonb) returns jsonb
 language plpgsql as $f$
 declare
-  me quest.players; p quest.players; k quest.quests; s quest.quest_state; bo quest.bounties; bt quest.bounty_turnins; v_guild int; v_max int; v_ends timestamptz;
+  me quest.players; p quest.players; k quest.quests; s quest.quest_state; bo quest.bounties; bt quest.bounty_turnins; v_guild int; v_day date; v_slot_no int;
   m text[]; party uuid[]; ids uuid[]; n int; i int; qid int; arr jsonb; objs jsonb;
   g quest.gear; v_r numeric; v_slot text; v_rar text; v_roll jsonb;
   tok text; v_name text; v_pin text; v_role text; v_amt int; v_gold int; v_reason text; v_url text; v_pre int; names text; v_ids bigint[];
@@ -451,30 +467,31 @@ begin
   end if;
 
   -- ---------- the Bounty Board ----------
-  -- A hero turns in proof; the same bounty can be brought in again and again until it runs out of payouts or time.
+  -- Every hero has their own posters for the day. Each one is good for one turn-in; a sent-back or withdrawn one is up again.
   m := regexp_match(p_path, '^/bounties/(\d{1,9})/turnin$');
   if p_method = 'POST' and m is not null then
     if me.role <> 'player' then raise exception '[400] Guildmasters pay bounties out; heroes collect them'; end if;
     select * into bo from quest.bounties where id = m[1]::int and guild_id = me.guild_id and active for update;
-    if bo.id is null then raise exception '[404] That bounty is no longer on the board'; end if;
-    if bo.ends_at <= now() then raise exception '[400] Time ran out on this bounty'; end if;
-    if bo.max_payouts is not null and (select count(*) from quest.bounty_turnins where bounty_id = bo.id and status = 'approved') >= bo.max_payouts then
-      raise exception '[409] This bounty has already been collected';
+    if bo.id is null then raise exception '[404] The board is down right now'; end if;
+    v_day := quest.board_day();
+    if coalesce(b->>'day', v_day::text) <> v_day::text then raise exception '[409] A new board went up at 7:30. Pick a poster from today''s'; end if;
+    v_slot_no := substring(b->>'slot' from '^\d{1,4}$')::int;
+    if v_slot_no is null or v_slot_no not between 1 and bo.posters then raise exception '[400] Pick a poster from the board'; end if;
+    if exists (select 1 from quest.bounty_turnins where player_id = me.id and board_day = v_day and slot = v_slot_no and status in ('pending', 'approved')) then
+      raise exception '[409] You already turned one in for this poster. Pick another';
     end if;
     v_name := left(trim(coalesce(b->>'target', '')), 200);
-    if v_name = '' then raise exception '[400] Say who or what you brought back'; end if;
+    if v_name = '' then raise exception '[400] Say who you brought back'; end if;
     v_url := left(trim(coalesce(b->>'link_url', '')), 1000);
     if v_url <> '' and v_url !~* '^https?://' then raise exception '[400] Link must start with http:// or https://'; end if;
     if exists (select 1 from quest.bounty_turnins t where t.bounty_id = bo.id and t.player_id = me.id and t.status in ('pending', 'approved')
+                 and t.submitted_at > now() - interval '30 days'
                  and (quest.name_key(t.target) = quest.name_key(v_name) or (v_url <> '' and t.link_url = v_url))) then
       raise exception '[400] You already turned that one in';
     end if;
-    if (select count(*) from quest.bounty_turnins where player_id = me.id and status = 'pending') >= 40 then
-      raise exception '[429] You have 40 turn-ins waiting. Give the Guildmaster a moment to catch up';
-    end if;
-    insert into quest.bounty_turnins(bounty_id, player_id, target, note, link_url, xp, gold)
-      values (bo.id, me.id, v_name, left(trim(coalesce(b->>'note', '')), 2000), v_url, bo.xp, bo.gold) returning * into bt;
-    insert into quest.events(kind, player_id, guild_id, text) values ('b_submit', me.id, bo.guild_id, me.name || ' turned in the bounty ' || bo.title);
+    insert into quest.bounty_turnins(bounty_id, player_id, target, note, link_url, xp, gold, board_day, slot)
+      values (bo.id, me.id, v_name, left(trim(coalesce(b->>'note', '')), 2000), v_url, bo.xp, bo.gold, v_day, v_slot_no) returning * into bt;
+    insert into quest.events(kind, player_id, guild_id, text) values ('b_submit', me.id, bo.guild_id, me.name || ' turned in a bounty');
     return jsonb_build_object('ok', true, 'id', bt.id);
   end if;
 
@@ -489,40 +506,19 @@ begin
   if p_path like '/master/%' then
     if me.role not in ('gm', 'admin') then raise exception '[403] Guildmaster only'; end if;
 
-    m := regexp_match(p_path, '^/master/bounties(?:/(\d{1,9}))?$');
-    if m is not null and (p_method = 'POST' and m[1] is null or p_method in ('PUT', 'DELETE') and m[1] is not null) then
-      if m[1] is not null then
-        select * into bo from quest.bounties where id = m[1]::int and (me.role = 'admin' or guild_id = me.guild_id) for update;
-        if bo.id is null then raise exception '[404] Bounty not found'; end if;
-      end if;
-      if p_method = 'DELETE' then
-        if exists (select 1 from quest.bounty_turnins where bounty_id = bo.id) then
-          raise exception '[400] Heroes have already turned this one in. Take it off the board instead';
-        end if;
-        delete from quest.bounties where id = bo.id;
-        return jsonb_build_object('ok', true);
-      end if;
-      if trim(coalesce(b->>'title', '')) = '' then raise exception '[400] Give the bounty a title'; end if;
-      v_max := quest.toint(b->>'max_payouts', 1, 1000, null);
-      begin v_ends := nullif(trim(coalesce(b->>'ends_at', '')), '')::timestamptz;
-      exception when others then raise exception '[400] That end date does not look right'; end;
-      v_amt := quest.toint(b->>'xp', 0, 10000, 200); v_gold := quest.toint(b->>'gold', 0, 10000, 100);
-      if v_amt = 0 and v_gold = 0 then raise exception '[400] A bounty has to pay something'; end if;
-      if bo.id is null then
-        v_guild := case when me.role = 'admin' then quest.toint(b->>'guild_id', 1, 2000000000, me.guild_id) else me.guild_id end;
-        if not exists (select 1 from quest.guilds where id = v_guild) then raise exception '[404] Guild not found'; end if;
-        insert into quest.bounties(guild_id, title, flavor, proof, target, xp, gold, max_payouts, ends_at, active, created_by)
-          values (v_guild, left(trim(b->>'title'), 120), left(trim(coalesce(b->>'flavor', '')), 2000), left(trim(coalesce(b->>'proof', '')), 1000),
-                  coalesce(substring(b->>'target' from '^[a-z0-9]{1,20}$'), 'goblin'), v_amt, v_gold, v_max, v_ends, coalesce((b->>'active')::boolean, true), me.id)
-          returning * into bo;
-        if bo.active then
-          insert into quest.events(kind, guild_id, text) values ('b_new', bo.guild_id, 'New bounty: ' || bo.title || ' (' || concat_ws(' and ', case when bo.xp > 0 then to_char(bo.xp, 'FM999,999') || ' XP' end, case when bo.gold > 0 then to_char(bo.gold, 'FM999,999') || ' gold' end) || ')');
-        end if;
-      else
-        update quest.bounties set title = left(trim(b->>'title'), 120), flavor = left(trim(coalesce(b->>'flavor', '')), 2000), proof = left(trim(coalesce(b->>'proof', '')), 1000),
-          target = coalesce(substring(b->>'target' from '^[a-z0-9]{1,20}$'), 'goblin'), xp = v_amt, gold = v_gold, max_payouts = v_max, ends_at = v_ends,
-          active = coalesce((b->>'active')::boolean, true) where id = bo.id;
-      end if;
+    -- the board's settings. What was already turned in keeps the pay it was promised.
+    m := regexp_match(p_path, '^/master/bounties/(\d{1,9})$');
+    if p_method = 'PUT' and m is not null then
+      select * into bo from quest.bounties where id = m[1]::int and (me.role = 'admin' or guild_id = me.guild_id) for update;
+      if bo.id is null then raise exception '[404] Board not found'; end if;
+      if trim(coalesce(b->>'title', '')) = '' then raise exception '[400] Say what heroes have to bring in'; end if;
+      v_amt := quest.toint(b->>'xp', 0, 10000, bo.xp); v_gold := quest.toint(b->>'gold', 0, 10000, bo.gold);
+      if v_amt = 0 and v_gold = 0 then raise exception '[400] A poster has to pay something'; end if;
+      n := quest.toint(b->>'posters', 1, 40, bo.posters); i := quest.toint(b->>'goal', 1, 40, bo.goal);
+      if i > n then raise exception '[400] The bonus can''t need more than the % posters on the board', n; end if;
+      update quest.bounties set title = left(trim(b->>'title'), 120), proof = left(trim(coalesce(b->>'proof', '')), 1000), xp = v_amt, gold = v_gold, posters = n, goal = i,
+        bonus_xp = quest.toint(b->>'bonus_xp', 0, 10000, bo.bonus_xp), bonus_gold = quest.toint(b->>'bonus_gold', 0, 10000, bo.bonus_gold),
+        active = coalesce((b->>'active')::boolean, true) where id = bo.id;
       return jsonb_build_object('ok', true, 'id', bo.id);
     end if;
 
@@ -537,18 +533,30 @@ begin
       if bt.status = 'withdrawn' then raise exception '[400] The hero took this one back'; end if;
       select * into p from quest.players where id = bt.player_id;
       if coalesce((b->>'approve')::boolean, false) then
-        if bo.max_payouts is not null and (select count(*) from quest.bounty_turnins where bounty_id = bo.id and status = 'approved') >= bo.max_payouts then
-          raise exception '[409] Every payout on this bounty is used up. Raise the limit to pay this one too';
+        -- one that was sent back may have lost its poster to another turn-in: pin it on a free one (or none)
+        if bt.status = 'rejected' and exists (select 1 from quest.bounty_turnins o where o.player_id = bt.player_id and o.board_day = bt.board_day and o.slot = bt.slot and o.status in ('pending', 'approved')) then
+          select min(x) into bt.slot from generate_series(1, bo.posters) x where not exists (
+            select 1 from quest.bounty_turnins o where o.player_id = bt.player_id and o.board_day = bt.board_day and o.slot = x and o.status in ('pending', 'approved'));
         end if;
-        update quest.bounty_turnins set status = 'approved', feedback = left(trim(coalesce(b->>'feedback', '')), 1000), reviewed_at = now(), reviewed_by = me.id where id = bt.id;
+        update quest.bounty_turnins set status = 'approved', slot = bt.slot, feedback = left(trim(coalesce(b->>'feedback', '')), 1000), reviewed_at = now(), reviewed_by = me.id where id = bt.id;
         insert into quest.xp_log(player_id, amount, gold, reason, bounty_id) values (bt.player_id, bt.xp, bt.gold, 'Bounty: ' || bo.title, bo.id);
         insert into quest.events(kind, player_id, guild_id, text)
-          values ('b_paid', bt.player_id, bo.guild_id, p.name || ' collected the bounty ' || bo.title || ' (+' || to_char(bt.xp, 'FM999,999') || ' XP and ' || to_char(bt.gold, 'FM999,999') || ' gold)');
+          values ('b_paid', bt.player_id, bo.guild_id, p.name || ' got paid for a bounty (+' || to_char(bt.xp, 'FM999,999') || ' XP and ' || to_char(bt.gold, 'FM999,999') || ' gold)');
+        -- the day's bonus, once. It counts by the day a set was turned in, so a late approval still counts for that day.
+        select count(*) into n from quest.bounty_turnins where player_id = bt.player_id and bounty_id = bo.id and board_day = bt.board_day and status = 'approved';
+        if n >= bo.goal and bo.bonus_xp + bo.bonus_gold > 0 then
+          insert into quest.board_bonuses(player_id, board_day, xp, gold) values (bt.player_id, bt.board_day, bo.bonus_xp, bo.bonus_gold) on conflict do nothing;
+          if found then
+            insert into quest.xp_log(player_id, amount, gold, reason) values (bt.player_id, bo.bonus_xp, bo.bonus_gold, 'Bounty Board: ' || bo.goal || ' in one day');
+            insert into quest.events(kind, player_id, guild_id, text) values ('b_bonus', bt.player_id, bo.guild_id,
+              p.name || ' brought in ' || bo.goal || ' bounties in one day and won the bonus (+' || to_char(bo.bonus_xp, 'FM999,999') || ' XP and ' || to_char(bo.bonus_gold, 'FM999,999') || ' gold)');
+          end if;
+        end if;
       else
         if bt.status <> 'pending' then raise exception '[400] This one was already sent back'; end if;
         update quest.bounty_turnins set status = 'rejected', feedback = coalesce(nullif(left(trim(coalesce(b->>'feedback', '')), 1000), ''), 'Not the one we are after.'),
           reviewed_at = now(), reviewed_by = me.id where id = bt.id;
-        insert into quest.events(kind, player_id, guild_id, text) values ('b_reject', bt.player_id, bo.guild_id, 'The Guildmaster sent back ' || p.name || '''s turn-in for ' || bo.title);
+        insert into quest.events(kind, player_id, guild_id, text) values ('b_reject', bt.player_id, bo.guild_id, 'The Guildmaster sent back a bounty from ' || p.name);
       end if;
       return jsonb_build_object('ok', true);
     end if;
@@ -721,7 +729,9 @@ begin
     v_name := left(trim(coalesce(b->>'name', '')), 40);
     if v_name = '' then raise exception '[400] Give the guild a name'; end if;
     if exists (select 1 from quest.guilds where quest.name_key(name) = quest.name_key(v_name) and id is distinct from m[1]::int) then raise exception '[400] There is already a guild with that name'; end if;
-    if m[1] is null then insert into quest.guilds(name) values (v_name) returning id into v_guild;
+    if m[1] is null then
+      insert into quest.guilds(name) values (v_name) returning id into v_guild;
+      insert into quest.bounties(guild_id, title, proof, created_by) values (v_guild, 'A confirmed set', 'The customer''s name, and a link to the set once it''s confirmed.', me.id);
     else update quest.guilds set name = v_name where id = m[1]::int returning id into v_guild; end if;
     if v_guild is null then raise exception '[404] Guild not found'; end if;
     return jsonb_build_object('ok', true, 'id', v_guild);

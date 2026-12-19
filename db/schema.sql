@@ -342,3 +342,26 @@ create table if not exists quest.bounty_turnins (
 create index if not exists bounty_turnins_bounty on quest.bounty_turnins(bounty_id, status);
 create index if not exists bounty_turnins_player on quest.bounty_turnins(player_id);
 alter table quest.xp_log add column if not exists bounty_id int references quest.bounties(id) on delete set null;
+
+-- The daily board (2026-12-18): each guild has ONE bounty row, its settings. Every hero gets their own set of posters,
+-- swept clean at 7:30 am US Eastern (quest.board_day()), and a bonus once enough of a day's turn-ins are paid.
+-- flavor, target, max_payouts and ends_at are left over from the first version and are not used.
+alter table quest.bounties add column if not exists posters    int not null default 20   check (posters between 1 and 40);
+alter table quest.bounties add column if not exists goal       int not null default 10   check (goal between 1 and 40);
+alter table quest.bounties add column if not exists bonus_xp   int not null default 2000 check (bonus_xp between 0 and 10000);
+alter table quest.bounties add column if not exists bonus_gold int not null default 500  check (bonus_gold between 0 and 10000);
+create unique index if not exists bounties_one_per_guild on quest.bounties(guild_id);
+alter table quest.bounty_turnins add column if not exists board_day date;   -- the morning of the board it was turned in on
+alter table quest.bounty_turnins add column if not exists slot int;         -- which poster
+create unique index if not exists bounty_turnins_slot on quest.bounty_turnins(player_id, board_day, slot) where status in ('pending', 'approved');
+create table if not exists quest.board_bonuses (
+  player_id  uuid not null references quest.players(id) on delete cascade,
+  board_day  date not null,
+  xp         int  not null,
+  gold       int  not null,
+  created_at timestamptz not null default now(),
+  primary key (player_id, board_day)
+);
+insert into quest.bounties(guild_id, title, proof)
+  select g.id, 'A confirmed set', 'The customer''s name, and a link to the set once it''s confirmed.' from quest.guilds g
+   where not exists (select 1 from quest.bounties bo where bo.guild_id = g.id);
