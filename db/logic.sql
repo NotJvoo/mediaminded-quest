@@ -23,6 +23,17 @@ end $f$;
 create or replace function quest.has(g int, part text) returns boolean language sql stable as $f$
   select coalesce((select (features->>part)::boolean from quest.guilds where id = g), true)
 $f$;
+-- Does this person get it? Their guild has to have it, and for a hero it must not be switched off for them personally.
+create or replace function quest.can(p quest.players, part text) returns boolean language sql stable as $f$
+  select p.role = 'admin' or (quest.has(p.guild_id, part) and (p.role = 'gm' or case part when 'bounties' then p.board else part <> all(p.off_parts) end))
+$f$;
+-- Switch parts on or off for one hero: {"quests": false, "bounties": true}. Parts not listed stay as they were.
+create or replace function quest.set_access(p_id uuid, a jsonb) returns void language sql as $f$
+  update quest.players set board = case when a->>'bounties' in ('true', 'false') then (a->>'bounties')::boolean else board end,
+    off_parts = (select coalesce(array_agg(k), '{}') from unnest(array['quests', 'expedition', 'raid', 'shop', 'rewards']) k
+                  where case when a->>k in ('true', 'false') then a->>k = 'false' else k = any(off_parts) end)
+   where id = p_id and role = 'player' and jsonb_typeof(a) = 'object'
+$f$;
 create or replace function quest.features(b jsonb, was jsonb) returns jsonb language sql immutable as $f$
   select jsonb_object_agg(k, case when b->>k in ('true', 'false') then (b->>k)::boolean else coalesce((was->>k)::boolean, true) end)
     from unnest(array['quests', 'bounties', 'expedition', 'raid', 'shop', 'rewards']) k
@@ -115,12 +126,13 @@ with xp as (
   from quest.xp_log x left join quest.quests k on k.id = x.quest_id
   group by x.player_id)
 select jsonb_build_object(
-  'me', quest.pub(me) || jsonb_build_object('board', me.board),
+  'me', quest.pub(me) || jsonb_build_object('board', me.board, 'off', me.off_parts),
   'players', coalesce((
      select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class,
               'title', coalesce(p.title,''), 'active', p.active,
               'guild_id', p.guild_id,
               'board', case when me.role in ('admin', 'gm') then p.board end,
+              'off', case when me.role in ('admin', 'gm') then p.off_parts end,
               'last_seen', case when me.role in ('admin', 'gm') then p.last_seen end,
               'xp', coalesce(x.xp,0), 'gold', coalesce(x.gold,0), 'week', coalesce(x.week,0),
               'quests', coalesce(x.quests,0), 'elites', coalesce(x.elites,0),
@@ -160,7 +172,7 @@ select jsonb_build_object(
      left join quest.quest_state s on s.quest_id = k.id
      left join quest.quest_state ps on ps.quest_id = k.prereq_id
      where case me.role when 'admin' then true when 'gm' then k.guild_id = me.guild_id
-                else k.active and k.guild_id = me.guild_id and quest.has(me.guild_id, 'quests') end), '[]'::jsonb),
+                else k.active and k.guild_id = me.guild_id and quest.can(me, 'quests') end), '[]'::jsonb),
   'events', coalesce((
      select jsonb_agg(to_jsonb(e) order by e.created_at desc)
      from (select v.* from (
@@ -173,7 +185,7 @@ select jsonb_build_object(
   'picks', coalesce((select jsonb_agg(jsonb_build_object('player_id', pa.player_id, 'class', pa.class, 'tier', pa.tier, 'key', pa.ability_key))
                      from quest.player_abilities pa join quest.players pp on pp.id = pa.player_id
                      where me.role = 'admin' or pp.guild_id = me.guild_id), '[]'::jsonb),
-  'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active and (me.role = 'admin' or quest.has(me.guild_id, 'rewards'))), '[]'::jsonb),
+  'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active and quest.can(me, 'rewards')), '[]'::jsonb),
   -- when the hero's next free spin is ready (null = ready now): 8 hours after their last one
   'free_next', (select max(f.created_at) + interval '8 hours' from quest.xp_log f where f.player_id = me.id
                   and f.reason = 'Shop: free daily spin' and f.created_at > now() - interval '8 hours'),
@@ -291,7 +303,7 @@ begin
   -- The game runs in the browser, so the server caps each payout (200 gold on Map 1, 400 on Map 2) and allows one paid win per 2 minutes.
   -- Every win is logged (even at 0 gold): the first Vorrak win unlocks Map 2.
   if p_method = 'POST' and p_path = '/me/expedition' then
-    if me.role <> 'admin' and not quest.has(me.guild_id, 'expedition') then raise exception '[403] The Expedition is not open to your guild'; end if;
+    if not quest.can(me, 'expedition') then raise exception '[403] The Expedition is not open to you'; end if;
     if coalesce(b->>'won', '') <> 'true' then raise exception '[400] Gold is only saved when you defeat the boss'; end if;
     if exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition:%' and created_at > now() - interval '2 minutes') then
       raise exception '[429] You just banked an Expedition win. Try again in a couple of minutes';
@@ -315,7 +327,7 @@ begin
   m := regexp_match(p_path, '^/rewards/([a-z0-9_-]+)/claim$');
   if p_method = 'POST' and m is not null then
     if me.role <> 'player' then raise exception '[400] Rewards are for the heroes'; end if;
-    if not quest.has(me.guild_id, 'rewards') then raise exception '[403] Level rewards are not open to your guild'; end if;
+    if not quest.can(me, 'rewards') then raise exception '[403] Level rewards are not open to you'; end if;
     select level, title, detail into v_amt, v_name, v_reason from quest.rewards where key = m[1] and active;
     if v_name is null then raise exception '[404] Reward not found'; end if;
     if quest.level((select sum(amount) from quest.xp_log where player_id = me.id)) < v_amt then
@@ -330,7 +342,7 @@ begin
   -- ---------- shop and gear ----------
   -- A spin costs 100 gold (level 10+), or is the free spin (any level, every 8 hours, harsher odds); it rolls a slot and a rarity
   -- and gives an unopened loot box.
-  if p_method = 'POST' and p_path in ('/shop/spin', '/gear/forge') and me.role <> 'admin' and not quest.has(me.guild_id, 'shop') then
+  if p_method = 'POST' and p_path in ('/shop/spin', '/gear/forge') and not quest.can(me, 'shop') then
     raise exception '[403] The Shop is not open to your guild';
   end if;
   if p_method = 'POST' and p_path = '/shop/spin' then
@@ -427,7 +439,7 @@ begin
     qid := m[1]::int;
     select * into k from quest.quests where id = qid and active and (guild_id = me.guild_id or me.role = 'admin') for update;
     if k.id is null then raise exception '[404] Quest not found'; end if;
-    if me.role <> 'admin' and not quest.has(me.guild_id, 'quests') then raise exception '[403] Quests are not open to your guild'; end if;
+    if not quest.can(me, 'quests') then raise exception '[403] Quests are not open to you'; end if;
     insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
     select * into s from quest.quest_state where quest_id = qid for update;
     if k.prereq_id is not null and coalesce((select status from quest.quest_state where quest_id = k.prereq_id), '') <> 'complete' then
@@ -623,6 +635,7 @@ begin
         if p.id is null then raise exception '[404] Choose a hero from the guild'; end if;
         if p.role <> 'player' then raise exception '[400] The Guildmaster hands out quests; heroes take them'; end if;
         if p.guild_id <> k.guild_id then raise exception '[400] % is in another guild', p.name; end if;
+        if not quest.can(p, 'quests') then raise exception '[400] % doesn''t get the Quest Log', p.name; end if;
         if s.claimed_by = p.id then raise exception '[400] % already has this quest', p.name; end if;
         if s.claimed_by is not null then
           insert into quest.events(kind, player_id, quest_id, text)
@@ -816,8 +829,16 @@ begin
     if exists (select 1 from quest.players where name_key = quest.name_key(v_name)) then raise exception '[400] Someone already has that name'; end if;
     insert into quest.players(name, name_key, pin_hash, role, guild_id) values (v_name, quest.name_key(v_name), quest.pin_hash(b->>'pin', v_role <> 'player'), v_role, v_guild)
       returning * into p;
+    perform quest.set_access(p.id, b->'access');
     insert into quest.events(kind, player_id, text) values ('join', p.id, v_name || ' joined the guild');
     return jsonb_build_object('ok', true, 'id', p.id);
+  end if;
+
+  -- Who gets what: {"access": {"<hero id>": {"quests": true, "bounties": false, ...}}}
+  if p_method = 'PUT' and p_path = '/admin/access' then
+    if jsonb_typeof(b->'access') is distinct from 'object' then raise exception '[400] Nothing to save'; end if;
+    perform quest.set_access(pl.id, x.value) from jsonb_each(b->'access') x join quest.players pl on pl.id::text = x.key;
+    return jsonb_build_object('ok', true);
   end if;
 
   m := regexp_match(p_path, '^/admin/players/([0-9a-f-]{36})$');

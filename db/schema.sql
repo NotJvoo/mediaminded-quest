@@ -368,6 +368,8 @@ insert into quest.bounties(guild_id, title, proof)
 
 -- Who in a guild gets its Bounty Board. Picked in the board's settings; new heroes start with it on.
 alter table quest.players add column if not exists board boolean not null default true;
+-- The other parts of the site an admin switched off for one hero (quests, expedition, raid, shop, rewards). See quest.can().
+alter table quest.players add column if not exists off_parts text[] not null default '{}';
 
 -- What each guild gets (2026-12-19). Only an admin sets these. features switches parts of the site on or off for a whole
 -- guild; quest_xp and quest_gold are what a quest pays when the guild's own Guildmaster posts it, since a 'gm' can't set pay.
