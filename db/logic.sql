@@ -19,6 +19,15 @@ begin
   return crypt(pin, gen_salt('bf', 8));
 end $f$;
 
+-- Is a part of the site switched on for a guild? Parts: quests, bounties, expedition, raid, shop, rewards.
+create or replace function quest.has(g int, part text) returns boolean language sql stable as $f$
+  select coalesce((select (features->>part)::boolean from quest.guilds where id = g), true)
+$f$;
+create or replace function quest.features(b jsonb, was jsonb) returns jsonb language sql immutable as $f$
+  select jsonb_object_agg(k, case when b->>k in ('true', 'false') then (b->>k)::boolean else coalesce((was->>k)::boolean, true) end)
+    from unnest(array['quests', 'bounties', 'expedition', 'raid', 'shop', 'rewards']) k
+$f$;
+
 -- Same curve as the site: total XP to reach level L = 500(L-1) + 125(L-1)(L-2), capped at 60.
 create or replace function quest.level(xp bigint) returns int language sql immutable as $f$
   select coalesce(max(l), 1) from generate_series(1, 60) l where coalesce(xp, 0) >= 500 * (l - 1) + 125 * (l - 1) * (l - 2)
@@ -118,13 +127,13 @@ select jsonb_build_object(
               'bounties', coalesce(x.bounties,0)) order by p.created_at)
      from quest.players p left join xp x on x.player_id = p.id
      where (p.active or me.role in ('admin', 'gm')) and (me.role = 'admin' or p.guild_id = me.guild_id)), '[]'::jsonb),
-  'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'name', gu.name) order by gu.id) from quest.guilds gu
+  'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'name', gu.name, 'features', gu.features, 'quest_xp', gu.quest_xp, 'quest_gold', gu.quest_gold) order by gu.id) from quest.guilds gu
              where me.role = 'admin' or gu.id = me.guild_id),
   -- a guild sees its own board, except heroes whose access is switched off; what was turned in is only for the hero who brought it and the Guildmasters.
   -- dups: for a Guildmaster, who else turned in the same one (by name or link), at any time
   'board', jsonb_build_object('day', quest.board_day(), 'ends_at', quest.board_ends()),
   'bounties', coalesce((select jsonb_agg(to_jsonb(bo) order by bo.guild_id) from quest.bounties bo
-                        where (me.role = 'admin' or bo.guild_id = me.guild_id) and ((bo.active and me.board) or me.role in ('admin', 'gm'))), '[]'::jsonb),
+                        where (me.role = 'admin' or bo.guild_id = me.guild_id) and ((quest.has(bo.guild_id, 'bounties') and me.board) or me.role in ('admin', 'gm'))), '[]'::jsonb),
   'turnins', coalesce((
      select jsonb_agg(to_jsonb(z) || case when me.role in ('admin', 'gm') and z.status = 'pending' then jsonb_build_object('dups', coalesce((
               select jsonb_agg(jsonb_build_object('name', dp.name, 'status', d.status, 'submitted_at', d.submitted_at) order by d.submitted_at)
@@ -150,7 +159,8 @@ select jsonb_build_object(
      from quest.quests k
      left join quest.quest_state s on s.quest_id = k.id
      left join quest.quest_state ps on ps.quest_id = k.prereq_id
-     where case when me.role = 'admin' then true else k.active and k.guild_id = me.guild_id end), '[]'::jsonb),
+     where case me.role when 'admin' then true when 'gm' then k.guild_id = me.guild_id
+                else k.active and k.guild_id = me.guild_id and quest.has(me.guild_id, 'quests') end), '[]'::jsonb),
   'events', coalesce((
      select jsonb_agg(to_jsonb(e) order by e.created_at desc)
      from (select v.* from (
@@ -163,7 +173,7 @@ select jsonb_build_object(
   'picks', coalesce((select jsonb_agg(jsonb_build_object('player_id', pa.player_id, 'class', pa.class, 'tier', pa.tier, 'key', pa.ability_key))
                      from quest.player_abilities pa join quest.players pp on pp.id = pa.player_id
                      where me.role = 'admin' or pp.guild_id = me.guild_id), '[]'::jsonb),
-  'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active), '[]'::jsonb),
+  'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active and (me.role = 'admin' or quest.has(me.guild_id, 'rewards'))), '[]'::jsonb),
   -- when the hero's next free spin is ready (null = ready now): 8 hours after their last one
   'free_next', (select max(f.created_at) + interval '8 hours' from quest.xp_log f where f.player_id = me.id
                   and f.reason = 'Shop: free daily spin' and f.created_at > now() - interval '8 hours'),
@@ -237,6 +247,7 @@ begin
   if me.id is null then raise exception '[401] Session expired, sign in again'; end if;
   update quest.players set last_seen = now() where id = me.id and (last_seen is null or last_seen < now() - interval '1 minute');
   perform quest.expire_claims();
+  if p_path like '/admin/quests%' then p_path := '/master' || substr(p_path, 7); end if;   -- the old address, for pages opened before 2026-12-19
 
   if p_method = 'POST' and p_path = '/logout' then
     delete from quest.sessions where token_hash = encode(digest(p_token, 'sha256'), 'hex');
@@ -280,6 +291,7 @@ begin
   -- The game runs in the browser, so the server caps each payout (200 gold on Map 1, 400 on Map 2) and allows one paid win per 2 minutes.
   -- Every win is logged (even at 0 gold): the first Vorrak win unlocks Map 2.
   if p_method = 'POST' and p_path = '/me/expedition' then
+    if me.role <> 'admin' and not quest.has(me.guild_id, 'expedition') then raise exception '[403] The Expedition is not open to your guild'; end if;
     if coalesce(b->>'won', '') <> 'true' then raise exception '[400] Gold is only saved when you defeat the boss'; end if;
     if exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition:%' and created_at > now() - interval '2 minutes') then
       raise exception '[429] You just banked an Expedition win. Try again in a couple of minutes';
@@ -303,6 +315,7 @@ begin
   m := regexp_match(p_path, '^/rewards/([a-z0-9_-]+)/claim$');
   if p_method = 'POST' and m is not null then
     if me.role <> 'player' then raise exception '[400] Rewards are for the heroes'; end if;
+    if not quest.has(me.guild_id, 'rewards') then raise exception '[403] Level rewards are not open to your guild'; end if;
     select level, title, detail into v_amt, v_name, v_reason from quest.rewards where key = m[1] and active;
     if v_name is null then raise exception '[404] Reward not found'; end if;
     if quest.level((select sum(amount) from quest.xp_log where player_id = me.id)) < v_amt then
@@ -317,6 +330,9 @@ begin
   -- ---------- shop and gear ----------
   -- A spin costs 100 gold (level 10+), or is the free spin (any level, every 8 hours, harsher odds); it rolls a slot and a rarity
   -- and gives an unopened loot box.
+  if p_method = 'POST' and p_path in ('/shop/spin', '/gear/forge') and me.role <> 'admin' and not quest.has(me.guild_id, 'shop') then
+    raise exception '[403] The Shop is not open to your guild';
+  end if;
   if p_method = 'POST' and p_path = '/shop/spin' then
     perform 1 from quest.players where id = me.id for update;   -- one spend at a time per hero
     select coalesce(sum(amount), 0), coalesce(sum(gold), 0) into v_amt, v_gold from quest.xp_log where player_id = me.id;
@@ -411,6 +427,7 @@ begin
     qid := m[1]::int;
     select * into k from quest.quests where id = qid and active and (guild_id = me.guild_id or me.role = 'admin') for update;
     if k.id is null then raise exception '[404] Quest not found'; end if;
+    if me.role <> 'admin' and not quest.has(me.guild_id, 'quests') then raise exception '[403] Quests are not open to your guild'; end if;
     insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
     select * into s from quest.quest_state where quest_id = qid for update;
     if k.prereq_id is not null and coalesce((select status from quest.quest_state where quest_id = k.prereq_id), '') <> 'complete' then
@@ -473,7 +490,7 @@ begin
   if p_method = 'POST' and m is not null then
     if me.role <> 'player' then raise exception '[400] Guildmasters pay bounties out; heroes collect them'; end if;
     if not me.board then raise exception '[403] The Bounty Board isn''t open to you. Ask your Guildmaster'; end if;
-    select * into bo from quest.bounties where id = m[1]::int and guild_id = me.guild_id and active for update;
+    select * into bo from quest.bounties where id = m[1]::int and guild_id = me.guild_id and quest.has(guild_id, 'bounties') for update;
     if bo.id is null then raise exception '[404] The board is down right now'; end if;
     v_day := quest.board_day();
     if coalesce(b->>'day', v_day::text) <> v_day::text then raise exception '[409] A new board went up at 7:30. Pick a poster from today''s'; end if;
@@ -509,18 +526,19 @@ begin
     if me.role not in ('gm', 'admin') then raise exception '[403] Guildmaster only'; end if;
 
     -- the board's settings. What was already turned in keeps the pay it was promised.
+    -- A 'gm' decides what counts and who gets the board; what it pays, and how much of it, is only for an admin.
     m := regexp_match(p_path, '^/master/bounties/(\d{1,9})$');
     if p_method = 'PUT' and m is not null then
       select * into bo from quest.bounties where id = m[1]::int and (me.role = 'admin' or guild_id = me.guild_id) for update;
       if bo.id is null then raise exception '[404] Board not found'; end if;
       if trim(coalesce(b->>'title', '')) = '' then raise exception '[400] Say what heroes have to bring in'; end if;
+      if me.role <> 'admin' then b := b - array['xp', 'gold', 'posters', 'goal', 'bonus_xp', 'bonus_gold']; end if;
       v_amt := quest.toint(b->>'xp', 0, 10000, bo.xp); v_gold := quest.toint(b->>'gold', 0, 10000, bo.gold);
       if v_amt = 0 and v_gold = 0 then raise exception '[400] A poster has to pay something'; end if;
       n := quest.toint(b->>'posters', 1, 40, bo.posters); i := quest.toint(b->>'goal', 1, 40, bo.goal);
       if i > n then raise exception '[400] The bonus can''t need more than the % posters on the board', n; end if;
       update quest.bounties set title = left(trim(b->>'title'), 120), proof = left(trim(coalesce(b->>'proof', '')), 1000), xp = v_amt, gold = v_gold, posters = n, goal = i,
-        bonus_xp = quest.toint(b->>'bonus_xp', 0, 10000, bo.bonus_xp), bonus_gold = quest.toint(b->>'bonus_gold', 0, 10000, bo.bonus_gold),
-        active = coalesce((b->>'active')::boolean, true) where id = bo.id;
+        bonus_xp = quest.toint(b->>'bonus_xp', 0, 10000, bo.bonus_xp), bonus_gold = quest.toint(b->>'bonus_gold', 0, 10000, bo.bonus_gold) where id = bo.id;
       -- who gets the board: {"<hero id>": true or false}; anyone not listed stays as they were
       if jsonb_typeof(b->'access') = 'object' then
         update quest.players pl set board = (x.value = 'true') from jsonb_each_text(b->'access') x
@@ -586,161 +604,202 @@ begin
       if coalesce(b->>'pin', '') <> '' or (b->>'active')::boolean is false then delete from quest.sessions where player_id = p.id; end if;
       return jsonb_build_object('ok', true);
     end if;
+    -- A guild's quests: post, edit, hand out, approve.
+    m := regexp_match(p_path, '^/master/quests/(\d+)/(review|reopen|release|extend|assign)$');
+    if p_method = 'POST' and m is not null then
+      qid := m[1]::int;
+      select * into k from quest.quests where id = qid and (me.role = 'admin' or guild_id = me.guild_id) for update;
+      if k.id is null then raise exception '[404] Quest not found'; end if;
+      insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
+      select * into s from quest.quest_state where quest_id = qid for update;
+      -- Hand the quest straight to a hero: it counts as their claim and starts their timer. Whoever had it loses it.
+      if m[2] = 'assign' then
+        if s.status in ('submitted', 'complete') then raise exception '[400] This quest is already turned in. Put it back on the board first'; end if;
+        if not k.active then raise exception '[400] Make the quest visible to players first'; end if;
+        if k.prereq_id is not null and coalesce((select status from quest.quest_state where quest_id = k.prereq_id), '') <> 'complete' then
+          raise exception '[400] This quest is still locked behind an earlier quest';
+        end if;
+        select * into p from quest.players where id::text = coalesce(b->>'player_id', '') and active;
+        if p.id is null then raise exception '[404] Choose a hero from the guild'; end if;
+        if p.role <> 'player' then raise exception '[400] The Guildmaster hands out quests; heroes take them'; end if;
+        if p.guild_id <> k.guild_id then raise exception '[400] % is in another guild', p.name; end if;
+        if s.claimed_by = p.id then raise exception '[400] % already has this quest', p.name; end if;
+        if s.claimed_by is not null then
+          insert into quest.events(kind, player_id, quest_id, text)
+            values ('release', s.claimed_by, qid, 'The Guildmaster moved ' || k.title || ' from ' || coalesce((select name from quest.players where id = s.claimed_by), 'its hero') || ' to ' || p.name);
+        end if;
+        update quest.quest_state set claimed_by = p.id, claimed_at = now(), claim_expires_at = now() + make_interval(hours => k.claim_hours),
+          status = 'active', checked = '[]', note = '', feedback = '', submitted_by = null, submitted_at = null, reviewed_at = null, updated_at = now()
+        where quest_id = qid;
+        insert into quest.events(kind, player_id, quest_id, text)
+          values ('assign', p.id, qid, 'The Guildmaster assigned ' || k.title || ' to ' || p.name || ' (' || k.claim_hours || 'h to finish)');
+        return jsonb_build_object('ok', true);
+      end if;
+      if m[2] in ('reopen', 'release') then
+        if m[2] = 'release' and (s.claimed_by is null or s.status = 'complete') then raise exception '[400] Nobody is working on this quest right now'; end if;
+        update quest.quest_state set status = 'active', claimed_by = null, claimed_at = null, claim_expires_at = null, checked = '[]',
+          note = '', feedback = '', submitted_by = null, submitted_at = null, reviewed_at = null, updated_at = now() where quest_id = qid;
+        insert into quest.events(kind, player_id, quest_id, text)
+          values ('release', s.claimed_by, qid, case when m[2] = 'release'
+            then 'The Guildmaster freed ' || k.title || ' from ' || coalesce((select name from quest.players where id = s.claimed_by), 'its claim') || '. It is up for grabs again.'
+            else k.title || ' is back on the board and up for grabs.' end);
+        return jsonb_build_object('ok', true);
+      end if;
+      if m[2] = 'extend' then
+        if s.claimed_by is null or s.status not in ('active', 'rejected') then raise exception '[400] Only a claimed quest that is still being worked can get more time'; end if;
+        update quest.quest_state set claim_expires_at = now() + make_interval(hours => k.claim_hours), updated_at = now() where quest_id = qid;
+        insert into quest.events(kind, player_id, quest_id, text)
+          values ('extend', s.claimed_by, qid, 'The Guildmaster gave ' || coalesce((select name from quest.players where id = s.claimed_by), 'the hero') || ' a fresh ' || k.claim_hours || 'h on ' || k.title);
+        return jsonb_build_object('ok', true);
+      end if;
+      if s.status <> 'submitted' then raise exception '[400] Nothing to review on this quest'; end if;
+      if coalesce((b->>'approve')::boolean, false) then
+        update quest.quest_state set status = 'complete', reviewed_at = now(), feedback = left(coalesce(b->>'feedback', ''), 2000), updated_at = now() where quest_id = qid;
+        ids := array_remove(array[coalesce(s.claimed_by, s.submitted_by)], null);
+        insert into quest.xp_log(player_id, amount, gold, reason, quest_id)
+          select pid, k.xp, k.gold, 'Quest: ' || k.title, qid from unnest(coalesce(ids, '{}')) pid;
+        if k.reward_title <> '' then
+          update quest.players set title = k.reward_title where id = any(coalesce(ids, '{}'));
+        end if;
+        select string_agg(name, ' & ' order by name) into names from quest.players where id = any(coalesce(ids, '{}'));
+        insert into quest.events(kind, quest_id, text)
+          values ('complete', qid, coalesce(names, 'A hero') || ' completed ' || k.title || ' (+' || to_char(k.xp, 'FM999,999,999') || ' XP)');
+        insert into quest.events(kind, quest_id, text)
+          select 'unlock', q2.id, q2.title || ' is unlocked and up for grabs.' from quest.quests q2 where q2.prereq_id = qid and q2.active;
+      else
+        -- Sent back: the claimer keeps the quest and gets a fresh window to fix it.
+        update quest.quest_state set status = 'rejected', reviewed_at = now(),
+          claim_expires_at = case when claimed_by is not null then now() + make_interval(hours => k.claim_hours) end,
+          feedback = coalesce(nullif(left(coalesce(b->>'feedback', ''), 2000), ''), 'Not quite there yet.'), updated_at = now() where quest_id = qid;
+        insert into quest.events(kind, player_id, quest_id, text) values ('reject', s.claimed_by, qid, 'The Guildmaster sent ' || k.title || ' back for more work');
+      end if;
+      return jsonb_build_object('ok', true);
+    end if;
+
+    m := regexp_match(p_path, '^/master/quests(?:/(\d+))?$');
+    if m is not null and (p_method = 'POST' and m[1] is null or p_method in ('PUT', 'DELETE') and m[1] is not null) then
+      qid := m[1]::int;
+      if qid is not null then
+        select * into k from quest.quests where id = qid and (me.role = 'admin' or guild_id = me.guild_id) for update;   -- the quest as it was, to spot reward and time changes
+        if k.id is null then raise exception '[404] Quest not found'; end if;
+      end if;
+      v_guild := coalesce(k.guild_id, case when me.role = 'admin' then quest.toint(b->>'guild_id', 1, 2000000000, me.guild_id) else me.guild_id end);
+      if not exists (select 1 from quest.guilds where id = v_guild) then raise exception '[404] Guild not found'; end if;
+      if p_method = 'DELETE' then
+        update quest.events set guild_id = v_guild where quest_id = qid and guild_id is null;   -- its news stays in this guild
+        delete from quest.quests where id = qid;
+        return jsonb_build_object('ok', true);
+      end if;
+      if trim(coalesce(b->>'title', '')) = '' then raise exception '[400] Give the quest a title'; end if;
+      select coalesce(jsonb_agg(left(trim(x), 500)), '[]'::jsonb) into objs
+        from jsonb_array_elements_text(case when jsonb_typeof(b->'objectives') = 'array' then b->'objectives' else '[]'::jsonb end) x
+       where trim(x) <> '';
+      if jsonb_array_length(objs) = 0 then raise exception '[400] Add at least one objective'; end if;
+      if jsonb_array_length(objs) > 20 then raise exception '[400] Keep it to 20 objectives or fewer'; end if;
+      v_url := trim(coalesce(b->>'link_url', ''));
+      if v_url <> '' and v_url !~* '^https?://' then raise exception '[400] Link must start with http:// or https://'; end if;
+      v_pre := quest.toint(b->>'prereq_id', 1, 2000000000, null);
+      if v_pre is not null and v_pre = qid then raise exception '[400] A quest cannot require itself'; end if;
+      if v_pre is not null and not exists (select 1 from quest.quests where id = v_pre and guild_id = v_guild) then raise exception '[400] The earlier quest has to be in the same guild'; end if;
+      -- Pay is only for an admin to set. A 'gm' posts at the guild's own rate, and editing a quest leaves its pay alone.
+      if me.role <> 'admin' then
+        if qid is null and not quest.has(v_guild, 'quests') then raise exception '[403] Quests are switched off for your guild'; end if;
+        b := b - array['xp', 'gold', 'elite', 'reward_title', 'reward_item'] || case when qid is null
+          then (select jsonb_build_object('xp', quest_xp, 'gold', quest_gold) from quest.guilds where id = v_guild)
+          else jsonb_build_object('xp', k.xp, 'gold', k.gold, 'elite', k.elite, 'reward_title', k.reward_title, 'reward_item', k.reward_item) end;
+      end if;
+      if qid is null then
+        insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
+                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id)
+        values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
+                left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
+                v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
+                quest.toint(b->>'gold', 0, 100000, 0), left(coalesce(b->>'reward_title', ''), 120), left(coalesce(b->>'reward_item', ''), 200),
+                coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true),
+                quest.toint(b->>'claim_hours', 1, 168, 6), v_guild)
+        returning id into qid;
+        insert into quest.quest_state(quest_id) values (qid);
+        insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
+      else
+        update quest.quests set title = left(trim(b->>'title'), 200),
+          giver = coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
+          flavor = left(coalesce(b->>'flavor', ''), 4000), objectives = objs, notes = left(coalesce(b->>'notes', ''), 4000),
+          code = left(coalesce(b->>'code', ''), 8000), link_url = v_url, link_label = left(coalesce(b->>'link_label', ''), 200),
+          level = quest.toint(b->>'level', 1, 99, 60), xp = quest.toint(b->>'xp', 0, 1000000, 1000), gold = quest.toint(b->>'gold', 0, 100000, 0),
+          reward_title = left(coalesce(b->>'reward_title', ''), 120), reward_item = left(coalesce(b->>'reward_item', ''), 200),
+          elite = coalesce((b->>'elite')::boolean, false), prereq_id = v_pre, sort = quest.toint(b->>'sort', -1000000, 1000000, 0),
+          active = coalesce((b->>'active')::boolean, true), claim_hours = quest.toint(b->>'claim_hours', 1, 168, 6)
+        where id = qid;
+        if not found then raise exception '[404] Quest not found'; end if;
+        n := jsonb_array_length(objs);
+        update quest.quest_state set checked = (
+          select jsonb_agg(to_jsonb(coalesce((checked->>indices.objective_index)::boolean, false)) order by indices.objective_index)
+            from generate_series(0, n - 1) as indices(objective_index))
+        where quest_id = qid;
+        -- New time limit applies to a hero already working it: their deadline moves (at least an hour left).
+        i := quest.toint(b->>'claim_hours', 1, 168, 6);
+        if i <> k.claim_hours then
+          update quest.quest_state set claim_expires_at = greatest(coalesce(case when status = 'rejected' then reviewed_at end, claimed_at) + make_interval(hours => i), now() + interval '1 hour')
+           where quest_id = qid and claimed_by is not null and status in ('active', 'rejected');
+        end if;
+        v_amt := quest.toint(b->>'xp', 0, 1000000, 1000); v_gold := quest.toint(b->>'gold', 0, 100000, 0);
+        if v_amt <> k.xp or v_gold <> k.gold or i <> k.claim_hours then
+          insert into quest.events(kind, player_id, quest_id, text)
+            values ('update', (select claimed_by from quest.quest_state where quest_id = qid), qid,
+                    'The Guildmaster updated ' || left(trim(b->>'title'), 200) || ': ' || to_char(v_amt, 'FM999,999,999') || ' XP'
+                    || case when v_gold > 0 then ' and ' || v_gold || ' gold' else '' end || ', ' || i || 'h to finish');
+        end if;
+      end if;
+      delete from quest.quest_party where quest_id = qid;
+      insert into quest.quest_party(quest_id, player_id)
+        select qid, pl.id from quest.players pl
+         where pl.guild_id = v_guild and pl.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(b->'party') = 'array' then b->'party' else '[]'::jsonb end));
+      return jsonb_build_object('ok', true, 'id', qid);
+    end if;
+
     raise exception '[404] Not found';
   end if;
 
   -- ---------- Guildmaster of every guild only below ----------
   if p_path like '/admin/%' and me.role <> 'admin' then raise exception '[403] Guildmaster only'; end if;
 
-  m := regexp_match(p_path, '^/admin/quests/(\d+)/(review|reopen|release|extend|assign)$');
-  if p_method = 'POST' and m is not null then
-    qid := m[1]::int;
-    select * into k from quest.quests where id = qid for update;
-    if k.id is null then raise exception '[404] Quest not found'; end if;
-    insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
-    select * into s from quest.quest_state where quest_id = qid for update;
-    -- Hand the quest straight to a hero: it counts as their claim and starts their timer. Whoever had it loses it.
-    if m[2] = 'assign' then
-      if s.status in ('submitted', 'complete') then raise exception '[400] This quest is already turned in. Put it back on the board first'; end if;
-      if not k.active then raise exception '[400] Make the quest visible to players first'; end if;
-      if k.prereq_id is not null and coalesce((select status from quest.quest_state where quest_id = k.prereq_id), '') <> 'complete' then
-        raise exception '[400] This quest is still locked behind an earlier quest';
-      end if;
-      select * into p from quest.players where id::text = coalesce(b->>'player_id', '') and active;
-      if p.id is null then raise exception '[404] Choose a hero from the guild'; end if;
-      if p.role <> 'player' then raise exception '[400] The Guildmaster hands out quests; heroes take them'; end if;
-      if p.guild_id <> k.guild_id then raise exception '[400] % is in another guild', p.name; end if;
-      if s.claimed_by = p.id then raise exception '[400] % already has this quest', p.name; end if;
-      if s.claimed_by is not null then
-        insert into quest.events(kind, player_id, quest_id, text)
-          values ('release', s.claimed_by, qid, 'The Guildmaster moved ' || k.title || ' from ' || coalesce((select name from quest.players where id = s.claimed_by), 'its hero') || ' to ' || p.name);
-      end if;
-      update quest.quest_state set claimed_by = p.id, claimed_at = now(), claim_expires_at = now() + make_interval(hours => k.claim_hours),
-        status = 'active', checked = '[]', note = '', feedback = '', submitted_by = null, submitted_at = null, reviewed_at = null, updated_at = now()
-      where quest_id = qid;
-      insert into quest.events(kind, player_id, quest_id, text)
-        values ('assign', p.id, qid, 'The Guildmaster assigned ' || k.title || ' to ' || p.name || ' (' || k.claim_hours || 'h to finish)');
-      return jsonb_build_object('ok', true);
-    end if;
-    if m[2] in ('reopen', 'release') then
-      if m[2] = 'release' and (s.claimed_by is null or s.status = 'complete') then raise exception '[400] Nobody is working on this quest right now'; end if;
-      update quest.quest_state set status = 'active', claimed_by = null, claimed_at = null, claim_expires_at = null, checked = '[]',
-        note = '', feedback = '', submitted_by = null, submitted_at = null, reviewed_at = null, updated_at = now() where quest_id = qid;
-      insert into quest.events(kind, player_id, quest_id, text)
-        values ('release', s.claimed_by, qid, case when m[2] = 'release'
-          then 'The Guildmaster freed ' || k.title || ' from ' || coalesce((select name from quest.players where id = s.claimed_by), 'its claim') || '. It is up for grabs again.'
-          else k.title || ' is back on the board and up for grabs.' end);
-      return jsonb_build_object('ok', true);
-    end if;
-    if m[2] = 'extend' then
-      if s.claimed_by is null or s.status not in ('active', 'rejected') then raise exception '[400] Only a claimed quest that is still being worked can get more time'; end if;
-      update quest.quest_state set claim_expires_at = now() + make_interval(hours => k.claim_hours), updated_at = now() where quest_id = qid;
-      insert into quest.events(kind, player_id, quest_id, text)
-        values ('extend', s.claimed_by, qid, 'The Guildmaster gave ' || coalesce((select name from quest.players where id = s.claimed_by), 'the hero') || ' a fresh ' || k.claim_hours || 'h on ' || k.title);
-      return jsonb_build_object('ok', true);
-    end if;
-    if s.status <> 'submitted' then raise exception '[400] Nothing to review on this quest'; end if;
-    if coalesce((b->>'approve')::boolean, false) then
-      update quest.quest_state set status = 'complete', reviewed_at = now(), feedback = left(coalesce(b->>'feedback', ''), 2000), updated_at = now() where quest_id = qid;
-      ids := array_remove(array[coalesce(s.claimed_by, s.submitted_by)], null);
-      insert into quest.xp_log(player_id, amount, gold, reason, quest_id)
-        select pid, k.xp, k.gold, 'Quest: ' || k.title, qid from unnest(coalesce(ids, '{}')) pid;
-      if k.reward_title <> '' then
-        update quest.players set title = k.reward_title where id = any(coalesce(ids, '{}'));
-      end if;
-      select string_agg(name, ' & ' order by name) into names from quest.players where id = any(coalesce(ids, '{}'));
-      insert into quest.events(kind, quest_id, text)
-        values ('complete', qid, coalesce(names, 'A hero') || ' completed ' || k.title || ' (+' || to_char(k.xp, 'FM999,999,999') || ' XP)');
-      insert into quest.events(kind, quest_id, text)
-        select 'unlock', q2.id, q2.title || ' is unlocked and up for grabs.' from quest.quests q2 where q2.prereq_id = qid and q2.active;
-    else
-      -- Sent back: the claimer keeps the quest and gets a fresh window to fix it.
-      update quest.quest_state set status = 'rejected', reviewed_at = now(),
-        claim_expires_at = case when claimed_by is not null then now() + make_interval(hours => k.claim_hours) end,
-        feedback = coalesce(nullif(left(coalesce(b->>'feedback', ''), 2000), ''), 'Not quite there yet.'), updated_at = now() where quest_id = qid;
-      insert into quest.events(kind, player_id, quest_id, text) values ('reject', s.claimed_by, qid, 'The Guildmaster sent ' || k.title || ' back for more work');
-    end if;
-    return jsonb_build_object('ok', true);
-  end if;
-
-  m := regexp_match(p_path, '^/admin/quests(?:/(\d+))?$');
-  if m is not null and (p_method = 'POST' and m[1] is null or p_method in ('PUT', 'DELETE') and m[1] is not null) then
-    qid := m[1]::int;
-    if p_method = 'DELETE' then
-      delete from quest.quests where id = qid;
-      return jsonb_build_object('ok', true);
-    end if;
-    if trim(coalesce(b->>'title', '')) = '' then raise exception '[400] Give the quest a title'; end if;
-    select coalesce(jsonb_agg(left(trim(x), 500)), '[]'::jsonb) into objs
-      from jsonb_array_elements_text(case when jsonb_typeof(b->'objectives') = 'array' then b->'objectives' else '[]'::jsonb end) x
-     where trim(x) <> '';
-    if jsonb_array_length(objs) = 0 then raise exception '[400] Add at least one objective'; end if;
-    if jsonb_array_length(objs) > 20 then raise exception '[400] Keep it to 20 objectives or fewer'; end if;
-    v_url := trim(coalesce(b->>'link_url', ''));
-    if v_url <> '' and v_url !~* '^https?://' then raise exception '[400] Link must start with http:// or https://'; end if;
-    v_pre := quest.toint(b->>'prereq_id', 1, 2000000000, null);
-    if v_pre is not null and v_pre = qid then raise exception '[400] A quest cannot require itself'; end if;
-    if qid is null then
-      insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
-                               reward_title, reward_item, elite, prereq_id, sort, active, claim_hours)
-      values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
-              left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
-              v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
-              quest.toint(b->>'gold', 0, 100000, 0), left(coalesce(b->>'reward_title', ''), 120), left(coalesce(b->>'reward_item', ''), 200),
-              coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true),
-              quest.toint(b->>'claim_hours', 1, 168, 6))
-      returning id into qid;
-      insert into quest.quest_state(quest_id) values (qid);
-      insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
-    else
-      select * into k from quest.quests where id = qid for update;   -- the quest as it was, to spot reward and time changes
-      if k.id is null then raise exception '[404] Quest not found'; end if;
-      update quest.quests set title = left(trim(b->>'title'), 200),
-        giver = coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
-        flavor = left(coalesce(b->>'flavor', ''), 4000), objectives = objs, notes = left(coalesce(b->>'notes', ''), 4000),
-        code = left(coalesce(b->>'code', ''), 8000), link_url = v_url, link_label = left(coalesce(b->>'link_label', ''), 200),
-        level = quest.toint(b->>'level', 1, 99, 60), xp = quest.toint(b->>'xp', 0, 1000000, 1000), gold = quest.toint(b->>'gold', 0, 100000, 0),
-        reward_title = left(coalesce(b->>'reward_title', ''), 120), reward_item = left(coalesce(b->>'reward_item', ''), 200),
-        elite = coalesce((b->>'elite')::boolean, false), prereq_id = v_pre, sort = quest.toint(b->>'sort', -1000000, 1000000, 0),
-        active = coalesce((b->>'active')::boolean, true), claim_hours = quest.toint(b->>'claim_hours', 1, 168, 6)
-      where id = qid;
-      if not found then raise exception '[404] Quest not found'; end if;
-      n := jsonb_array_length(objs);
-      update quest.quest_state set checked = (
-        select jsonb_agg(to_jsonb(coalesce((checked->>indices.objective_index)::boolean, false)) order by indices.objective_index)
-          from generate_series(0, n - 1) as indices(objective_index))
-      where quest_id = qid;
-      -- New time limit applies to a hero already working it: their deadline moves (at least an hour left).
-      i := quest.toint(b->>'claim_hours', 1, 168, 6);
-      if i <> k.claim_hours then
-        update quest.quest_state set claim_expires_at = greatest(coalesce(case when status = 'rejected' then reviewed_at end, claimed_at) + make_interval(hours => i), now() + interval '1 hour')
-         where quest_id = qid and claimed_by is not null and status in ('active', 'rejected');
-      end if;
-      v_amt := quest.toint(b->>'xp', 0, 1000000, 1000); v_gold := quest.toint(b->>'gold', 0, 100000, 0);
-      if v_amt <> k.xp or v_gold <> k.gold or i <> k.claim_hours then
-        insert into quest.events(kind, player_id, quest_id, text)
-          values ('update', (select claimed_by from quest.quest_state where quest_id = qid), qid,
-                  'The Guildmaster updated ' || left(trim(b->>'title'), 200) || ': ' || to_char(v_amt, 'FM999,999,999') || ' XP'
-                  || case when v_gold > 0 then ' and ' || v_gold || ' gold' else '' end || ', ' || i || 'h to finish');
-      end if;
-    end if;
-    delete from quest.quest_party where quest_id = qid;
-    insert into quest.quest_party(quest_id, player_id)
-      select qid, pl.id from quest.players pl
-       where pl.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(b->'party') = 'array' then b->'party' else '[]'::jsonb end));
-    return jsonb_build_object('ok', true, 'id', qid);
-  end if;
-
+  -- Guilds: start one (with its Guildmaster, if given), change its name, what it gets and what its quests pay, or remove an empty one.
   m := regexp_match(p_path, '^/admin/guilds(?:/(\d{1,9}))?$');
-  if m is not null and (p_method = 'POST' and m[1] is null or p_method = 'PUT' and m[1] is not null) then
-    v_name := left(trim(coalesce(b->>'name', '')), 40);
+  if m is not null and (p_method = 'POST' and m[1] is null or p_method in ('PUT', 'DELETE') and m[1] is not null) then
+    v_guild := m[1]::int;
+    if v_guild is not null then
+      select name into names from quest.guilds where id = v_guild for update;
+      if names is null then raise exception '[404] Guild not found'; end if;
+    end if;
+    if p_method = 'DELETE' then
+      if v_guild = 1 then raise exception '[400] The first guild can''t be removed'; end if;
+      if exists (select 1 from quest.players where guild_id = v_guild) or exists (select 1 from quest.quests where guild_id = v_guild) then
+        raise exception '[400] Only an empty guild can be removed. Move its players and delete its quests first';
+      end if;
+      if exists (select 1 from quest.bounty_turnins t1 join quest.bounties b1 on b1.id = t1.bounty_id where b1.guild_id = v_guild) then
+        raise exception '[400] This guild has paid out bounties, so it stays on the books. You can switch everything off for it instead';
+      end if;
+      delete from quest.events where guild_id = v_guild and player_id is null;
+      update quest.events set guild_id = null where guild_id = v_guild;
+      delete from quest.bounties where guild_id = v_guild;
+      delete from quest.guilds where id = v_guild;
+      return jsonb_build_object('ok', true);
+    end if;
+    v_name := case when p_method = 'PUT' and b->>'name' is null then names else left(trim(coalesce(b->>'name', '')), 40) end;
     if v_name = '' then raise exception '[400] Give the guild a name'; end if;
-    if exists (select 1 from quest.guilds where quest.name_key(name) = quest.name_key(v_name) and id is distinct from m[1]::int) then raise exception '[400] There is already a guild with that name'; end if;
-    if m[1] is null then
+    if exists (select 1 from quest.guilds where quest.name_key(name) = quest.name_key(v_name) and id is distinct from v_guild) then raise exception '[400] There is already a guild with that name'; end if;
+    if v_guild is null then
       insert into quest.guilds(name) values (v_name) returning id into v_guild;
       insert into quest.bounties(guild_id, title, proof, created_by) values (v_guild, 'A confirmed set', 'The customer''s name, and a link to the set once it''s confirmed.', me.id);
-    else update quest.guilds set name = v_name where id = m[1]::int returning id into v_guild; end if;
-    if v_guild is null then raise exception '[404] Guild not found'; end if;
+      if trim(coalesce(b->'gm'->>'name', '')) <> '' then
+        v_reason := left(trim(b->'gm'->>'name'), 40);
+        if exists (select 1 from quest.players where name_key = quest.name_key(v_reason)) then raise exception '[400] Someone is already called %. Give the Guildmaster another name', v_reason; end if;
+        insert into quest.players(name, name_key, pin_hash, role, guild_id) values (v_reason, quest.name_key(v_reason), quest.pin_hash(b->'gm'->>'pin', true), 'gm', v_guild) returning * into p;
+        insert into quest.events(kind, player_id, text) values ('join', p.id, v_reason || ' joined the guild');
+      end if;
+    end if;
+    update quest.guilds set name = v_name, features = quest.features(b->'features', features),
+      quest_xp = quest.toint(b->>'quest_xp', 0, 1000000, quest_xp), quest_gold = quest.toint(b->>'quest_gold', 0, 100000, quest_gold) where id = v_guild;
     return jsonb_build_object('ok', true, 'id', v_guild);
   end if;
 
@@ -777,6 +836,13 @@ begin
       pin_hash = case when coalesce(b->>'pin', '') <> '' then quest.pin_hash(b->>'pin', v_role <> 'player') else pin_hash end,
       failed_logins = 0, locked_until = null
     where id = p.id;
+    -- moved to another guild (or made a Guildmaster): quests they were still working on go back on their old guild's board
+    if v_guild <> p.guild_id or (v_role <> 'player' and p.role = 'player') then
+      update quest.events set guild_id = p.guild_id where player_id = p.id and guild_id is null;   -- their news stays with the old guild
+      update quest.quest_state set claimed_by = null, claimed_at = null, claim_expires_at = null, status = 'active', checked = '[]', note = '', feedback = '', updated_at = now()
+       where claimed_by = p.id and status in ('active', 'rejected');
+      delete from quest.quest_party qp using quest.quests k1 where qp.player_id = p.id and k1.id = qp.quest_id and k1.guild_id <> v_guild;
+    end if;
     if coalesce(b->>'pin', '') <> '' or (b->>'active')::boolean is false then
       delete from quest.sessions where player_id = p.id and player_id <> me.id;
     end if;

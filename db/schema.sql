@@ -368,3 +368,14 @@ insert into quest.bounties(guild_id, title, proof)
 
 -- Who in a guild gets its Bounty Board. Picked in the board's settings; new heroes start with it on.
 alter table quest.players add column if not exists board boolean not null default true;
+
+-- What each guild gets (2026-12-19). Only an admin sets these. features switches parts of the site on or off for a whole
+-- guild; quest_xp and quest_gold are what a quest pays when the guild's own Guildmaster posts it, since a 'gm' can't set pay.
+do $$ begin
+  if not exists (select 1 from pg_attribute where attrelid = 'quest.guilds'::regclass and attname = 'features' and not attisdropped) then
+    alter table quest.guilds add column features jsonb not null default '{"quests": true, "bounties": true, "expedition": true, "raid": true, "shop": true, "rewards": true}';
+    update quest.guilds g set features = g.features || jsonb_build_object('bounties', bo.active) from quest.bounties bo where bo.guild_id = g.id;   -- bounties.active is not used any more
+  end if;
+end $$;
+alter table quest.guilds add column if not exists quest_xp   int not null default 1000 check (quest_xp between 0 and 1000000);
+alter table quest.guilds add column if not exists quest_gold int not null default 100  check (quest_gold between 0 and 100000);

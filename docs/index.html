@@ -241,6 +241,11 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 .hchest,.bchest{background:url(shop/chest_legendary.webp) 0 0/1200% 100% no-repeat}.hchest{position:absolute;right:6px;bottom:-8px;width:146px;aspect-ratio:1;filter:drop-shadow(0 6px 6px #000a)}.hunt.won .hchest{background-position-x:100%;filter:drop-shadow(0 0 16px #ffb52e)}
 .bchest{width:min(260px,60vw);aspect-ratio:1;margin:-20px auto 0;background-position-x:100%;filter:drop-shadow(0 0 34px #ffb52e);animation:chopen .9s .3s steps(11) both}@keyframes chopen{from{background-position-x:0}}
 .crew{max-width:760px;margin:0 auto 26px;padding:14px 22px 16px;border:2px solid #000;border-radius:12px;background:linear-gradient(#35200f,#180e07);box-shadow:0 0 0 2px var(--gold),0 10px 22px #000b}.crew h2{font-size:20px;color:#ffe2a0;margin-bottom:8px}.crew>div{display:grid;grid-template-columns:minmax(80px,150px) 1fr 130px;gap:14px;align-items:center;padding:4px 0}.crew>div>b{overflow-wrap:anywhere}.crew .hbar i{height:13px}.crew span{color:#e0cca0;font-size:16px}.crew p{margin:0}
+.gbar{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 18px;border-bottom:2px solid #5c4027}.gbar button{font:700 17px Cinzel,serif;min-height:44px;padding:6px 2px;margin-bottom:-2px;background:none;border:0;border-bottom:3px solid transparent;color:#cdb68a;cursor:pointer}.gbar button:hover{color:var(--gold2)}.gbar button.on{color:var(--yel);border-color:var(--yel)}
+.gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}.gcard{display:flex;flex-direction:column;gap:12px}.gcard h2{font-size:24px;color:var(--gold2);overflow-wrap:anywhere}.who1{margin:-6px 0 0;color:#e0cca0}
+.gcard dl{display:flex;gap:22px;margin:0}.gcard dt{font-size:14px;color:#cdb68a}.gcard dd{margin:0;font:700 22px Cinzel,serif}.gacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.chips li{font-size:14px;font-weight:600;padding:2px 10px;border-radius:20px;border:1px solid #8a6a35;background:#3b2612;color:#ffe2a0}.chips li.off{border:1px dashed #6b543a;background:none;color:#a58f6c;text-decoration:line-through}
+.wholist.parts{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:6px 18px}.parts .chk{align-items:flex-start;padding:5px 0}.parts small{display:block;color:#cdb68a;font-size:14px}.payline{margin:0;color:#e0cca0}.payline b{color:var(--gold2)}.payline .link,.panel .link{color:var(--gold2)}
 .gsel{display:flex;align-items:center;gap:10px;margin:0 0 16px;flex-wrap:wrap}.gsel select{width:auto;max-width:100%;background:#140c06;color:var(--parch);border-color:#806240}
 .paidp{width:230px;margin:0 auto 14px;transform:none;cursor:default;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}.paidp .seal{animation:stamp .45s .55s cubic-bezier(.3,0,.2,1) both}
 @keyframes stamp{from{transform:rotate(20deg) scale(3.2);opacity:0}70%{transform:rotate(-14deg) scale(.92);opacity:1}to{transform:rotate(-14deg) scale(1)}}
@@ -662,7 +667,7 @@ async function load(quiet) {
     const prev = S; S = await api('GET', '/state');
     SKEW = new Date(S.now) - Date.now();
     if (location.hash !== '#raid') celebrate(prev); notify();   // never cover a raid fight; it shows on the next tab
-    if (quiet && (ovOpen || document.querySelector('#questform,#bountyform') || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
+    if (quiet && (ovOpen || document.querySelector('#questform,#bountyform,#guildset') || [...document.querySelectorAll('#guildform input,#addplayer input')].some(x => x.value !== x.defaultValue || x.checked !== x.defaultChecked) || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
 }
@@ -671,7 +676,7 @@ function celebrate(prev) {
   const me = meP(), key = 'mmq-seen-' + S.me.id;
   const seen = ls.get(key, null);
   const mine = S.quests.filter(q => q.status === 'complete' && q.claimed_by === S.me.id);
-  const L = lvl(me.xp), paid = S.turnins.filter(t => t.status === 'approved' && t.player_id === S.me.id), keep = () => ls.set(key, { q: mine.map(q => q.id), l: L, b: paid.map(t => t.id), bb: bon.map(x => x.board_day) }), bon = S.board_bonuses.filter(x => x.player_id === S.me.id);
+  const L = lvl(me.xp), paid = S.turnins.filter(t => t.status === 'approved' && t.player_id === S.me.id), keep = () => ls.set(key, { q: [...new Set([...(ls.get(key, null)?.q || []), ...mine.map(q => q.id)])], l: L, b: paid.map(t => t.id), bb: bon.map(x => x.board_day) }), bon = S.board_bonuses.filter(x => x.player_id === S.me.id);
   if (!seen) { keep(); return; }
   const pays = paid.filter(t => !(seen.b || []).includes(t.id)), wins = bon.filter(x => !(seen.bb || []).includes(x.board_day));
   const fresh = mine.filter(q => !seen.q.includes(q.id));
@@ -695,13 +700,13 @@ function notify() {
   ls.set(key, top);
   if (last !== null) {
     const fresh = S.events.filter(e => +e.id > last).sort((a, b) => a.id - b.id);
-    const subs = fresh.filter(e => e.kind === 'b_submit' && e.guild_id === S.me.guild_id);   // one pop-up for all of them
+    const subs = fresh.filter(e => e.kind === 'b_submit' && myJob(e.guild_id));   // one pop-up for all of them
     for (const e of fresh) {
       const q = S.quests.find(x => x.id === e.quest_id);
       if (isMaster()) {
         if (e === subs[0]) alertNote(subs.length > 1 ? subs.length + ' bounties turned in' : 'Bounty turned in', subs.length > 1 ? 'They’re waiting in the Guild Hall.' : e.text + '.', null, 'guild');
-        if (e.kind === 'b_bonus' && e.guild_id === S.me.guild_id) alertNote('Daily bonus won', e.text + '.', null, 'bounties');
-        if (['claim', 'submit', 'expired', 'drop', 'reward'].includes(e.kind)) alertNote({ claim: 'Quest claimed', submit: 'Quest turned in', expired: 'Claim ran out', drop: 'Quest dropped', reward: 'Reward claimed' }[e.kind], e.text + (e.kind === 'reward' ? ' Mark it delivered in the Guild Hall once it is set up.' : ''), q);
+        if (e.kind === 'b_bonus' && myJob(e.guild_id)) alertNote('Daily bonus won', e.text + '.', null, 'bounties');
+        if (['claim', 'submit', 'expired', 'drop'].includes(e.kind) && myJob(e.guild_id) || e.kind === 'reward') alertNote({ claim: 'Quest claimed', submit: 'Quest turned in', expired: 'Claim ran out', drop: 'Quest dropped', reward: 'Reward claimed' }[e.kind], e.text + (e.kind === 'reward' && isAdmin() ? ' Mark it delivered in the Guild Hall once it is set up.' : ''), q);
       } else if (['expired', 'drop', 'release', 'unlock', 'new'].includes(e.kind) && q && claimableByMe(q)) {
         alertNote(e.kind === 'new' ? 'New quest posted' : 'Quest available!', q.title + (e.kind === 'expired' && e.player_id === S.me.id ? ': your claim ran out, so it went back on the board.' : ' is up for grabs. Claim it before someone else does.'), q);
       } else if (e.kind === 'b_reject' && e.player_id === S.me.id) { alertNote('Not the right one', hasBoard() ? 'One of your bounties was sent back. The board says why, and the poster is up again.' : 'One of your bounties was sent back.', null, hasBoard() ? 'bounties' : null);
@@ -733,7 +738,7 @@ function alertNote(title, text, q, go) {
   chime();
   if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
     try { const dn = new Notification(title, { body: text, tag: 'mmq-' + (q ? q.id : title), icon: document.querySelector('link[rel=icon]').href });
-      dn.onclick = () => { focus(); if (q) { selQ = q.id; location.hash = '#quests'; render(); } else if (go) location.hash = '#' + go; dn.close(); }; } catch (e) {}
+      dn.onclick = () => { focus(); if (q) { setG(q.guild_id); selQ = q.id; location.hash = '#quests'; render(); } else if (go) location.hash = '#' + go; dn.close(); }; } catch (e) {}
   }
 }
 function questDoneHtml(q) {
@@ -774,8 +779,17 @@ function signOut() { if (TOKEN) fetch(API + '/logout', { method: 'POST', headers
 const isMaster = () => !!S && S.me.role !== 'player', isHero = () => !!S && S.me.role === 'player';
 let viewG = ls.get('mmq-guild', 0);
 const G = () => isAdmin() && S.guilds.some(g => g.id === viewG) ? viewG : S.me.guild_id;
-const guildName = id => (S.guilds.find(g => g.id === id) || {}).name || 'the guild';
-const hasQuests = () => isAdmin() || S.me.guild_id === 1 || S.quests.length > 0, hasBoard = () => isMaster() || S.me.board, homeTab = () => hasQuests() ? 'quests' : hasBoard() ? 'bounties' : 'expedition';
+let hallAll = ls.get('mmq-hall', true);   // an admin's Guild Hall: the list of guilds, or inside one of them
+const setG = g => { if (isAdmin() && g) { viewG = g; ls.set('mmq-guild', g); hallAll = false; ls.set('mmq-hall', false); } };
+const guildOf = id => S.guilds.find(g => g.id === id), guildName = id => guildOf(id)?.name || 'the guild';
+// the parts of the site an admin can switch on or off for a guild (quest.guilds.features; the server checks them too)
+const PARTS = { quests: ['Quest Log', 'Quests heroes claim, work on and turn in'], bounties: ['Bounty Board', 'Daily posters, one for each set they get'], expedition: ['Expedition', 'Solo boss runs that pay gold'], raid: ['Raid', 'The group boss fight for loot'], shop: ['Shop', 'Spins for gear, and the Forge'], rewards: ['Level rewards', 'The real prizes: lunch, team dinner and team activity'] };
+const gHas = (g, k) => guildOf(g)?.features?.[k] !== false, has = k => isAdmin() || gHas(S.me.guild_id, k);
+const hasQuests = () => has('quests'), hasBoard = () => has('bounties') && (isMaster() || S.me.board), homeTab = () => hasQuests() ? 'quests' : hasBoard() ? 'bounties' : has('expedition') ? 'expedition' : 'hero';
+const canOpen = v => ({ quests: hasQuests, bounties: hasBoard, guild: isMaster }[v] || (() => !PARTS[v] || has(v)))();
+const questsIn = g => S.quests.filter(q => q.guild_id === g), toReview = g => questsIn(g).filter(q => q.status === 'submitted').length + waitingIn(g);
+const gmsOf = g => S.players.filter(p => p.guild_id === g && p.active && p.role === 'gm');
+const myJob = g => g === S.me.guild_id || (isAdmin() && !gmsOf(g).length);   // an admin is only pinged about their own guild and guilds nobody runs
 const waitingIn = g => S.turnins.filter(t => t.status === 'pending' && t.guild_id === g).length;
 const guildPick = () => isAdmin() && S.guilds.length > 1 ? `<div class="gsel"><label for="gsel">Guild</label><select id="gsel">${S.guilds.map(g => `<option value="${g.id}" ${g.id === G() ? 'selected' : ''}>${esc(g.name)}${waitingIn(g.id) ? ` (${waitingIn(g.id)} waiting)` : ''}</option>`).join('')}</select></div>` : '';
 
@@ -827,12 +841,12 @@ function poster(b, f, slot) {
     ${st === 'approved' ? '<img class="seal" src="bounty/seal.webp" alt="" width="260" height="260">' : st ? `<span class="mine ${st}">${st === 'pending' ? 'Waiting' : 'Sent back'}</span>` : ''}</${tag}>`;
 }
 function viewBounties() {
-  const g = G(), b = boardOf(g), m = isMaster(), w = waitingIn(g), up = b && b.active, foes = up ? targetsOf(S.board.day, g).slice(0, b.posters) : [];
+  const g = G(), b = boardOf(g), m = isMaster(), w = waitingIn(g), up = b && gHas(g, 'bounties'), foes = up ? targetsOf(S.board.day, g).slice(0, b.posters) : [];
   const old = isHero() ? S.turnins.filter(t => t.board_day !== S.board.day && (t.status === 'pending' || (t.status === 'rejected' && Date.parse(t.reviewed_at) > nowS() - 3 * 86400000))).slice(0, 10) : [];
   const crew = m ? S.players.filter(p => p.role === 'player' && p.active && p.guild_id === g && (p.board || onDay(p.id).length)).map(p => ({ p, n: cnt(onDay(p.id), 'approved') })).sort((x, y) => y.n - x.n) : [];
   return (homeTab() === 'bounties' ? newsBar() : '') + `<section class="bbw"><div class="bbd"><div class="bbmid"></div><img class="bbtop" src="bounty/head.webp" alt="" width="2070" height="864"><img class="bbft" src="bounty/foot.webp" alt="" width="2070" height="570">
     <div class="bbin"><h1 class="vh">Bounty Board</h1><p class="bbname">${esc(guildName(g))}</p>
-      <p class="bbsay">${!up ? (m ? 'The board is down. Put it back up in the board settings.' : 'The board is down right now. Check back later.') : `${m ? 'Heroes bring in' : 'Bring in'} <b class="want">${esc(b.title.charAt(0).toLowerCase() + b.title.slice(1))}</b> ${m ? 'to claim a poster' : 'and claim any poster you like'}. ${nextBoard()}.`}</p>
+      <p class="bbsay">${!up ? (m ? 'The Bounty Board is off for this guild. Turn it on in the Guild Hall, under Guild settings.' : 'The board is down right now. Check back later.') : `${m ? 'Heroes bring in' : 'Bring in'} <b class="want">${esc(b.title.charAt(0).toLowerCase() + b.title.slice(1))}</b> ${m ? 'to claim a poster' : 'and claim any poster you like'}. ${nextBoard()}.`}</p>
       ${m ? `<div class="bbacts">${guildPick()}${w ? `<button class="btn" type="button" data-gobt>Review ${w} turn-in${w === 1 ? '' : 's'}</button>` : ''}<button class="btn dark" type="button" data-gobs>Board settings</button></div>` : ''}
       ${up && isHero() ? huntBar(b, S.me.id) : ''}${up && m ? `<div class="crew"><h2>Today’s hunt</h2>${crew.map(({ p, n }) => `<div><b>${esc(p.name)}</b>${huntBar(b, p.id, true)}<span>${n} of ${b.goal}${bonusWon(p.id) ? ', bonus won' : ''}</span></div>`).join('') || '<p>Nobody has this board yet. Pick who gets it in the board settings.</p>'}</div>` : ''}
       <div class="bbgrid">${foes.map((f, i) => poster(b, f, i + 1)).join('')}</div></div></div></section>${old.length ? `<section class="parch" style="padding:18px 22px;margin-top:22px"><h2 style="font-size:22px;color:#4a2a0f;margin-bottom:10px">From earlier boards</h2>${turninList(old)}</section>` : ''}`;
@@ -877,15 +891,14 @@ function boardSettings() {
     <p class="wide" style="margin:0;color:#e0cca0">Every hero gets their own posters. They’re swept away at 7:30 every morning (Eastern) and new monsters go up. Changes here show up right away, and what’s already turned in keeps the pay it had.</p>
     <label class="field wide"><span>What heroes bring in</span><input type="text" name="title" id="be-title" maxlength="120" required value="${esc(b.title)}" autocomplete="off"></label>
     <label class="field wide"><span>What counts as proof</span><textarea name="proof" id="be-proof" maxlength="1000">${esc(b.proof)}</textarea></label>
-    ${num('xp', 'XP for each', 0, 10000)}${num('gold', 'Gold for each', 0, 10000)}${num('posters', 'Posters a day', 1, 40)}
-    ${num('goal', 'Paid in a day to win the bonus', 1, 40)}${num('bonus_xp', 'Bonus XP', 0, 10000)}${num('bonus_gold', 'Bonus gold', 0, 10000)}
-    <label class="chk wide"><input type="checkbox" name="active" ${b.active ? 'checked' : ''}> The board is up</label>
+    ${!isAdmin() ? `<p class="wide payline">Each one pays <b>${bPay(b)}</b>. ${b.posters} posters a day, and ${b.goal} paid in a day wins <b>${pay(b.bonus_xp, b.bonus_gold) || 'no bonus'}</b>. Only an admin can change these numbers.</p>` : `${num('xp', 'XP for each', 0, 10000)}${num('gold', 'Gold for each', 0, 10000)}${num('posters', 'Posters a day', 1, 40)}
+    ${num('goal', 'Paid in a day to win the bonus', 1, 40)}${num('bonus_xp', 'Bonus XP', 0, 10000)}${num('bonus_gold', 'Bonus gold', 0, 10000)}`}
     <fieldset class="wide who"><legend>Who gets this board</legend><p>Anyone you leave unchecked won’t see the Bounty Board at all. What they already turned in can still be paid. New heroes start with it on.</p>
       ${heroes.length > 1 ? '<div class="whoall"><button class="btn sm dark" type="button" data-who="1">Everyone</button><button class="btn sm dark" type="button" data-who="">No one</button></div>' : ''}
       ${heroes.length ? `<div class="wholist">${heroes.map(p => `<label class="chk"><input type="checkbox" data-access="${p.id}" ${p.board ? 'checked' : ''}> <span>${esc(p.name)}</span></label>`).join('')}</div>` : '<p>No heroes in this guild yet. Add them in the Guild Hall.</p>'}</fieldset>
     <div class="wide"><button class="btn" type="submit">Save changes</button></div></form>`;
 }
-const ROLE = { player: 'Hero', gm: 'Guildmaster of one guild', admin: 'Guildmaster of every guild' };
+const ROLE = { player: 'Hero', gm: 'Guildmaster (runs this guild)', admin: 'Admin (runs every guild)' };
 const roleOpts = r => Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === r ? 'selected' : ''}>${v}</option>`).join(''), guildOpts = g => S.guilds.map(x => `<option value="${x.id}" ${x.id === g ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
 function guildPlayers() {
   const adm = isAdmin(), mayEdit = p => adm || p.role === 'player';
@@ -896,17 +909,40 @@ function guildPlayers() {
     <div class="scroll"><table class="tbl"><thead><tr><th>Player</th><th>Class</th><th>Level</th><th>Last seen</th><th></th></tr></thead><tbody>${S.players.filter(p => p.guild_id === G()).map(p => `<tr style="${p.active ? '' : 'opacity:.5'}"><td><b>${esc(p.name)}</b>${p.role !== 'player' ? ` <span class="tag" style="border-color:#806240">${ROLE[p.role]}</span>` : ''}${p.active ? '' : ' (inactive)'}</td>
       <td>${esc(CLASSES[p.class]?.n || '-')}</td><td>${lvl(p.xp)} <span style="color:#bfa77c">(${fmt(p.xp)} XP)</span></td><td style="white-space:nowrap">${p.last_seen ? rel(p.last_seen) : 'never'}</td>
       <td style="white-space:nowrap">${mayEdit(p) ? `<button class="btn sm dark" type="button" data-setpin="${p.id}">Set PIN</button>` : ''} ${p.id === S.me.id || !mayEdit(p) ? '' : `${adm ? `<button class="btn sm dark" type="button" data-role="${p.id}">Role and guild</button> ` : ''}<button class="btn sm dark" type="button" data-active="${p.id}">${p.active ? 'Deactivate' : 'Reactivate'}</button>`}</td></tr>`).join('')}</tbody></table></div>
-    <p class="sub" style="margin-top:14px">To invite someone: add them here, then send them the site link with their name and PIN. Heroes can’t change their own PIN; use Set PIN here.</p>`;
+    <p class="sub" style="margin-top:14px">To invite someone: add them here, then send them the site link with their name and PIN. Heroes can’t change their own PIN; use Set PIN here.${adm ? ' To put someone in charge of this guild, use Role and guild and pick Guildmaster.' : ''}</p>`;
 }
-const guildList = () => `<div class="scroll"><table class="tbl"><thead><tr><th>Guild</th><th>Guildmaster</th><th>Heroes</th><th>Paid today</th><th></th></tr></thead><tbody>${S.guilds.map(g => { const ps = S.players.filter(p => p.guild_id === g.id && p.active); return `<tr><td><b>${esc(g.name)}</b></td><td>${esc(ps.filter(p => p.role !== 'player').map(p => p.name).join(', ') || 'Nobody yet')}</td><td>${ps.filter(p => p.role === 'player').length}</td><td>${S.turnins.filter(t => t.guild_id === g.id && t.board_day === S.board.day && t.status === 'approved').length}</td><td><button class="btn sm dark" type="button" data-rename="${g.id}">Rename</button></td></tr>`; }).join('')}</tbody></table></div>
-  <form class="form dark-in panel" id="guildform" style="margin-top:22px"><h2 class="wide" style="font-size:22px;color:var(--gold2)">Start a new guild</h2><p class="wide" style="margin:0;color:#e0cca0">Its Guildmaster adds heroes, runs their own daily board and approves turn-ins for that guild only. They can’t see or change yours.</p>
-    <label class="field"><span>Guild name</span><input type="text" name="guild" id="ng-name" maxlength="40" required autocomplete="off"></label><label class="field"><span>Guildmaster’s sign-in name</span><input type="text" name="name" id="ng-gm" maxlength="40" required autocomplete="off"></label>
-    <label class="field"><span>Guildmaster’s PIN (6 to 12 digits)</span><input type="text" name="pin" id="ng-pin" inputmode="numeric" pattern="[0-9]{6,12}" required autocomplete="off"></label><div style="align-self:end"><button class="btn" type="submit">Start the guild</button></div></form>`;
+// ---------- admin tools: every guild at a glance, start one, and what each one gets ----------
+const partChecks = f => `<fieldset class="wide who"><legend>What this guild gets</legend><p>Anything you leave unchecked disappears for everyone in this guild. Nothing they earned is lost, and you can turn it back on any time.</p>
+  <div class="wholist parts">${Object.entries(PARTS).map(([k, [n, t]]) => `<label class="chk"><input type="checkbox" data-part="${k}" ${f?.[k] !== false ? 'checked' : ''}> <span><b>${n}</b><small>${t}</small></span></label>`).join('')}</div></fieldset>`;
+const payFields = g => `<label class="field"><span>XP for a Guildmaster’s quests</span><input type="number" name="quest_xp" min="0" max="1000000" required value="${g?.quest_xp ?? 1000}"></label><label class="field"><span>Gold for a Guildmaster’s quests</span><input type="number" name="quest_gold" min="0" max="100000" required value="${g?.quest_gold ?? 100}"></label>`;
+const partsOf = f => Object.fromEntries([...f.querySelectorAll('[data-part]')].map(x => [x.dataset.part, x.checked]));
+function guildList() {
+  return `<div class="gcards">${S.guilds.map(g => { const ps = S.players.filter(p => p.guild_id === g.id && p.active), hs = ps.filter(p => p.role === 'player'), gms = gmsOf(g.id), n = toReview(g.id);
+    const boss = ps.filter(p => p.role === 'admin');
+    return `<article class="panel gcard"><h2>${esc(g.name)}</h2><p class="who1">${gms.length ? `Run by <b>${esc(gms.map(p => p.name).join(', '))}</b>` : boss.length ? `Run by <b>${esc(boss.map(p => p.name).join(', '))}</b>` : 'No Guildmaster yet, so turn-ins come to you'}</p>
+      <dl><div><dt>Heroes</dt><dd>${hs.length}</dd></div><div><dt>Open quests</dt><dd>${questsIn(g.id).filter(q => q.active && q.status !== 'complete').length}</dd></div><div><dt>XP this week</dt><dd>${fmt(hs.reduce((a, p) => a + p.week, 0))}</dd></div></dl>
+      <ul class="chips" aria-label="What this guild gets">${Object.entries(PARTS).map(([k, [l]]) => `<li class="${gHas(g.id, k) ? '' : 'off'}">${l}${gHas(g.id, k) ? '' : '<span class="vh"> is off</span>'}</li>`).join('')}</ul>
+      <div class="gacts"><button class="btn sm" type="button" data-hall="${g.id}">Manage</button>${n ? `<button class="btn sm dark" type="button" data-hall="${g.id}" data-to="${questsIn(g.id).some(q => q.status === 'submitted') ? 'turnins' : 'bturn'}">${n} waiting for approval</button>` : ''}<button class="btn sm dark" type="button" data-hall="${g.id}" data-to="gset">Settings</button></div></article>`; }).join('')}</div>
+  <form class="form dark-in panel" id="guildform" style="margin-top:26px"><h2 class="wide" style="font-size:24px;color:var(--gold2)">Start a new guild</h2>
+    <label class="field"><span>Guild name</span><input type="text" name="guild" id="ng-name" maxlength="40" required autocomplete="off"></label><label class="field"><span>Guildmaster’s sign-in name <small>(or add one later)</small></span><input type="text" name="name" id="ng-gm" maxlength="40" autocomplete="off"></label>
+    <label class="field"><span>Guildmaster’s PIN (6 to 12 digits)</span><input type="text" name="pin" id="ng-pin" inputmode="numeric" pattern="[0-9]{6,12}" autocomplete="off"></label>
+    ${partChecks()}${payFields()}<p class="wide payline">${GMCAN}</p>
+    <div class="wide"><button class="btn" type="submit">Start the guild</button></div></form>`;
+}
+const GMCAN = 'A Guildmaster can add players and set their PINs, post and edit quests, word the Bounty Board, and approve turn-ins, all for their own guild only. They can’t change what anything pays, give bonus XP, turn parts of the site on or off, or see other guilds.';
+function guildSettings() {
+  const g = guildOf(G()), gms = gmsOf(g.id);
+  return `<form class="form dark-in panel" id="guildset"><label class="field wide"><span>Guild name</span><input type="text" name="name" id="gs-name" maxlength="40" required value="${esc(g.name)}" autocomplete="off"></label>
+    ${partChecks(g.features)}${payFields(g)}<p class="wide payline">New quests from a Guildmaster pay this. Quests already posted keep their pay, and you can price any single quest yourself when you edit it.${gHas(g.id, 'bounties') ? ' What the Bounty Board pays is under <button class="link" type="button" data-gtab="blist">Bounty Board</button>' : ''}</p>
+    <div class="wide"><button class="btn" type="submit">Save changes</button></div></form>
+    <section class="panel" style="margin-top:18px"><h2 style="font-size:22px;color:var(--gold2);margin-bottom:8px">Who runs it</h2><p style="margin:0 0 8px">${gms.length ? `<b>${esc(gms.map(p => p.name).join(', '))}</b>.` : 'Nobody but you.'} To add or change a Guildmaster, go to <button class="link" type="button" data-gtab="players">Players</button></p><p class="payline" style="margin:0">${GMCAN}</p></section>
+    ${g.id === 1 ? '' : `<p style="margin:18px 0 0"><button class="btn sm red" type="button" data-delguild="${g.id}">Remove this guild</button> <span style="color:#bfa77c">Only works while it has no players, quests or paid bounties.</span></p>`}`;
+}
 
 // clicks and forms for bounties and guilds; returns true when it handled the click
 async function bountyClick(t, d) {
   const run = async (f, ok) => { t.disabled = true; try { await f(); if (ok) toast(ok); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return true; };
-  const goHall = tab => { gtab = tab; if (location.hash !== '#guild') location.hash = '#guild'; else { render(); scrollTo(0, 0); } return true; };
+  const goHall = tab => { gtab = tab; setG(G()); if (location.hash !== '#guild') location.hash = '#guild'; else { render(); scrollTo(0, 0); } return true; };
   if (d.bounty) { openBounty(+d.bounty); return true; }
   if ('who' in d) { document.querySelectorAll('[data-access]').forEach(x => x.checked = !!d.who); return true; }
   if ('gobs' in d) return goHall('blist');
@@ -916,7 +952,9 @@ async function bountyClick(t, d) {
   if (d.btno) { const x = S.turnins.find(o => o.id === +d.btno), who = pById(x.player_id)?.name || 'the hero';
     modal(`<h2 style="font-size:28px;color:#4a2a0f">Send back ${esc(x.target)}?</h2><p>${esc(who)} gets no pay for this one, but can turn it in again. You can still pay it later.</p><label class="field"><span>Tell ${esc(who)} why</span><textarea name="feedback" id="bn-why" maxlength="1000" placeholder="Not the one we are after."></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn red" type="submit">Send back</button></div>`, async fd => { await api('POST', `/master/turnins/${x.id}/review`, { approve: false, feedback: fd.get('feedback') }); toast('Sent back to ' + who); }); return true; }
-  if (d.rename) { const g = S.guilds.find(x => x.id === +d.rename); modal(`<h2 style="font-size:28px;color:#4a2a0f">Rename ${esc(g.name)}</h2><label class="field"><span>Guild name</span><input type="text" name="name" id="rg-name" maxlength="40" required value="${esc(g.name)}" autocomplete="off"></label><div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>`, async fd => { await api('PUT', '/admin/guilds/' + g.id, { name: fd.get('name') }); toast('Guild renamed'); }); return true; }
+  if (d.hall) { if (d.hall === 'all') { hallAll = true; ls.set('mmq-hall', true); gtab = 'guilds'; } else { setG(+d.hall); gtab = d.to || gtab; } editQ = null; render(); scrollTo(0, 0); return true; }
+  if (d.delguild) { if (!d.armed) { d.armed = 1; t.textContent = 'Click again to remove it'; setTimeout(() => { if (t.isConnected) { delete d.armed; t.textContent = 'Remove this guild'; } }, 3500); return true; }
+    return run(async () => { await api('DELETE', '/admin/guilds/' + d.delguild); hallAll = true; ls.set('mmq-hall', true); gtab = 'guilds'; }, 'Guild removed'); }
   if (d.role) { const p = pById(d.role); modal(`<h2 style="font-size:28px;color:#4a2a0f">${esc(p.name)}: role and guild</h2><label class="field"><span>Role</span><select name="role" id="rr-role">${roleOpts(p.role)}</select></label><label class="field"><span>Guild</span><select name="guild_id" id="rr-guild">${guildOpts(p.guild_id)}</select></label>
       <label class="field"><span>New PIN ${p.role === 'player' ? '(a new Guildmaster needs one with 6 to 12 digits)' : '(optional)'}</span><input type="text" name="pin" id="rr-pin" inputmode="numeric" pattern="[0-9]{4,12}" autocomplete="off"></label><div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn" type="submit">Save</button></div>`,
       async fd => { const body = Object.fromEntries(fd); if (!body.pin) delete body.pin; await api('PUT', '/admin/players/' + p.id, body); toast(`${p.name} is now ${body.role === 'player' ? 'a hero' : 'a Guildmaster'} in ${guildName(+body.guild_id)}`); }); return true; }
@@ -924,13 +962,14 @@ async function bountyClick(t, d) {
 }
 async function bountyForm(f, d) {
   if (f.id === 'bountyform') {
-    await api('PUT', '/master/bounties/' + boardOf(G()).id, { ...d, active: !!d.active, access: Object.fromEntries([...f.querySelectorAll('[data-access]')].map(x => [x.dataset.access, x.checked])) }); toast('Board saved'); await load();
+    await api('PUT', '/master/bounties/' + boardOf(G()).id, { ...d, access: Object.fromEntries([...f.querySelectorAll('[data-access]')].map(x => [x.dataset.access, x.checked])) }); toast('Board saved'); await load();
   }
   if (f.id === 'guildform') {
-    const g = (await api('POST', '/admin/guilds', { name: d.guild })).id;
-    try { await api('POST', '/admin/players', { name: d.name, pin: d.pin, role: 'gm', guild_id: g }); toast(`${d.guild} is ready. Give ${d.name} their name and PIN.`); }
-    catch (err) { toast(`${d.guild} was started, but its Guildmaster was not added: ${err.message}. Add them under Players.`, true); }
-    viewG = g; ls.set('mmq-guild', g); await load();
+    if (!!d.name !== !!d.pin) throw new Error('Give the Guildmaster both a name and a PIN, or leave both empty');
+    const g = (await api('POST', '/admin/guilds', { name: d.guild, features: partsOf(f), quest_xp: d.quest_xp, quest_gold: d.quest_gold, ...(d.name ? { gm: { name: d.name, pin: d.pin } } : {}) })).id;
+    toast(`${d.guild} is ready. ${d.name ? `Give ${d.name} their name and PIN.` : 'Add its players next.'}`); setG(g); gtab = 'players'; f.reset(); await load(); scrollTo(0, 0);
+  }
+  if (f.id === 'guildset') { await api('PUT', '/admin/guilds/' + G(), { ...d, features: partsOf(f) }); toast('Guild saved'); await load();
   }
 }
 
@@ -940,15 +979,15 @@ function render() {
   if (!S) { app.innerHTML = '<div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div>'; return; }
   if (!S.me.class || picking) return renderPick();
   let v = (location.hash || '#' + homeTab()).slice(1);
-  if (!['quests', 'bounties', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || (v === 'guild' && !isMaster()) || (v === 'quests' && !hasQuests()) || (v === 'bounties' && !hasBoard())) v = homeTab();
-  const pending = S.quests.filter(q => q.status === 'submitted').length + S.reward_claims.filter(c => !c.delivered_at).length * (isAdmin() ? 1 : 0) + (isMaster() ? waitingIn(S.me.guild_id) : 0);
+  if (!['quests', 'bounties', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || !canOpen(v)) v = homeTab();
+  const pending = isMaster() ? S.guilds.filter(g => myJob(g.id)).reduce((n, g) => n + toReview(g.id), 0) + (isAdmin() ? S.reward_claims.filter(c => !c.delivered_at).length : 0) : 0;
   const rwReady = S.rewards.filter(rewardReady).length;
   const mineReady = S.quests.filter(q => claimableByMe(q) || (q.claimed_by === S.me.id && working(q))).length;
   const canAlert = 'Notification' in window && Notification.permission === 'default';
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#${homeTab()}">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${hasBoard() ? tab('bounties', 'Bounty Board') : ''}${tab('expedition', 'Expedition')}${tab('raid', 'Raid')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${hasBoard() ? tab('bounties', 'Bounty Board') : ''}${has('expedition') ? tab('expedition', 'Expedition') : ''}${has('raid') ? tab('raid', 'Raid') : ''}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${has('rewards') ? tab('rewards', 'Rewards', rwReady) : ''}${!has('shop') ? '' : `<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>`}${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <a class="me" id="mebar" href="#hero" title="Open your hero"></a>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest is posted, a new Bounty Board goes up or a raid opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
@@ -962,7 +1001,7 @@ function render() {
   if (fr) fr.onload = () => { try { const d = fr.contentDocument, fit = () => fr.style.height = Math.ceil(d.body.getBoundingClientRect().height) + 'px'; d.documentElement.style.overflow = 'hidden'; new ResizeObserver(fit).observe(d.body); fit(); } catch (e) {} };
 }
 const raidMine = () => raidOpen() && !S.raid.looted && S.raid.left > 0;   // open, and this hero may still join today
-const raidOpen = () => !!S?.raid && nowS() >= Date.parse(S.raid.opens_at) && nowS() < Date.parse(S.raid.ends_at);
+const raidOpen = () => !!S?.raid && has('raid') && nowS() >= Date.parse(S.raid.opens_at) && nowS() < Date.parse(S.raid.ends_at);
 function refreshTop() {
   const rt = document.querySelector('nav.tabs a[href="#raid"]'), up = raidMine();   // red ping while a raid you can still join is open
   if (rt && up !== rt.classList.contains('pinged')) { rt.classList.toggle('pinged', up); rt.innerHTML = 'Raid' + (up ? '<span class="ping" aria-hidden="true"></span>' : ''); if (up) rt.setAttribute('aria-label', 'Raid, open now'); else rt.removeAttribute('aria-label'); }
@@ -977,7 +1016,7 @@ function qStatus(q) {
   if (q.status === 'complete') return { mk: '✓', cls: 'd', label: 'Completed' + (who ? ' by ' + who.name : '') };
   if (q.locked) return { mk: '•', cls: 'l', label: 'Locked' };
   if (q.status === 'submitted') return { mk: '?', cls: 'g', label: 'Awaiting the Guildmaster' };
-  if (!q.claimed_by) return { mk: '!', cls: '', label: eligible(q) || isAdmin() ? 'Up for grabs' : 'Reserved for other heroes' };
+  if (!q.claimed_by) return { mk: '!', cls: '', label: eligible(q) || isMaster() ? 'Up for grabs' : 'Reserved for other heroes' };
   if (!mine) return { mk: '!', cls: 'g', label: `Claimed by ${who ? who.name : 'someone'} · ${dur(leftMs(q))}` };
   if (done >= n) return { mk: '?', cls: '', label: 'Ready to turn in · ' + dur(leftMs(q)) };
   return { mk: '!', cls: '', label: (q.status === 'rejected' ? 'Sent back' : `${done} / ${n} objectives`) + ' · ' + dur(leftMs(q)) };
@@ -991,23 +1030,24 @@ fetch('updates/updates.json', { cache: 'no-cache' }).then(r => r.json()).then(d 
 }).catch(() => {});
 const newsBar = () => !NEWS ? '<div id="newsbar"></div>' : ls.get('mmq-news', '') === NEWS.id ? '' : `<div class="news"><a href="${esc(NEWS.href)}" data-news>${esc(NEWS.t)}</a><span>${esc(NEWS.d)}</span><button class="link" type="button" data-newsx>Dismiss</button></div>`;
 function viewQuests() {
-  const me = S.me.id, adm = isAdmin(), on = q => q.active;
+  const me = S.me.id, adm = isMaster(), on = q => q.active;
+  const all = questsIn(G()), head = `<div class="qhead"><h1 class="h1">Quest Log</h1><a class="updl" href="updates/">Patch notes</a></div>`;
   const groups = [
-    ['Your quests', adm ? [] : S.quests.filter(q => on(q) && q.claimed_by === me && working(q))],
-    ['Up for grabs', S.quests.filter(q => on(q) && upForGrabs(q) && (adm || eligible(q)))],
-    [adm ? 'Claimed' : 'Claimed by others', S.quests.filter(q => on(q) && working(q) && (adm || q.claimed_by !== me))],
-    ['Awaiting the Guildmaster', S.quests.filter(q => on(q) && q.status === 'submitted')],
-    ['Locked', S.quests.filter(q => on(q) && q.locked && q.status !== 'complete' && !q.claimed_by)],
-    ['Reserved for other heroes', adm ? [] : S.quests.filter(q => on(q) && upForGrabs(q) && !eligible(q))],
-    ['Completed', S.quests.filter(q => on(q) && q.status === 'complete')],
-    ['Hidden (inactive)', adm ? S.quests.filter(q => !q.active) : []],
+    ['Your quests', adm ? [] : all.filter(q => on(q) && q.claimed_by === me && working(q))],
+    ['Up for grabs', all.filter(q => on(q) && upForGrabs(q) && (adm || eligible(q)))],
+    [adm ? 'Claimed' : 'Claimed by others', all.filter(q => on(q) && working(q) && (adm || q.claimed_by !== me))],
+    ['Awaiting the Guildmaster', all.filter(q => on(q) && q.status === 'submitted')],
+    ['Locked', all.filter(q => on(q) && q.locked && q.status !== 'complete' && !q.claimed_by)],
+    ['Reserved for other heroes', adm ? [] : all.filter(q => on(q) && upForGrabs(q) && !eligible(q))],
+    ['Completed', all.filter(q => on(q) && q.status === 'complete')],
+    ['Hidden (inactive)', adm ? all.filter(q => !q.active) : []],
   ].filter(g => g[1].length);
   const flat = groups.flatMap(g => g[1]);
-  if (!flat.length) return newsBar() + `<div class="qhead"><h1 class="h1">Quest Log</h1><a class="updl" href="updates/">Patch notes</a></div><p class="sub">No quests yet. ${adm ? 'Post the first one from the Guild Hall.' : 'The Guildmaster hasn’t posted any quests for you yet.'}</p>`;
+  if (!flat.length) return newsBar() + head + `${guildPick()}<p class="sub">${adm && !gHas(G(), 'quests') ? 'The Quest Log is off for this guild. Turn it on in the Guild Hall, under Guild settings.' : `No quests yet. ${adm ? 'Post the first one from the Guild Hall.' : 'The Guildmaster hasn’t posted any quests for you yet.'}`}</p>`;
   if (!flat.some(q => q.id === selQ)) selQ = flat[0].id;
   const list = groups.map(([t, qs]) => `<div class="qgrp"><h3>${esc(t)}</h3>${qs.map(q => { const s = qStatus(q);
     return `<button class="qi ${q.id === selQ ? 'on' : ''}" data-q="${q.id}" type="button"><span class="mk ${s.cls}">${s.mk}</span><span><span class="t">${esc(q.title)}</span><br><span class="s">${esc(s.label)}${q.elite ? ' · Elite' : ''}</span></span></button>`; }).join('')}</div>`).join('');
-  return newsBar() + `<div class="qhead"><h1 class="h1">Quest Log</h1><a class="updl" href="updates/">Patch notes</a></div><p class="sub">${adm ? 'See who has claimed what and how long they have left. Heroes claim quests; you approve the turn-ins.' : 'Claim a quest to make it yours. You have a set time to finish and turn it in, or it goes back on the board for someone else. XP lands when the Guildmaster approves it.'}</p>
+  return newsBar() + head + `<p class="sub">${adm ? 'See who has claimed what and how long they have left. Heroes claim quests; you approve the turn-ins.' : 'Claim a quest to make it yours. You have a set time to finish and turn it in, or it goes back on the board for someone else. XP lands when the Guildmaster approves it.'}</p>${guildPick()}
     <div class="log"><div class="qlist">${list}</div>${questDetail(S.quests.find(q => q.id === selQ))}</div>`;
 }
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // phones open claude.ai, which hands off to the Claude app when it's installed
@@ -1016,7 +1056,7 @@ const claudeQ = q => encodeURIComponent(claudeText(q).slice(0, 2800));   // Clau
 const claudeWeb = q => 'https://claude.ai/new?q=' + claudeQ(q);
 function questDetail(q) {
   const s = qStatus(q), me = S.me.id, n = q.objectives.length, done = q.checked.filter(Boolean).length;
-  const mine = q.claimed_by === me, adm = isAdmin();
+  const mine = q.claimed_by === me, adm = isMaster();
   const canWork = mine && working(q) && !q.locked && q.active;
   const pre = q.prereq_id && S.quests.find(x => x.id === q.prereq_id);
   const allowed = q.party.map(pById).filter(Boolean), who = pById(q.claimed_by);
@@ -1674,7 +1714,7 @@ function openBox(g, won) {
   document.body.appendChild(o); chestLoad(g.rarity).then(() => { c.classList.replace('wait', 'drop'); c.focus(); });
 }
 const vaultOpen = () => lvl(meP().xp) >= 10;          // gold spins, for good, from level 10
-const freeReady = () => !!S && !S.free_next;   // the free spin, every 8 hours
+const freeReady = () => !!S && has('shop') && !S.free_next;   // the free spin, every 8 hours
 function viewShop() { return viewCasino(); }
 function viewCasino() {
   const p = meP(), gear = myGear(), boxes = unopened(), eq = gear.filter(g => g.equipped), vault = vaultOpen(), free = freeReady();
@@ -1717,15 +1757,19 @@ function renderPick() {
 }
 
 function viewGuild() {
-  const pend = S.quests.filter(q => q.status === 'submitted');
-  const claimed = S.quests.filter(q => q.claimed_by && q.status !== 'complete');
+  const adm = isAdmin(), all = adm && hallAll, g = G(), qs = questsIn(g), on = k => gHas(g, k);
+  const pend = qs.filter(q => q.status === 'submitted');
+  const claimed = qs.filter(q => q.claimed_by && q.status !== 'complete');
   const owed = S.reward_claims.filter(c => !c.delivered_at);
-  const tabs = !isAdmin() ? [['bturn', 'Bounty turn-ins', waitingIn(G())], ['blist', 'Board settings'], ['players', 'Heroes']] : [['turnins', 'Quest turn-ins', pend.length], ['bturn', 'Bounty turn-ins', waitingIn(S.me.guild_id)], ['claims', 'Claims'], ['rewardsgh', 'Rewards', owed.length], ['quests', 'Quests'], ['blist', 'Bounty Board'], ['players', 'Players'], ['bonus', 'Bonus XP'], ['guilds', 'Guilds']];
+  const tabs = all ? [['guilds', 'Guilds'], ['rewardsgh', 'Reward claims', owed.length], ['bonus', 'Bonus XP']]
+    : [(on('quests') || pend.length) && ['turnins', 'Quest turn-ins', pend.length], (on('bounties') || waitingIn(g)) && ['bturn', 'Bounty turn-ins', waitingIn(g)], on('quests') && ['claims', 'Claims'], on('quests') && ['quests', 'Quests'],
+      on('bounties') && ['blist', 'Bounty Board'], ['players', 'Players'], adm && ['gset', 'Guild settings']].filter(Boolean);
   if (!tabs.some(t => t[0] === gtab)) gtab = tabs[0][0];
   let body = '';
-  if (gtab === 'bturn') body = guildPick() + guildTurnins();
-  if (gtab === 'blist') body = guildPick() + boardSettings();
+  if (gtab === 'bturn') body = guildTurnins();
+  if (gtab === 'blist') body = boardSettings();
   if (gtab === 'guilds') body = guildList();
+  if (gtab === 'gset') body = guildSettings();
   if (gtab === 'rewardsgh') {
     const rw = k => S.rewards.find(r => r.key === k) || { title: k, level: '?' };
     body = S.reward_claims.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Hero</th><th>Reward</th><th>Claimed</th><th>Status</th><th></th></tr></thead><tbody>${S.reward_claims.map(c => { const w = pById(c.player_id), r = rw(c.reward_key);
@@ -1735,8 +1779,8 @@ function viewGuild() {
       : '<p class="empty">No rewards claimed yet. Heroes unlock them at levels 10, 20 and 30.</p>';
   }
   if (gtab === 'claims') {
-    const open = S.quests.filter(q => upForGrabs(q));
-    const hist = S.events.filter(e => ['claim', 'drop', 'release', 'expired', 'extend', 'submit'].includes(e.kind));
+    const open = qs.filter(q => upForGrabs(q));
+    const hist = S.events.filter(e => e.guild_id === g && ['claim', 'drop', 'release', 'expired', 'extend', 'submit'].includes(e.kind));
     body = `<h2 style="font-size:22px;color:var(--gold2);margin-bottom:10px">Claimed right now</h2>
       ${claimed.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Claimed by</th><th>Claimed</th><th>Time left</th><th>Progress</th><th></th></tr></thead><tbody>${claimed.map(q => { const w = pById(q.claimed_by), dn = q.checked.filter(Boolean).length;
         return `<tr><td><b>${esc(q.title)}</b></td><td><span class="pm">${w ? por(w, 30) : ''}${esc(w?.name || 'unknown')}</span></td><td style="white-space:nowrap">${rel(q.claimed_at)}</td>
@@ -1752,40 +1796,43 @@ function viewGuild() {
        ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : '<p class="empty" style="padding:0">No note left.</p>'}
        <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-goq="${q.id}">Open quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
   if (gtab === 'quests') body = editQ !== null ? questEditor() : `<p><button class="btn" type="button" data-editq="new">Post a new quest</button></p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>XP</th><th></th></tr></thead><tbody>${S.quests.map(q => `<tr><td><b>${esc(q.title)}</b>${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${fmt(q.xp)}</td>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>Pays</th><th></th></tr></thead><tbody>${qs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
       <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
-  if (gtab === 'players') body = guildPick() + guildPlayers();
-  if (gtab === 'bonus') body = `<form class="form dark-in panel" id="bonusform"><label class="field"><span>Player</span><select name="player_id" id="bx-player" required><option value="">Choose a player</option>${S.players.filter(p => p.active).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</select></label>
+  if (gtab === 'players') body = guildPlayers();
+  if (gtab === 'bonus') body = `<form class="form dark-in panel" id="bonusform"><label class="field"><span>Player</span><select name="player_id" id="bx-player" required><option value="">Choose a player</option>${S.guilds.map(x => `<optgroup label="${esc(x.name)}">${S.players.filter(p => p.active && p.guild_id === x.id).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label class="field"><span>XP (negative to remove)</span><input type="number" name="amount" id="bx-amount" step="1" value="250"></label>
       <label class="field"><span>Gold</span><input type="number" name="gold" id="bx-gold" step="1" value="0"></label>
       <label class="field wide"><span>Reason (shows in the chronicle)</span><input type="text" name="reason" id="bx-reason" maxlength="200" placeholder="Closed a huge deal"></label>
       <div><button class="btn" type="submit">Award</button></div></form>`;
-  return `<h1 class="h1">Guild Hall</h1><p class="sub">${isAdmin() ? 'Approve turn-ins, watch who has claimed what, deliver rewards, post quests, and manage every guild and its daily board.' : 'Approve what your heroes bring in, run your daily board and manage your guild.'}</p>
+  return `<h1 class="h1">Guild Hall</h1><p class="sub">${all ? 'Every guild in one place. Start a guild, choose what it gets, and pick who runs it.' : adm ? `You’re managing ${esc(guildName(g))}. Pick another guild, or All guilds to start a new one.` : `Run ${esc(guildName(g))}: approve turn-ins, post quests and manage your players.`}</p>
+    ${adm ? `<nav class="gbar" aria-label="Guild"><button type="button" data-hall="all" ${all ? 'class="on" aria-current="true"' : ''}>All guilds${owed.length ? ` <span class="badge">${owed.length}</span>` : ''}</button>${S.guilds.map(x => `<button type="button" data-hall="${x.id}" ${!all && x.id === g ? 'class="on" aria-current="true"' : ''}>${esc(x.name)}${toReview(x.id) ? ` <span class="badge">${toReview(x.id)}</span>` : ''}</button>`).join('')}</nav>` : ''}
     <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
 }
 function questEditor() {
-  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: 1000, gold: 100, reward_title: '', reward_item: '', elite: false, prereq_id: null, sort: (S.quests.length + 1) * 10, active: true, party: [], claim_hours: 6 } : S.quests.find(x => x.id === editQ);
+  const adm = isAdmin(), gd = guildOf(G()), mates = questsIn(G());
+  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: gd.quest_xp, gold: gd.quest_gold, guild_id: gd.id, reward_title: '', reward_item: '', elite: false, prereq_id: null, sort: (mates.length + 1) * 10, active: true, party: [], claim_hours: 6 } : S.quests.find(x => x.id === editQ);
   if (!q) { editQ = null; return ''; }
   const f = (n, l, v, t = 'text', ex = '') => `<label class="field"><span>${l}</span><input type="${t}" name="${n}" id="qe-${n}" value="${esc(v)}" ${ex}></label>`;
   const ta = (n, l, v, wide = true, ex = '') => `<label class="field ${wide ? 'wide' : ''}"><span>${l}</span><textarea name="${n}" id="qe-${n}" ${ex}>${esc(v)}</textarea></label>`;
   return `<form class="form dark-in panel" id="questform">
-    <h2 class="wide" style="font-size:24px;color:var(--gold2)">${editQ === 'new' ? 'Post a new quest' : 'Edit quest'}</h2>
+    <h2 class="wide" style="font-size:24px;color:var(--gold2)">${editQ === 'new' ? 'Post a new quest' : 'Edit quest'}${adm && S.guilds.length > 1 ? ' for ' + esc(gd.name) : ''}</h2>
+    ${adm ? '' : `<p class="wide payline">This quest pays <b>${pay(q.xp, q.gold) || 'nothing'}</b>. Only an admin can change what quests pay.</p>`}
     ${f('title', 'Title', q.title, 'text', 'required maxlength="200"')}${f('giver', 'Quest giver', q.giver)}
-    ${f('xp', 'XP reward', q.xp, 'number', 'min="0" step="50"')}${f('claim_hours', 'Hours to finish once claimed', q.claim_hours, 'number', 'min="1" max="168"')}${f('gold', 'Gold reward', q.gold, 'number', 'min="0"')}
+    ${adm ? f('xp', 'XP reward', q.xp, 'number', 'min="0" step="any"') : ''}${f('claim_hours', 'Hours to finish once claimed', q.claim_hours, 'number', 'min="1" max="168"')}${adm ? f('gold', 'Gold reward', q.gold, 'number', 'min="0"') : ''}
     ${f('level', 'Quest level', q.level, 'number', 'min="1" max="99"')}${f('sort', 'Order in the log', q.sort, 'number')}
     ${ta('flavor', 'Story text', q.flavor)}
     ${ta('objectives', 'Objectives, one per line', q.objectives.join('\n'), true, 'required style="min-height:150px"')}
     ${ta('notes', 'Field notes (blank line between paragraphs)', q.notes)}
     ${ta('code', 'Code or snippet to copy (optional)', q.code)}
     ${f('link_url', 'Link (optional)', q.link_url, 'url', 'placeholder="https://"')}${f('link_label', 'Link text', q.link_label)}
-    ${f('reward_title', 'Title reward (optional)', q.reward_title)}${f('reward_item', 'Item reward (optional)', q.reward_item)}
-    <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${S.quests.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
-    <div class="field"><span>Options</span><label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, 200 gold)</label><label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
+    ${adm ? f('reward_title', 'Title reward (optional)', q.reward_title) + f('reward_item', 'Item reward (optional)', q.reward_item) : ''}
+    <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${mates.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
+    <div class="field"><span>Options</span>${adm ? `<label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, double gold)</label>` : ''}<label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
     ${(() => { const busy = q.status === 'submitted' || q.status === 'complete';
       return `<label class="field wide"><span>Assigned to ${busy ? '(turned in, put it back on the board to reassign)' : '(starts their timer, or leave it up for grabs)'}</span><select name="assign" id="qe-assign" ${busy ? 'disabled' : ''}>
-        <option value="">Nobody, up for grabs</option>${S.players.filter(p => p.active && p.role === 'player' && p.guild_id === (q.guild_id || 1)).map(p => `<option value="${p.id}" ${q.claimed_by === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`; })()}
+        <option value="">Nobody, up for grabs</option>${S.players.filter(p => p.active && p.role === 'player' && p.guild_id === q.guild_id).map(p => `<option value="${p.id}" ${q.claimed_by === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`; })()}
     <fieldset class="wide" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px"><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can)</legend>
-      <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active && p.guild_id === (q.guild_id || 1)).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
+      <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active && p.guild_id === q.guild_id).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
     <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? 'Post quest' : 'Save changes'}</button><button class="btn dark" type="button" data-editq="">Cancel</button>
       ${editQ !== 'new' ? '<span style="flex:1"></span><button class="btn red" type="button" data-delq>Delete quest</button>' : ''}</div></form>`;
 }
@@ -1821,18 +1868,18 @@ document.addEventListener('submit', async e => {
       TOKEN = r.token; ls.set('mmq-token', TOKEN); S = null; render(); await load(); return;
     }
     if (f.id === 'addplayer') { await api('POST', (isAdmin() ? '/admin' : '/master') + '/players', d); toast(`${d.name} joined the guild`); await load(); }
-    if (f.id === 'bountyform' || f.id === 'guildform') await bountyForm(f, d);
+    if (['bountyform', 'guildform', 'guildset'].includes(f.id)) await bountyForm(f, d);
     if (f.id === 'bonusform') { await api('POST', '/admin/bonus', d); toast('Reward granted'); chime(); await load(); }
     if (f.id === 'questform') {
       const fd = new FormData(f);
-      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null };
+      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null, guild_id: G() };
       const was = editQ === 'new' ? null : S.quests.find(x => x.id === editQ), to = fd.has('assign') ? fd.get('assign') : null;
       delete body.assign;
-      const id = editQ === 'new' ? (await api('POST', '/admin/quests', body)).id : (await api('PUT', '/admin/quests/' + editQ, body), editQ);
+      const id = editQ === 'new' ? (await api('POST', '/master/quests', body)).id : (await api('PUT', '/master/quests/' + editQ, body), editQ);
       let extra = '';
       if (to !== null && to !== (was?.claimed_by || '')) {
-        if (to) { await api('POST', `/admin/quests/${id}/assign`, { player_id: to }); extra = ` and assigned to ${pById(to)?.name || 'the hero'}`; }
-        else if (was?.claimed_by) { await api('POST', `/admin/quests/${id}/release`); extra = ' and put up for grabs'; }
+        if (to) { await api('POST', `/master/quests/${id}/assign`, { player_id: to }); extra = ` and assigned to ${pById(to)?.name || 'the hero'}`; }
+        else if (was?.claimed_by) { await api('POST', `/master/quests/${id}/release`); extra = ' and put up for grabs'; }
       }
       toast((editQ === 'new' ? 'Quest posted' : 'Quest saved') + extra); editQ = null; await load();
     }
@@ -1843,8 +1890,8 @@ document.addEventListener('submit', async e => {
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.id === 'gsel') { viewG = +t.value; ls.set('mmq-guild', viewG); t.blur(); render(); return; }
-  if (t.name === 'elite' && t.form?.id === 'questform') {   // regular quests pay 100 gold, elite ones 200; a custom amount is left alone
-    const g = t.form.elements.gold; if (g.value === (t.checked ? '100' : '200')) g.value = t.checked ? '200' : '100'; return;
+  if (t.name === 'elite' && t.form?.id === 'questform') {   // elite quests pay double the guild's usual gold (200 instead of 100); a custom amount is left alone
+    const g = t.form.elements.gold, base = guildOf(G()).quest_gold; if (+g.value === (t.checked ? base : base * 2)) g.value = t.checked ? base * 2 : base; return;
   }
   if (t.dataset.obj) {
     const [qid, i] = t.dataset.obj.split(':').map(Number), q = S.quests.find(x => x.id === qid);
@@ -1878,7 +1925,7 @@ document.addEventListener('click', async e => {
   if (d.drop) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = 'Click again to drop it (progress is lost)'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Drop quest'; } }, 3500); return; }
     try { await api('POST', `/quests/${d.drop}/drop`); toast('Quest dropped. It is back on the board.'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.release) { if (!t.dataset.armed) { t.dataset.armed = 1; t.textContent = 'Click again to free it'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Free it up'; } }, 3500); return; }
-    try { await api('POST', `/admin/quests/${d.release}/release`); toast('Quest freed. It is up for grabs.'); await load(); } catch (err) { toast(err.message, true); } return; }
+    try { await api('POST', `/master/quests/${d.release}/release`); toast('Quest freed. It is up for grabs.'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.learn) { const a = S.abilities.find(x => x.key === d.learn), C = CLASSES[a.class];
     modal(`<h2 style="font-size:28px;color:#4a2a0f">Learn ${esc(a.name)}?</h2><p>${esc(a.detail)}</p><p>This is your level ${a.tier} ${esc(C.n)} ability. The choice is permanent, so the other two at this tier stay locked for good.</p>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Keep thinking</button><button class="btn" type="submit">Learn it</button></div>`,
@@ -1888,12 +1935,12 @@ document.addEventListener('click', async e => {
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Not yet</button><button class="btn" type="submit">Claim it</button></div>`,
       async () => { await api('POST', `/rewards/${r.key}/claim`); overlay(`<h2>Reward claimed!</h2><p class="what">${esc(r.title)}</p><p style="color:#e0cca0">The Guildmaster has been notified and will set it up.</p><button class="btn" data-close>Huzzah</button>`, null, true); }); return; }
   if (d.deliver) { const [pid, key] = d.deliver.split('|'); try { await api('POST', '/admin/rewards/deliver', { player_id: pid, reward_key: key, undo: !!d.undo }); toast(d.undo ? 'Marked as not delivered' : 'Marked delivered'); await load(); } catch (err) { toast(err.message, true); } return; }
-  if (d.extend) { try { await api('POST', `/admin/quests/${d.extend}/extend`); toast('Timer reset'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.extend) { try { await api('POST', `/master/quests/${d.extend}/extend`); toast('Timer reset'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.q) { selQ = +d.q; render(); if (innerWidth < 900) document.querySelector('.qd')?.scrollIntoView({ behavior: 'smooth' }); return; }
   if (d.board) { boardMode = d.board; render(); return; }
   if (d.htab) { heroTab = d.htab; render(); document.querySelector(`[data-htab="${d.htab}"]`)?.focus(); return; }
   if (d.gtab) { gtab = d.gtab; editQ = null; render(); return; }
-  if (d.goq) { selQ = +d.goq; if (location.hash === '#quests' || !location.hash) render(); else location.hash = '#quests'; return; }
+  if (d.goq) { selQ = +d.goq; setG(S.quests.find(q => q.id === selQ)?.guild_id); if (location.hash === '#quests' || !location.hash) render(); else location.hash = '#quests'; return; }
   if (d.cls) { pickSel = d.cls; renderPick(); document.querySelector(`[data-cls="${d.cls}"]`)?.focus(); return; }
   if ('pick' in d) { picking = true; pickSel = S.me.class; render(); scrollTo(0, 0); return; }
   if ('pickcancel' in d) { picking = false; render(); return; }
@@ -1910,12 +1957,12 @@ document.addEventListener('click', async e => {
       ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : ''}
       <label class="field" style="margin-top:12px"><span>Message to the hero (optional)</span><textarea name="feedback" id="rv-feedback" maxlength="2000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Later</button><button class="btn red" type="submit" value="reject">Send back</button><button class="btn" type="submit" value="approve">Approve and pay out</button></div>`,
-      async (fd, which) => { await api('POST', `/admin/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the hero'); }); return; }
-  if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; gtab = 'quests';
+      async (fd, which) => { await api('POST', `/master/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the hero'); }); return; }
+  if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; gtab = 'quests'; setG(S.quests.find(q => q.id === editQ)?.guild_id || G());
     if (location.hash !== '#guild') { location.hash = '#guild'; return; } render(); scrollTo(0, 0); return; }
-  if ('delq' in d) { if (t.dataset.armed) { try { await api('DELETE', '/admin/quests/' + editQ); editQ = null; toast('Quest deleted'); await load(); } catch (err) { toast(err.message, true); } }
+  if ('delq' in d) { if (t.dataset.armed) { try { await api('DELETE', '/master/quests/' + editQ); editQ = null; toast('Quest deleted'); await load(); } catch (err) { toast(err.message, true); } }
     else { t.dataset.armed = 1; t.textContent = 'Click again to delete for good'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Delete quest'; } }, 3500); } return; }
-  if (d.reopen) { try { await api('POST', `/admin/quests/${d.reopen}/reopen`); toast('Quest is back on the board'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.reopen) { try { await api('POST', `/master/quests/${d.reopen}/reopen`); toast('Quest is back on the board'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.setpin) { const p = pById(d.setpin);
     modal(`<h2 style="font-size:26px;color:#4a2a0f">New PIN for ${esc(p.name)}</h2><p>They will be signed out everywhere and need the new PIN.</p>
       <label class="field"><span>PIN (${p.role !== 'player' ? '6' : '4'} to 12 digits)</span><input type="text" name="pin" id="sp-pin" inputmode="numeric" pattern="[0-9]{4,12}" required autocomplete="off"></label>

@@ -12,7 +12,8 @@ create or replace function quest.raid_hero(pid uuid) returns jsonb language sql 
 $f$;
 
 create or replace function quest.raid_auth(p_token text) returns jsonb language sql stable as $f$
-  select jsonb_build_object('hero', quest.raid_hero(se.player_id), 'window', quest.raid_window(), 'now', now(),
+  select jsonb_build_object('hero', (select quest.raid_hero(p.id) from quest.players p where p.id = se.player_id and (p.role = 'admin' or quest.has(p.guild_id, 'raid'))),   -- nobody, if their guild has no Raid
+                            'window', quest.raid_window(), 'now', now(),
                             -- a fight that outlives the window can be rejoined, but only by the heroes who are in it
                             'running', (select until > now() from quest.raid_lease where id = 1)
                                        and exists (select 1 from quest.raid_tries t where t.player_id = se.player_id and t.created_at > now() - interval '20 minutes'))
