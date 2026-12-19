@@ -11,7 +11,8 @@
       "Guildmasters can pick which heroes get the Bounty Board."
     ],
     "changed": [
-      "The Bounty Board is now just for sets. It replaces the bounties a Guildmaster used to write one by one."
+      "The Bounty Board is now just for sets. It replaces the bounties a Guildmaster used to write one by one.",
+      "Click your character in the top right to go to your Hero screen."
     ]
   },
   {
