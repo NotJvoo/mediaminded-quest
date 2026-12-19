@@ -688,16 +688,22 @@ function celebrate(prev) {
   const up = L > (seen.l || 1);
   if (!fresh.length && !up && !pays.length && !wins.length) return;
   keep();
+  if (pays.length) { const say = pays.find(t => t.feedback); alertNote(pays.length > 1 ? pays.length + ' bounties paid' : 'Bounty paid', `+${pay(pays.reduce((a, t) => a + t.xp, 0), pays.reduce((a, t) => a + t.gold, 0))} for ${pays.length > 1 ? 'what you turned in' : pays[0].target}.${say ? ` “${say.feedback}”` : ''}`, null, hasBoard() ? 'bounties' : null); }
   const show = (i) => {
     if (i < fresh.length) return overlay(questDoneHtml(fresh[i]), () => show(i + 1), true);
-    if (i === fresh.length && pays.length) return overlay(bountyPaidHtml(pays), () => show(i + 1), true);
-    if (i <= fresh.length + 1 && wins.length) return overlay(bonusHtml(wins.shift()), () => show(i), true);
+    if (wins.length) return overlay(bonusHtml(wins.shift()), () => show(i), true);
     const nr = S.rewards.filter(r => r.level > (seen.l || 1) && r.level <= L && !myClaim(r));
     const nt = me.class ? tiersOf(me.class).filter(t => t > (seen.l || 1) && t <= L) : [];
     if (nt.length) nr.unshift({ icon: '★', title: 'a new ' + (CLASSES[me.class]?.n || '') + ' ability (choose it on the Hero page)', key: '_ab' });
     if (up) overlay(`<div class="lvlring">${L}</div><h2>Level up!</h2><p class="what">You reached level ${L}</p><p style="color:#e0cca0">${esc(CLASSES[me.class]?.n || 'Hero')} ${esc(me.name)} grows stronger.</p>${nr.length ? `<div class="gains">${nr.map(r => `<div class="item"><div class="ico co">${esc(r.icon)}</div><span>${r.key === '_ab' ? 'Unlocked' : 'Reward unlocked'}: ${esc(r.title)}</span></div>`).join('')}</div><a class="btn" href="${nr[0].key === '_ab' ? '#hero' : '#rewards'}" data-close>${nr[0].key === '_ab' ? 'Choose ability' : 'See rewards'}</a>` : '<button class="btn" data-close>Onward</button>'}`, null, true);
   };
   show(0);
+}
+// the poster looks untouched again after this, so the alert says which one it was and why
+const told = new Set();
+function sentBack(e) {
+  const at = Date.parse(e.created_at), x = S.turnins.find(t => t.player_id === S.me.id && t.status === 'rejected' && !told.has(t.id) && Math.abs(Date.parse(t.reviewed_at) - at) < 1000); if (x) told.add(x.id);
+  alertNote('Not the right one', (x ? `${x.target} was sent back${x.feedback ? `: “${x.feedback}”` : '.'}` : 'One of your bounties was sent back.') + (hasBoard() && (!x || x.board_day === S.board.day) ? ` ${x ? foeOf(x).name + ' is' : 'The poster is'} up for grabs again.` : ''), null, hasBoard() ? 'bounties' : null);
 }
 // Pop-up alerts: a quest coming back up for grabs (or, for the Guildmaster, claims and turn-ins).
 function notify() {
@@ -709,13 +715,13 @@ function notify() {
     for (const e of fresh) {
       const q = S.quests.find(x => x.id === e.quest_id);
       if (isMaster()) {
-        if (e.kind === 'b_reject' && e.player_id === S.me.id) alertNote('Not the right one', 'One of your bounties was sent back. The board says why, and the poster is up again.', null, 'bounties');
+        if (e.kind === 'b_reject' && e.player_id === S.me.id) sentBack(e);
         if (e === subs[0]) alertNote(subs.length > 1 ? subs.length + ' bounties turned in' : 'Bounty turned in', subs.length > 1 ? 'They’re waiting in the Guild Hall.' : e.text + '.', null, 'guild');
         if (e.kind === 'b_bonus' && e.player_id !== S.me.id && myJob(e.guild_id)) alertNote('Daily bonus won', e.text + '.', null, 'bounties');
         if (['claim', 'submit', 'expired', 'drop'].includes(e.kind) && myJob(e.guild_id) || e.kind === 'reward') alertNote({ claim: 'Quest claimed', submit: 'Quest turned in', expired: 'Claim ran out', drop: 'Quest dropped', reward: 'Reward claimed' }[e.kind], e.text + (e.kind === 'reward' && isAdmin() ? ' Mark it delivered in the Guild Hall once it is set up.' : ''), q);
       } else if (['expired', 'drop', 'release', 'unlock', 'new'].includes(e.kind) && q && claimableByMe(q)) {
         alertNote(e.kind === 'new' ? 'New quest posted' : 'Quest available!', q.title + (e.kind === 'expired' && e.player_id === S.me.id ? ': your claim ran out, so it went back on the board.' : ' is up for grabs. Claim it before someone else does.'), q);
-      } else if (e.kind === 'b_reject' && e.player_id === S.me.id) { alertNote('Not the right one', hasBoard() ? 'One of your bounties was sent back. The board says why, and the poster is up again.' : 'One of your bounties was sent back.', null, hasBoard() ? 'bounties' : null);
+      } else if (e.kind === 'b_reject' && e.player_id === S.me.id) { sentBack(e);
       } else if (e.kind === 'expired' && e.player_id === S.me.id) {
         alertNote('Your claim ran out', (q ? q.title : 'A quest') + ' went back on the board.', q);
       } else if (['reject', 'extend', 'release', 'delivered', 'assign', 'update'].includes(e.kind) && e.player_id === S.me.id) {
@@ -767,7 +773,7 @@ function overlay(html, after, party) {
   o.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   document.body.appendChild(o); o.querySelector('button')?.focus();
 }
-function modal(html, onSubmit, fromTop) {   // fromTop: start at the story instead of jumping to the first field
+function modal(html, onSubmit, fromTop) {   // fromTop: start at the story instead of jumping to the first field. onSubmit can return what to show next
   ovOpen = true;
   const o = document.createElement('div'); o.className = 'ov modal'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true');
   o.innerHTML = `<form class="box parch">${html}</form>`;
@@ -775,7 +781,7 @@ function modal(html, onSubmit, fromTop) {   // fromTop: start at the story inste
   o.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === o) { e.preventDefault(); close(); } });
   o.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
   o.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); const b = e.submitter; if (b) b.disabled = true;
-    try { await onSubmit(new FormData(e.target), b?.value); close(); await load(); } catch (err) { toast(err.message, true); if (b) b.disabled = false; } });
+    try { const next = await onSubmit(new FormData(e.target), b?.value); close(); if (typeof next === 'function') next(); await load(); } catch (err) { toast(err.message, true); if (b) b.disabled = false; } });
   document.body.appendChild(o); const box = o.firstChild; box.tabIndex = -1; (fromTop ? box : o.querySelector('textarea,input,button'))?.focus();
 }
 function signOut() { if (TOKEN) fetch(API + '/logout', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN } }).catch(() => {}); TOKEN = ''; ls.set('mmq-token', ''); S = null; render(); }
@@ -849,13 +855,13 @@ function huntBar(b, pid, small) {
   return `<div class="hunt ${won ? 'won' : ''}"><div class="hmid"><div class="htop"><b>${done} of ${b.goal} paid today</b><span>${wait ? `${wait} waiting for approval` : ''}</span></div>${bar}
     <p>${won ? `You won today’s bonus: ${prize}. Every one you bring in still pays.` : !prize ? '' : left > 0 ? `${left === b.goal ? `Bring in ${b.goal} before the board resets and win` : `${left} more paid from today’s board wins`} <b>${prize}</b> on top.` : `Bonus: ${prize}`}</p></div>${prize ? '<div class="hchest" aria-hidden="true"></div>' : ''}</div>`;
 }
-// paid: a large X painted over the poster and a dagger through the middle
+// turned in or paid: a large X painted over the poster and a dagger through the middle. Sent back: the poster is open again, like it never happened
 const SLAIN = '<span class="slain" aria-hidden="true"><i></i><i></i><img src="bounty/knife.webp" alt="" width="420" height="420"></span>';
 function poster(b, f, slot, mine) {
-  const ts = onSlot(slot), t = ts.find(x => x.status !== 'rejected') || ts[0], st = mine && t ? t.status : '', tag = mine ? 'button' : 'div';
-  return `<${tag} class="wp ${st === 'approved' ? 'shut' : ''}" ${tag === 'button' ? `type="button" data-bounty="${slot}" aria-label="${esc(`${f.name}. ${bPay(b)}${st ? '. ' + STT[st] : ''}`)}"` : ''}>
+  const ts = onSlot(slot), t = ts.find(x => x.status !== 'rejected'), st = mine && t ? t.status : '', tag = mine ? 'button' : 'div';
+  return `<${tag} class="wp ${st ? 'shut' : ''}" ${tag === 'button' ? `type="button" data-bounty="${slot}" aria-label="${esc(`${f.name}. ${bPay(b)}${st ? '. ' + STT[st] : ''}`)}"` : ''}>
     <span class="wpi"><em>Wanted</em><span class="pic">${foeSpr(f, 92, 150)}</span><b>${esc(f.name)}</b><span class="pay">${bPay(b)}</span></span>
-    ${st === 'approved' ? SLAIN + '<span class="mine approved">Paid</span>' : st ? `<span class="mine ${st}">${st === 'pending' ? 'Waiting' : 'Sent back'}</span>` : ''}</${tag}>`;
+    ${st ? `${SLAIN}<span class="mine ${st}">${st === 'pending' ? 'Waiting' : 'Paid'}</span>` : ''}</${tag}>`;
 }
 function viewBounties() {
   const g = G(), b = boardOf(g), m = isMaster(), mine = !!b && isHunter() && b.id === myBoard()?.id, w = waitingIn(g), up = b && gHas(g, 'bounties'), foes = up ? targetsOf(S.board.day, bSeed(b)).slice(0, b.posters) : [];
@@ -878,15 +884,12 @@ function openBounty(slot) {
       <label class="field"><span>Link to the proof <small>(optional)</small></span><input type="url" name="link_url" id="bt-link" maxlength="1000" placeholder="https://"></label>
       <label class="field"><span>Anything the ${boss} should know <small>(optional)</small></span><textarea name="note" id="bt-note" maxlength="2000"></textarea></label>` : ''}
     <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>${can ? 'Not yet' : 'Close'}</button>${can ? '<button class="btn" type="submit">Turn it in</button>' : ''}</div>`,
-    async fd => { await api('POST', `/bounties/${b.id}/turnin`, { ...Object.fromEntries(fd), slot, day }); chime(); toast(`Turned in. You get paid once the ${boss} approves it.`); }, true);
+    async fd => { await api('POST', `/bounties/${b.id}/turnin`, { ...Object.fromEntries(fd), slot, day }); return () => overlay(bountyInHtml(f, b, fd.get('target'), boss), null, true); }, true);
 }
-// the pop-up when the Guildmaster says "that's the one": the X is slashed on and the dagger goes in
-function bountyPaidHtml(ts) {
-  const f = foeOf(ts[0]), xp = ts.reduce((a, t) => a + t.xp, 0), gold = ts.reduce((a, t) => a + t.gold, 0), say = ts.find(t => t.feedback);
-  return `<h2>${ts.length > 1 ? ts.length + ' bounties paid!' : 'Bounty paid!'}</h2><p class="what">${ts.length > 1 ? 'The Guildmaster approved them all' : 'That’s the one: ' + esc(ts[0].target)}</p>
+// the pop-up when someone turns one in: the X is slashed on and the dagger goes in. The pay comes later, if it's approved.
+const bountyInHtml = (f, b, target, boss) => `<h2>Got them!</h2><p class="what">${esc(target)}</p>
     <div class="wp paidp"><span class="wpi"><em>Wanted</em><span class="pic">${foeSpr(f, 92, 150)}</span><b>${esc(f.name)}</b></span>${SLAIN}</div>
-    ${gains(xp, gold)}${say ? `<p style="color:#e0cca0;font-style:italic">The Guildmaster says: “${esc(say.feedback)}”</p>` : ''}<button class="btn" data-close>Take the money</button>`;
-}
+    <p style="color:#e0cca0;margin:0 0 18px">You get <b>${bPay(b)}</b> once the ${boss} approves it.</p><button class="btn" data-close>Back to the board</button>`;
 const gains = (xp, gold) => `<div class="gains">${xp ? `<div class="item"><div class="ico xp">XP</div><span>+${fmt(xp)} experience</span></div>` : ''}${gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(gold)} gold</span></div>` : ''}</div>`;
 const bonusHtml = x => `<div class="bchest" aria-hidden="true"></div><h2>Daily bonus!</h2><p class="what">You cleared the hunt${x.board_day === S.board.day ? ' today' : ` on ${new Date(x.board_day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })}`}</p>${gains(x.xp, x.gold)}<button class="btn" data-close>Take the loot</button>`;
 

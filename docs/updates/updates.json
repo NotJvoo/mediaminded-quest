@@ -10,7 +10,7 @@
       "Admins can pick what each player gets. Someone can have just the Bounty Board while the rest of their guild has quests, the Shop and the Raid too.",
       "A guild can have more than one Bounty Board. Admins can give some heroes their own board, with different work, pay and monsters.",
       "Guildmasters can hunt bounties too, and show up on the leaderboard when they do. An admin approves what they bring in.",
-      "When a bounty is paid, the poster gets a large X and a dagger through it.",
+      "When you turn in a bounty, its poster gets a large X and a dagger through it. If it's sent back, the poster goes back to normal and you can try it again.",
       "Admins can rename players, themselves included, under Players in the Guild Hall."
     ],
     "changed": [
