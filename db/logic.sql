@@ -106,11 +106,12 @@ with xp as (
   from quest.xp_log x left join quest.quests k on k.id = x.quest_id
   group by x.player_id)
 select jsonb_build_object(
-  'me', quest.pub(me),
+  'me', quest.pub(me) || jsonb_build_object('board', me.board),
   'players', coalesce((
      select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class,
               'title', coalesce(p.title,''), 'active', p.active,
               'guild_id', p.guild_id,
+              'board', case when me.role in ('admin', 'gm') then p.board end,
               'last_seen', case when me.role in ('admin', 'gm') then p.last_seen end,
               'xp', coalesce(x.xp,0), 'gold', coalesce(x.gold,0), 'week', coalesce(x.week,0),
               'quests', coalesce(x.quests,0), 'elites', coalesce(x.elites,0),
@@ -119,11 +120,11 @@ select jsonb_build_object(
      where (p.active or me.role in ('admin', 'gm')) and (me.role = 'admin' or p.guild_id = me.guild_id)), '[]'::jsonb),
   'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'name', gu.name) order by gu.id) from quest.guilds gu
              where me.role = 'admin' or gu.id = me.guild_id),
-  -- a guild sees its own board; what was turned in is only for the hero who brought it and the Guildmasters.
+  -- a guild sees its own board, except heroes whose access is switched off; what was turned in is only for the hero who brought it and the Guildmasters.
   -- dups: for a Guildmaster, who else turned in the same one (by name or link), at any time
   'board', jsonb_build_object('day', quest.board_day(), 'ends_at', quest.board_ends()),
   'bounties', coalesce((select jsonb_agg(to_jsonb(bo) order by bo.guild_id) from quest.bounties bo
-                        where (me.role = 'admin' or bo.guild_id = me.guild_id) and (bo.active or me.role in ('admin', 'gm'))), '[]'::jsonb),
+                        where (me.role = 'admin' or bo.guild_id = me.guild_id) and ((bo.active and me.board) or me.role in ('admin', 'gm'))), '[]'::jsonb),
   'turnins', coalesce((
      select jsonb_agg(to_jsonb(z) || case when me.role in ('admin', 'gm') and z.status = 'pending' then jsonb_build_object('dups', coalesce((
               select jsonb_agg(jsonb_build_object('name', dp.name, 'status', d.status, 'submitted_at', d.submitted_at) order by d.submitted_at)
@@ -471,6 +472,7 @@ begin
   m := regexp_match(p_path, '^/bounties/(\d{1,9})/turnin$');
   if p_method = 'POST' and m is not null then
     if me.role <> 'player' then raise exception '[400] Guildmasters pay bounties out; heroes collect them'; end if;
+    if not me.board then raise exception '[403] The Bounty Board isn''t open to you. Ask your Guildmaster'; end if;
     select * into bo from quest.bounties where id = m[1]::int and guild_id = me.guild_id and active for update;
     if bo.id is null then raise exception '[404] The board is down right now'; end if;
     v_day := quest.board_day();
@@ -519,6 +521,11 @@ begin
       update quest.bounties set title = left(trim(b->>'title'), 120), proof = left(trim(coalesce(b->>'proof', '')), 1000), xp = v_amt, gold = v_gold, posters = n, goal = i,
         bonus_xp = quest.toint(b->>'bonus_xp', 0, 10000, bo.bonus_xp), bonus_gold = quest.toint(b->>'bonus_gold', 0, 10000, bo.bonus_gold),
         active = coalesce((b->>'active')::boolean, true) where id = bo.id;
+      -- who gets the board: {"<hero id>": true or false}; anyone not listed stays as they were
+      if jsonb_typeof(b->'access') = 'object' then
+        update quest.players pl set board = (x.value = 'true') from jsonb_each_text(b->'access') x
+         where pl.id::text = x.key and pl.guild_id = bo.guild_id and pl.role = 'player' and x.value in ('true', 'false');
+      end if;
       return jsonb_build_object('ok', true, 'id', bo.id);
     end if;
 

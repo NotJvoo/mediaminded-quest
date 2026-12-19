@@ -365,3 +365,6 @@ create table if not exists quest.board_bonuses (
 insert into quest.bounties(guild_id, title, proof)
   select g.id, 'A confirmed set', 'The customer''s name, and a link to the set once it''s confirmed.' from quest.guilds g
    where not exists (select 1 from quest.bounties bo where bo.guild_id = g.id);
+
+-- Who in a guild gets its Bounty Board. Picked in the board's settings; new heroes start with it on.
+alter table quest.players add column if not exists board boolean not null default true;

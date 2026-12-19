@@ -7,7 +7,8 @@
       "You get your own board of 20 wanted posters a day. Each one takes a confirmed set.",
       "A progress bar fills as your sets get paid. Reach 10 in a day and the chest opens: 2,000 XP and 500 gold on top.",
       "Every morning at 7:30 Eastern the board is swept clean and new monsters go up.",
-      "Guildmasters see how close each hero is to 10, and can change the pay, the bonus and the number of posters."
+      "Guildmasters see how close each hero is to 10, and can change the pay, the bonus and the number of posters.",
+      "Guildmasters can pick which heroes get the Bounty Board."
     ],
     "changed": [
       "The Bounty Board is now just for sets. It replaces the bounties a Guildmaster used to write one by one."

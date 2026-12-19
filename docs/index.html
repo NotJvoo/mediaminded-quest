@@ -196,7 +196,8 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
 .form .wide{grid-column:1/-1}
 .chk{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
-.chk input{width:22px;height:22px;accent-color:var(--gold)}
+.chk input{width:22px;height:22px;flex:none;accent-color:var(--gold)}
+.who{margin:0;padding:12px 18px 14px;border:1px solid #806240;border-radius:8px}.who legend{padding:0 8px;font:700 18px Cinzel,serif;color:var(--gold2)}.who p{margin:0 0 10px;color:#e0cca0}.whoall{display:flex;gap:10px;margin-bottom:6px}.wholist{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 16px}.wholist span{min-width:0;overflow-wrap:anywhere}
 .tbl{width:100%;border-collapse:collapse;font-size:15px}
 .tbl th{text-align:left;font-size:13px;color:#cdb68a;padding:6px 8px;border-bottom:1px solid #5c4027}
 .tbl td{padding:8px;border-bottom:1px solid #ffffff12;vertical-align:middle}
@@ -702,7 +703,7 @@ function notify() {
         if (['claim', 'submit', 'expired', 'drop', 'reward'].includes(e.kind)) alertNote({ claim: 'Quest claimed', submit: 'Quest turned in', expired: 'Claim ran out', drop: 'Quest dropped', reward: 'Reward claimed' }[e.kind], e.text + (e.kind === 'reward' ? ' Mark it delivered in the Guild Hall once it is set up.' : ''), q);
       } else if (['expired', 'drop', 'release', 'unlock', 'new'].includes(e.kind) && q && claimableByMe(q)) {
         alertNote(e.kind === 'new' ? 'New quest posted' : 'Quest available!', q.title + (e.kind === 'expired' && e.player_id === S.me.id ? ': your claim ran out, so it went back on the board.' : ' is up for grabs. Claim it before someone else does.'), q);
-      } else if (e.kind === 'b_reject' && e.player_id === S.me.id) { alertNote('Not the right one', 'One of your bounties was sent back. The board says why, and the poster is up again.', null, 'bounties');
+      } else if (e.kind === 'b_reject' && e.player_id === S.me.id) { alertNote('Not the right one', hasBoard() ? 'One of your bounties was sent back. The board says why, and the poster is up again.' : 'One of your bounties was sent back.', null, hasBoard() ? 'bounties' : null);
       } else if (e.kind === 'expired' && e.player_id === S.me.id) {
         alertNote('Your claim ran out', (q ? q.title : 'A quest') + ' went back on the board.', q);
       } else if (['reject', 'extend', 'release', 'delivered', 'assign', 'update'].includes(e.kind) && e.player_id === S.me.id) {
@@ -773,7 +774,7 @@ const isMaster = () => !!S && S.me.role !== 'player', isHero = () => !!S && S.me
 let viewG = ls.get('mmq-guild', 0);
 const G = () => isAdmin() && S.guilds.some(g => g.id === viewG) ? viewG : S.me.guild_id;
 const guildName = id => (S.guilds.find(g => g.id === id) || {}).name || 'the guild';
-const hasQuests = () => isAdmin() || S.me.guild_id === 1 || S.quests.length > 0, homeTab = () => hasQuests() ? 'quests' : 'bounties';
+const hasQuests = () => isAdmin() || S.me.guild_id === 1 || S.quests.length > 0, hasBoard = () => isMaster() || S.me.board, homeTab = () => hasQuests() ? 'quests' : hasBoard() ? 'bounties' : 'expedition';
 const waitingIn = g => S.turnins.filter(t => t.status === 'pending' && t.guild_id === g).length;
 const guildPick = () => isAdmin() && S.guilds.length > 1 ? `<div class="gsel"><label for="gsel">Guild</label><select id="gsel">${S.guilds.map(g => `<option value="${g.id}" ${g.id === G() ? 'selected' : ''}>${esc(g.name)}${waitingIn(g.id) ? ` (${waitingIn(g.id)} waiting)` : ''}</option>`).join('')}</select></div>` : '';
 
@@ -827,12 +828,12 @@ function poster(b, f, slot) {
 function viewBounties() {
   const g = G(), b = boardOf(g), m = isMaster(), w = waitingIn(g), up = b && b.active, foes = up ? targetsOf(S.board.day, g).slice(0, b.posters) : [];
   const old = isHero() ? S.turnins.filter(t => t.board_day !== S.board.day && (t.status === 'pending' || (t.status === 'rejected' && Date.parse(t.reviewed_at) > nowS() - 3 * 86400000))).slice(0, 10) : [];
-  const crew = m ? S.players.filter(p => p.role === 'player' && p.active && p.guild_id === g).map(p => ({ p, n: cnt(onDay(p.id), 'approved') })).sort((x, y) => y.n - x.n) : [];
+  const crew = m ? S.players.filter(p => p.role === 'player' && p.active && p.guild_id === g && (p.board || onDay(p.id).length)).map(p => ({ p, n: cnt(onDay(p.id), 'approved') })).sort((x, y) => y.n - x.n) : [];
   return (homeTab() === 'bounties' ? newsBar() : '') + `<section class="bbw"><div class="bbd"><div class="bbmid"></div><img class="bbtop" src="bounty/head.webp" alt="" width="2070" height="864"><img class="bbft" src="bounty/foot.webp" alt="" width="2070" height="570">
     <div class="bbin"><h1 class="vh">Bounty Board</h1><p class="bbname">${esc(guildName(g))}</p>
       <p class="bbsay">${!up ? (m ? 'The board is down. Put it back up in the board settings.' : 'The board is down right now. Check back later.') : `${m ? 'Heroes bring in' : 'Bring in'} <b class="want">${esc(b.title.charAt(0).toLowerCase() + b.title.slice(1))}</b> ${m ? 'to claim a poster' : 'and claim any poster you like'}. ${nextBoard()}.`}</p>
       ${m ? `<div class="bbacts">${guildPick()}${w ? `<button class="btn" type="button" data-gobt>Review ${w} turn-in${w === 1 ? '' : 's'}</button>` : ''}<button class="btn dark" type="button" data-gobs>Board settings</button></div>` : ''}
-      ${up && isHero() ? huntBar(b, S.me.id) : ''}${up && m ? `<div class="crew"><h2>Today’s hunt</h2>${crew.map(({ p, n }) => `<div><b>${esc(p.name)}</b>${huntBar(b, p.id, true)}<span>${n} of ${b.goal}${bonusWon(p.id) ? ', bonus won' : ''}</span></div>`).join('') || '<p>No heroes in this guild yet. Add them in the Guild Hall.</p>'}</div>` : ''}
+      ${up && isHero() ? huntBar(b, S.me.id) : ''}${up && m ? `<div class="crew"><h2>Today’s hunt</h2>${crew.map(({ p, n }) => `<div><b>${esc(p.name)}</b>${huntBar(b, p.id, true)}<span>${n} of ${b.goal}${bonusWon(p.id) ? ', bonus won' : ''}</span></div>`).join('') || '<p>Nobody has this board yet. Pick who gets it in the board settings.</p>'}</div>` : ''}
       <div class="bbgrid">${foes.map((f, i) => poster(b, f, i + 1)).join('')}</div></div></div></section>${old.length ? `<section class="parch" style="padding:18px 22px;margin-top:22px"><h2 style="font-size:22px;color:#4a2a0f;margin-bottom:10px">From earlier boards</h2>${turninList(old)}</section>` : ''}`;
 }
 const turninList = ts => `<ul class="tins">${ts.map(t => `<li><span><b>${esc(t.target)}</b> · ${rel(t.submitted_at)}</span><span><span class="stt ${t.status}">${STT[t.status]}</span>${t.status === 'pending' ? ` <button class="link" style="color:#7b2c10" type="button" data-takeback="${t.id}">Take it back</button>` : ''}</span>${t.feedback && t.status !== 'pending' ? `<q>${esc(t.feedback)}</q>` : ''}</li>`).join('')}</ul>`;
@@ -870,13 +871,17 @@ function guildTurnins() {
 function boardSettings() {
   const b = boardOf(G()); if (!b) return '<p class="empty">This guild has no board yet.</p>';
   const num = (k, label, lo, hi) => `<label class="field"><span>${label}</span><input type="number" name="${k}" id="be-${k}" min="${lo}" max="${hi}" required value="${b[k]}"></label>`;
+  const heroes = S.players.filter(p => p.role === 'player' && p.active && p.guild_id === G()).sort((x, y) => x.name.localeCompare(y.name));
   return `<form class="form dark-in panel" id="bountyform"><h2 class="wide" style="font-size:24px;color:var(--gold2)">Daily board for ${esc(guildName(G()))}</h2>
     <p class="wide" style="margin:0;color:#e0cca0">Every hero gets their own posters. They’re swept away at 7:30 every morning (Eastern) and new monsters go up. Changes here show up right away, and what’s already turned in keeps the pay it had.</p>
     <label class="field wide"><span>What heroes bring in</span><input type="text" name="title" id="be-title" maxlength="120" required value="${esc(b.title)}" autocomplete="off"></label>
     <label class="field wide"><span>What counts as proof</span><textarea name="proof" id="be-proof" maxlength="1000">${esc(b.proof)}</textarea></label>
     ${num('xp', 'XP for each', 0, 10000)}${num('gold', 'Gold for each', 0, 10000)}${num('posters', 'Posters a day', 1, 40)}
     ${num('goal', 'Paid in a day to win the bonus', 1, 40)}${num('bonus_xp', 'Bonus XP', 0, 10000)}${num('bonus_gold', 'Bonus gold', 0, 10000)}
-    <label class="chk wide"><input type="checkbox" name="active" ${b.active ? 'checked' : ''}> The board is up, where heroes can see it</label>
+    <label class="chk wide"><input type="checkbox" name="active" ${b.active ? 'checked' : ''}> The board is up</label>
+    <fieldset class="wide who"><legend>Who gets this board</legend><p>Anyone you leave unchecked won’t see the Bounty Board at all. What they already turned in can still be paid. New heroes start with it on.</p>
+      ${heroes.length > 1 ? '<div class="whoall"><button class="btn sm dark" type="button" data-who="1">Everyone</button><button class="btn sm dark" type="button" data-who="">No one</button></div>' : ''}
+      ${heroes.length ? `<div class="wholist">${heroes.map(p => `<label class="chk"><input type="checkbox" data-access="${p.id}" ${p.board ? 'checked' : ''}> <span>${esc(p.name)}</span></label>`).join('')}</div>` : '<p>No heroes in this guild yet. Add them in the Guild Hall.</p>'}</fieldset>
     <div class="wide"><button class="btn" type="submit">Save changes</button></div></form>`;
 }
 const ROLE = { player: 'Hero', gm: 'Guildmaster of one guild', admin: 'Guildmaster of every guild' };
@@ -902,6 +907,7 @@ async function bountyClick(t, d) {
   const run = async (f, ok) => { t.disabled = true; try { await f(); if (ok) toast(ok); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return true; };
   const goHall = tab => { gtab = tab; if (location.hash !== '#guild') location.hash = '#guild'; else { render(); scrollTo(0, 0); } return true; };
   if (d.bounty) { openBounty(+d.bounty); return true; }
+  if ('who' in d) { document.querySelectorAll('[data-access]').forEach(x => x.checked = !!d.who); return true; }
   if ('gobs' in d) return goHall('blist');
   if ('gobt' in d) return goHall('bturn');
   if (d.takeback) return run(async () => { await api('POST', `/turnins/${d.takeback}/withdraw`); t.closest('.ov')?.remove(); ovOpen = false; }, 'Taken back. You can turn it in again.');
@@ -917,7 +923,7 @@ async function bountyClick(t, d) {
 }
 async function bountyForm(f, d) {
   if (f.id === 'bountyform') {
-    await api('PUT', '/master/bounties/' + boardOf(G()).id, { ...d, active: !!d.active }); toast('Board saved'); await load();
+    await api('PUT', '/master/bounties/' + boardOf(G()).id, { ...d, active: !!d.active, access: Object.fromEntries([...f.querySelectorAll('[data-access]')].map(x => [x.dataset.access, x.checked])) }); toast('Board saved'); await load();
   }
   if (f.id === 'guildform') {
     const g = (await api('POST', '/admin/guilds', { name: d.guild })).id;
@@ -933,7 +939,7 @@ function render() {
   if (!S) { app.innerHTML = '<div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div>'; return; }
   if (!S.me.class || picking) return renderPick();
   let v = (location.hash || '#' + homeTab()).slice(1);
-  if (!['quests', 'bounties', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || (v === 'guild' && !isMaster()) || (v === 'quests' && !hasQuests())) v = homeTab();
+  if (!['quests', 'bounties', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || (v === 'guild' && !isMaster()) || (v === 'quests' && !hasQuests()) || (v === 'bounties' && !hasBoard())) v = homeTab();
   const pending = S.quests.filter(q => q.status === 'submitted').length + S.reward_claims.filter(c => !c.delivered_at).length * (isAdmin() ? 1 : 0) + (isMaster() ? waitingIn(S.me.guild_id) : 0);
   const rwReady = S.rewards.filter(rewardReady).length;
   const mineReady = S.quests.filter(q => claimableByMe(q) || (q.claimed_by === S.me.id && working(q))).length;
@@ -941,7 +947,7 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#${homeTab()}">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${tab('bounties', 'Bounty Board')}${tab('expedition', 'Expedition')}${tab('raid', 'Raid')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
+      <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${hasBoard() ? tab('bounties', 'Bounty Board') : ''}${tab('expedition', 'Expedition')}${tab('raid', 'Raid')}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${tab('rewards', 'Rewards', rwReady)}<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}</nav>
       <div class="me" id="mebar"></div>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest is posted, a new Bounty Board goes up or a raid opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
