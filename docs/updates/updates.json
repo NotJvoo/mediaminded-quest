@@ -14,6 +14,7 @@
       "Admins can rename players, themselves included, under Players in the Guild Hall."
     ],
     "changed": [
+      "Some guilds now only see the first level reward. Unlock the Free Lunch at level 10 to see what comes after it.",
       "Only an admin can change what quests and bounties pay. Guildmasters still word their own board and choose who gets it.",
       "Admins are only alerted about turn-ins in their own guild, and in guilds that don't have a Guildmaster yet."
     ]

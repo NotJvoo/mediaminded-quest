@@ -791,7 +791,7 @@ let hallAll = ls.get('mmq-hall', true);   // an admin's Guild Hall: the list of 
 const setG = g => { if (isAdmin() && g) { viewG = g; ls.set('mmq-guild', g); hallAll = false; ls.set('mmq-hall', false); } };
 const guildOf = id => S.guilds.find(g => g.id === id), guildName = id => guildOf(id)?.name || 'the guild';
 // the parts of the site an admin can switch on or off for a guild (quest.guilds.features; the server checks them too)
-const PARTS = { quests: ['Quest Log', 'Quests heroes claim, work on and turn in'], bounties: ['Bounty Board', 'Daily wanted posters. Each one is good for one turn-in'], expedition: ['Expedition', 'Solo boss runs that pay gold'], raid: ['Raid', 'The group boss fight for loot'], shop: ['Shop', 'Spins for gear, and the Forge'], rewards: ['Level rewards', 'The real prizes: lunch, team dinner and team activity'] };
+const PARTS = { quests: ['Quest Log', 'Quests heroes claim, work on and turn in'], bounties: ['Bounty Board', 'Daily wanted posters. Each one is good for one turn-in'], expedition: ['Expedition', 'Solo boss runs that pay gold'], raid: ['Raid', 'The group boss fight for loot'], shop: ['Shop', 'Spins for gear, and the Forge'], rewards: ['Level rewards', 'The real prizes, starting with a free lunch at level 10'] };
 const gHas = (g, k) => guildOf(g)?.features?.[k] !== false, has = k => isAdmin() || (gHas(S.me.guild_id, k) && !(isHero() && S.me.off?.includes(k)));
 const pGets = (p, k) => k === 'bounties' ? p.board !== false : !p.off?.includes(k);   // switched on for this hero (their guild needs it too)
 const hasQuests = () => has('quests'), hasBoard = () => has('bounties') && (isMaster() || S.me.board), homeTab = () => hasQuests() ? 'quests' : hasBoard() ? 'bounties' : has('expedition') ? 'expedition' : 'hero';
@@ -1234,8 +1234,10 @@ function viewRewards() {
     return `<div class="rw ${!adm && ok && !c ? 'ready' : ''} ${!adm && !ok ? 'locked' : ''}"><div class="gem">${esc(r.icon)}</div>
       <div><div class="lvreq">LEVEL ${r.level} REWARD</div><h2>${esc(r.title)}</h2><p>${esc(r.detail)}</p>
         ${!adm && !c ? `<div class="bar" title="${fmt(p.xp)} / ${fmt(need(r.level))} XP"><i data-w="${pct}%"></i></div>` : ''}</div>
-      <div class="side">${side}</div></div>`; }).join('');
-  return `<h1 class="h1">Rewards</h1><p class="sub">${adm ? 'Heroes unlock these by leveling up and can claim each one once. You get a pop-up when one is claimed; mark it delivered from the Guild Hall.' : `You are level ${L}. Each reward unlocks at its level and can be claimed once. Claim it and the Guildmaster will set it up.`}</p>
+      <div class="side">${side}</div></div>`; }).join('') + `<div class="rw locked"><div class="gem">?</div>
+      <div><div class="lvreq">SECRET REWARD</div><h2>???</h2><p>Unlock the ${esc(S.rewards[0]?.title || 'first reward')} first to see this one.</p></div>
+      <div class="side"><span class="wait">${LOCK} Locked</span></div></div>`.repeat(S.rewards_hidden || 0);
+  return `<h1 class="h1">Rewards</h1><p class="sub">${adm ? 'Heroes unlock these by leveling up and can claim each one once. You get a pop-up when one is claimed; mark it delivered from the Guild Hall. In other guilds, heroes only see the first reward until they reach its level.' : `You are level ${L}. Each reward unlocks at its level and can be claimed once. Claim it and the Guildmaster will set it up.`}</p>
     <div class="rwds">${cards || '<p class="empty">No rewards yet.</p>'}</div>`;
 }
 // ---------- shop: casino spins, loot boxes and gear ----------

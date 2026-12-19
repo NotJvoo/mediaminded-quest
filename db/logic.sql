@@ -50,6 +50,12 @@ create or replace function quest.level(xp bigint) returns int language sql immut
   select coalesce(max(l), 1) from generate_series(1, 60) l where coalesce(xp, 0) >= 500 * (l - 1) + 125 * (l - 1) * (l - 2)
 $f$;
 
+-- Outside guild 1, only the first level reward (the Free Lunch) is shown until the player reaches its level; the rest stay a secret.
+create or replace function quest.sees_reward(p quest.players, lv int) returns boolean language sql stable as $f$
+  select p.role = 'admin' or p.guild_id = 1 or sees_reward.lv <= f.first or quest.level((select sum(amount) from quest.xp_log where player_id = p.id)) >= f.first
+    from (select min(level) as first from quest.rewards where active) f
+$f$;
+
 -- ---------- gear rolls ----------
 -- Rolls a loot box's contents. Stat values are percentages (crit, leech: percentage points). Higher rarity = bigger
 -- main stat and more bonus stats; mystique adds a special effect per slot.
@@ -187,12 +193,14 @@ select jsonb_build_object(
                from quest.events e0 left join quest.players ep on ep.id = e0.player_id left join quest.quests ek on ek.id = e0.quest_id) v
             where (me.role = 'admin' or v.guild_id is null or v.guild_id = me.guild_id)
               and (v.kind not in ('b_submit', 'b_reject') or v.player_id = me.id or me.role in ('admin', 'gm'))
+              and (v.kind not in ('reward', 'delivered') or not exists (select 1 from quest.rewards r where position(r.title in v.text) > 0 and not quest.sees_reward(me, r.level)))
             order by v.created_at desc, v.id desc limit case when me.role = 'admin' then 160 else 60 end) e), '[]'::jsonb),
   'abilities', coalesce((select jsonb_agg(to_jsonb(a) order by a.class, a.tier, a.sort) from quest.abilities a), '[]'::jsonb),
   'picks', coalesce((select jsonb_agg(jsonb_build_object('player_id', pa.player_id, 'class', pa.class, 'tier', pa.tier, 'key', pa.ability_key))
                      from quest.player_abilities pa join quest.players pp on pp.id = pa.player_id
                      where me.role = 'admin' or pp.guild_id = me.guild_id), '[]'::jsonb),
-  'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active and quest.can(me, 'rewards')), '[]'::jsonb),
+  'rewards', coalesce((select jsonb_agg(to_jsonb(r) order by r.level) from quest.rewards r where r.active and quest.can(me, 'rewards') and quest.sees_reward(me, r.level)), '[]'::jsonb),
+  'rewards_hidden', (select count(*) from quest.rewards r where r.active and quest.can(me, 'rewards') and not quest.sees_reward(me, r.level)),
   -- when the hero's next free spin is ready (null = ready now): 8 hours after their last one
   'free_next', (select max(f.created_at) + interval '8 hours' from quest.xp_log f where f.player_id = me.id
                   and f.reason = 'Shop: free daily spin' and f.created_at > now() - interval '8 hours'),
@@ -336,7 +344,7 @@ begin
     if me.role <> 'player' then raise exception '[400] Rewards are for the heroes'; end if;
     if not quest.can(me, 'rewards') then raise exception '[403] Level rewards are not open to you'; end if;
     select level, title, detail into v_amt, v_name, v_reason from quest.rewards where key = m[1] and active;
-    if v_name is null then raise exception '[404] Reward not found'; end if;
+    if v_name is null or not quest.sees_reward(me, v_amt) then raise exception '[404] Reward not found'; end if;
     if quest.level((select sum(amount) from quest.xp_log where player_id = me.id)) < v_amt then
       raise exception '[403] Reach level % to claim this reward', v_amt;
     end if;
