@@ -667,7 +667,7 @@ async function load(quiet) {
     const prev = S; S = await api('GET', '/state');
     SKEW = new Date(S.now) - Date.now();
     if (location.hash !== '#raid') celebrate(prev); notify();   // never cover a raid fight; it shows on the next tab
-    if (quiet && (ovOpen || document.querySelector('#questform,#bountyform,#guildset') || [...document.querySelectorAll('#guildform input,#addplayer input')].some(x => x.value !== x.defaultValue || x.checked !== x.defaultChecked) || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
+    if (quiet && (ovOpen || document.querySelector('#questform,#bountyform,#guildset') || [...document.querySelectorAll('#guildform input,#guildform textarea,#addplayer input')].some(x => x.value !== x.defaultValue || x.checked !== x.defaultChecked) || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
 }
@@ -783,7 +783,7 @@ let hallAll = ls.get('mmq-hall', true);   // an admin's Guild Hall: the list of 
 const setG = g => { if (isAdmin() && g) { viewG = g; ls.set('mmq-guild', g); hallAll = false; ls.set('mmq-hall', false); } };
 const guildOf = id => S.guilds.find(g => g.id === id), guildName = id => guildOf(id)?.name || 'the guild';
 // the parts of the site an admin can switch on or off for a guild (quest.guilds.features; the server checks them too)
-const PARTS = { quests: ['Quest Log', 'Quests heroes claim, work on and turn in'], bounties: ['Bounty Board', 'Daily posters, one for each set they get'], expedition: ['Expedition', 'Solo boss runs that pay gold'], raid: ['Raid', 'The group boss fight for loot'], shop: ['Shop', 'Spins for gear, and the Forge'], rewards: ['Level rewards', 'The real prizes: lunch, team dinner and team activity'] };
+const PARTS = { quests: ['Quest Log', 'Quests heroes claim, work on and turn in'], bounties: ['Bounty Board', 'Daily wanted posters. Each one is good for one turn-in'], expedition: ['Expedition', 'Solo boss runs that pay gold'], raid: ['Raid', 'The group boss fight for loot'], shop: ['Shop', 'Spins for gear, and the Forge'], rewards: ['Level rewards', 'The real prizes: lunch, team dinner and team activity'] };
 const gHas = (g, k) => guildOf(g)?.features?.[k] !== false, has = k => isAdmin() || gHas(S.me.guild_id, k);
 const hasQuests = () => has('quests'), hasBoard = () => has('bounties') && (isMaster() || S.me.board), homeTab = () => hasQuests() ? 'quests' : hasBoard() ? 'bounties' : has('expedition') ? 'expedition' : 'hero';
 const canOpen = v => ({ quests: hasQuests, bounties: hasBoard, guild: isMaster }[v] || (() => !PARTS[v] || has(v)))();
@@ -883,16 +883,18 @@ function guildTurnins() {
       <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-btok="${t.id}">Pay ${bPay(t)}</button><button class="btn sm dark" type="button" data-btno="${t.id}">Send back</button></div></div></article>`; }).join('')}</div>` : '<p class="empty">Nothing is waiting for you. Turn-ins show up here as heroes bring them in.</p>'}
     ${done.length ? `<h2 style="font-size:22px;color:var(--gold2);margin:26px 0 10px">Decided</h2><div class="scroll"><table class="tbl"><thead><tr><th>Brought in</th><th>Hero</th><th>Decision</th><th></th></tr></thead><tbody>${done.map(t => `<tr><td><b>${esc(t.target)}</b></td><td>${esc(pById(t.player_id)?.name || 'unknown')}</td><td>${t.status === 'approved' ? `<span style="color:#7fd65a">Paid ${bPay(t)}</span>` : '<span style="color:#ff9b86">Sent back</span>'} <span style="color:#bfa77c">${rel(t.reviewed_at)}</span></td><td>${t.status === 'rejected' ? `<button class="btn sm dark" type="button" data-btok="${t.id}">Pay it after all</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
+const boardWords = b => `<label class="field wide"><span>What heroes bring in</span><input type="text" name="title" id="be-title" maxlength="120" required value="${esc(b.title)}" autocomplete="off"></label>
+    <label class="field wide"><span>What counts as proof</span><textarea name="proof" id="be-proof" maxlength="1000">${esc(b.proof)}</textarea></label>`;
+const boardNums = b => [['posters', 'Posters a day for each hero', 1, 40], ['xp', 'XP for each', 0, 10000], ['gold', 'Gold for each', 0, 10000], ['goal', 'Paid in a day to win the bonus', 1, 40], ['bonus_xp', 'Bonus XP', 0, 10000], ['bonus_gold', 'Bonus gold', 0, 10000]]
+  .map(([k, label, lo, hi]) => `<label class="field"><span>${label}${lo ? ` <small>(up to ${hi})</small>` : ''}</span><input type="number" name="${k}" id="be-${k}" min="${lo}" max="${hi}" required value="${b[k]}"></label>`).join('');
+const NEWBOARD = { title: 'A confirmed set', proof: 'The customer’s name, and a link to the set once it’s confirmed.', posters: 20, xp: 200, gold: 100, goal: 10, bonus_xp: 2000, bonus_gold: 500 };   // what a new guild starts with
 function boardSettings() {
   const b = boardOf(G()); if (!b) return '<p class="empty">This guild has no board yet.</p>';
-  const num = (k, label, lo, hi) => `<label class="field"><span>${label}</span><input type="number" name="${k}" id="be-${k}" min="${lo}" max="${hi}" required value="${b[k]}"></label>`;
   const heroes = S.players.filter(p => p.role === 'player' && p.active && p.guild_id === G()).sort((x, y) => x.name.localeCompare(y.name));
   return `<form class="form dark-in panel" id="bountyform"><h2 class="wide" style="font-size:24px;color:var(--gold2)">Daily board for ${esc(guildName(G()))}</h2>
     <p class="wide" style="margin:0;color:#e0cca0">Every hero gets their own posters. They’re swept away at 7:30 every morning (Eastern) and new monsters go up. Changes here show up right away, and what’s already turned in keeps the pay it had.</p>
-    <label class="field wide"><span>What heroes bring in</span><input type="text" name="title" id="be-title" maxlength="120" required value="${esc(b.title)}" autocomplete="off"></label>
-    <label class="field wide"><span>What counts as proof</span><textarea name="proof" id="be-proof" maxlength="1000">${esc(b.proof)}</textarea></label>
-    ${!isAdmin() ? `<p class="wide payline">Each one pays <b>${bPay(b)}</b>. ${b.posters} posters a day, and ${b.goal} paid in a day wins <b>${pay(b.bonus_xp, b.bonus_gold) || 'no bonus'}</b>. Only an admin can change these numbers.</p>` : `${num('xp', 'XP for each', 0, 10000)}${num('gold', 'Gold for each', 0, 10000)}${num('posters', 'Posters a day', 1, 40)}
-    ${num('goal', 'Paid in a day to win the bonus', 1, 40)}${num('bonus_xp', 'Bonus XP', 0, 10000)}${num('bonus_gold', 'Bonus gold', 0, 10000)}`}
+    ${boardWords(b)}
+    ${!isAdmin() ? `<p class="wide payline">Each one pays <b>${bPay(b)}</b>. ${b.posters} posters a day, and ${b.goal} paid in a day wins <b>${pay(b.bonus_xp, b.bonus_gold) || 'no bonus'}</b>. Only an admin can change these numbers.</p>` : boardNums(b)}
     <fieldset class="wide who"><legend>Who gets this board</legend><p>Anyone you leave unchecked won’t see the Bounty Board at all. What they already turned in can still be paid. New heroes start with it on.</p>
       ${heroes.length > 1 ? '<div class="whoall"><button class="btn sm dark" type="button" data-who="1">Everyone</button><button class="btn sm dark" type="button" data-who="">No one</button></div>' : ''}
       ${heroes.length ? `<div class="wholist">${heroes.map(p => `<label class="chk"><input type="checkbox" data-access="${p.id}" ${p.board ? 'checked' : ''}> <span>${esc(p.name)}</span></label>`).join('')}</div>` : '<p>No heroes in this guild yet. Add them in the Guild Hall.</p>'}</fieldset>
@@ -915,6 +917,8 @@ function guildPlayers() {
 const partChecks = f => `<fieldset class="wide who"><legend>What this guild gets</legend><p>Anything you leave unchecked disappears for everyone in this guild. Nothing they earned is lost, and you can turn it back on any time.</p>
   <div class="wholist parts">${Object.entries(PARTS).map(([k, [n, t]]) => `<label class="chk"><input type="checkbox" data-part="${k}" ${f?.[k] !== false ? 'checked' : ''}> <span><b>${n}</b><small>${t}</small></span></label>`).join('')}</div></fieldset>`;
 const payFields = g => `<label class="field"><span>XP for a Guildmaster’s quests</span><input type="number" name="quest_xp" min="0" max="1000000" required value="${g?.quest_xp ?? 1000}"></label><label class="field"><span>Gold for a Guildmaster’s quests</span><input type="number" name="quest_gold" min="0" max="100000" required value="${g?.quest_gold ?? 100}"></label>`;
+// settings that only matter while their part is checked; hidden and left out of the form when it isn't
+const partBox = (k, on, title, body) => `<fieldset class="wide who" data-for="${k}" ${on ? '' : 'hidden disabled'}><legend>${title}</legend><div class="form">${body}</div></fieldset>`;
 const partsOf = f => Object.fromEntries([...f.querySelectorAll('[data-part]')].map(x => [x.dataset.part, x.checked]));
 function guildList() {
   return `<div class="gcards">${S.guilds.map(g => { const ps = S.players.filter(p => p.guild_id === g.id && p.active), hs = ps.filter(p => p.role === 'player'), gms = gmsOf(g.id), n = toReview(g.id);
@@ -926,7 +930,9 @@ function guildList() {
   <form class="form dark-in panel" id="guildform" style="margin-top:26px"><h2 class="wide" style="font-size:24px;color:var(--gold2)">Start a new guild</h2>
     <label class="field"><span>Guild name</span><input type="text" name="guild" id="ng-name" maxlength="40" required autocomplete="off"></label><label class="field"><span>Guildmaster’s sign-in name <small>(or add one later)</small></span><input type="text" name="name" id="ng-gm" maxlength="40" autocomplete="off"></label>
     <label class="field"><span>Guildmaster’s PIN (6 to 12 digits)</span><input type="text" name="pin" id="ng-pin" inputmode="numeric" pattern="[0-9]{6,12}" autocomplete="off"></label>
-    ${partChecks()}${payFields()}<p class="wide payline">${GMCAN}</p>
+    ${partChecks()}
+    ${partBox('bounties', true, 'Bounty Board', `<p class="wide payline">Every hero gets their own posters, and new ones go up at 7:30 every morning (Eastern). You can change all of this later.</p>${boardNums(NEWBOARD)}${boardWords(NEWBOARD)}`)}
+    ${partBox('quests', true, 'Quest Log', payFields())}<p class="wide payline">${GMCAN}</p>
     <div class="wide"><button class="btn" type="submit">Start the guild</button></div></form>`;
 }
 const GMCAN = 'A Guildmaster can add players and set their PINs, post and edit quests, word the Bounty Board, and approve turn-ins, all for their own guild only. They can’t change what anything pays, give bonus XP, turn parts of the site on or off, or see other guilds.';
@@ -966,7 +972,9 @@ async function bountyForm(f, d) {
   }
   if (f.id === 'guildform') {
     if (!!d.name !== !!d.pin) throw new Error('Give the Guildmaster both a name and a PIN, or leave both empty');
-    const g = (await api('POST', '/admin/guilds', { name: d.guild, features: partsOf(f), quest_xp: d.quest_xp, quest_gold: d.quest_gold, ...(d.name ? { gm: { name: d.name, pin: d.pin } } : {}) })).id;
+    const parts = partsOf(f), board = Object.fromEntries(Object.keys(NEWBOARD).map(k => [k, d[k]]));
+    if (parts.bounties && +board.goal > +board.posters) throw new Error(`The bonus can’t need more than the ${board.posters} posters a hero gets in a day`);
+    const g = (await api('POST', '/admin/guilds', { name: d.guild, features: parts, ...(parts.bounties ? { board } : {}), quest_xp: d.quest_xp, quest_gold: d.quest_gold, ...(d.name ? { gm: { name: d.name, pin: d.pin } } : {}) })).id;
     toast(`${d.guild} is ready. ${d.name ? `Give ${d.name} their name and PIN.` : 'Add its players next.'}`); setG(g); gtab = 'players'; f.reset(); await load(); scrollTo(0, 0);
   }
   if (f.id === 'guildset') { await api('PUT', '/admin/guilds/' + G(), { ...d, features: partsOf(f) }); toast('Guild saved'); await load();
@@ -1889,6 +1897,7 @@ document.addEventListener('submit', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
+  if (t.dataset.part) { const x = t.form?.querySelector(`[data-for="${t.dataset.part}"]`); if (x) x.hidden = x.disabled = !t.checked; return; }
   if (t.id === 'gsel') { viewG = +t.value; ls.set('mmq-guild', viewG); t.blur(); render(); return; }
   if (t.name === 'elite' && t.form?.id === 'questform') {   // elite quests pay double the guild's usual gold (200 instead of 100); a custom amount is left alone
     const g = t.form.elements.gold, base = guildOf(G()).quest_gold; if (+g.value === (t.checked ? base : base * 2)) g.value = t.checked ? base * 2 : base; return;

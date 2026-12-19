@@ -763,7 +763,7 @@ begin
   -- ---------- Guildmaster of every guild only below ----------
   if p_path like '/admin/%' and me.role <> 'admin' then raise exception '[403] Guildmaster only'; end if;
 
-  -- Guilds: start one (with its Guildmaster, if given), change its name, what it gets and what its quests pay, or remove an empty one.
+  -- Guilds: start one (with its Guildmaster and Bounty Board settings, if given), change its name, what it gets and what its quests pay, or remove an empty one.
   m := regexp_match(p_path, '^/admin/guilds(?:/(\d{1,9}))?$');
   if m is not null and (p_method = 'POST' and m[1] is null or p_method in ('PUT', 'DELETE') and m[1] is not null) then
     v_guild := m[1]::int;
@@ -790,7 +790,11 @@ begin
     if exists (select 1 from quest.guilds where quest.name_key(name) = quest.name_key(v_name) and id is distinct from v_guild) then raise exception '[400] There is already a guild with that name'; end if;
     if v_guild is null then
       insert into quest.guilds(name) values (v_name) returning id into v_guild;
-      insert into quest.bounties(guild_id, title, proof, created_by) values (v_guild, 'A confirmed set', 'The customer''s name, and a link to the set once it''s confirmed.', me.id);
+      insert into quest.bounties(guild_id, title, proof, created_by) values (v_guild, 'A confirmed set', 'The customer''s name, and a link to the set once it''s confirmed.', me.id) returning * into bo;
+      -- its Bounty Board, if given: checked and saved the same way as the board's own settings
+      if jsonb_typeof(b->'board') = 'object' then
+        perform quest.api(p_token, 'PUT', '/master/bounties/' || bo.id, jsonb_build_object('title', bo.title, 'proof', bo.proof) || (b->'board'));
+      end if;
       if trim(coalesce(b->'gm'->>'name', '')) <> '' then
         v_reason := left(trim(b->'gm'->>'name'), 40);
         if exists (select 1 from quest.players where name_key = quest.name_key(v_reason)) then raise exception '[400] Someone is already called %. Give the Guildmaster another name', v_reason; end if;
