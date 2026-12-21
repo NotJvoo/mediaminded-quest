@@ -280,7 +280,7 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 .gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}.gcard{display:flex;flex-direction:column;gap:12px}.gcard h2{font-size:24px;color:var(--gold2);overflow-wrap:anywhere}.who1{margin:-6px 0 0;color:#e0cca0}
 .numbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}.numbar button{font:700 14px Cinzel,serif;padding:7px 14px;border-radius:20px;border:1px solid #5c4027;background:#2a1b10;color:#e8d6ac;cursor:pointer}.numbar button.on{background:var(--gold);color:#2a1709;border-color:var(--gold)}.numbar .upd{margin-left:auto;color:#bfa77c;font-size:14px}
 .numsum{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:0 0 18px}@media (max-width:1000px){.numsum{grid-template-columns:repeat(3,1fr)}}@media (max-width:560px){.numsum{grid-template-columns:repeat(2,1fr)}}.numsum div{background:#2a1b10;border:1px solid #5c4027;border-radius:10px;padding:10px 14px}.numsum b{display:block;font:700 26px Cinzel,serif;color:var(--gold2)}.numsum span{font-size:14px;color:#cdb68a}
-.numti{margin-top:26px}.numti h2{font-size:24px;color:var(--gold2);margin:0 0 10px}.numti h2 small{font:400 15px Alegreya,serif;color:#cdb68a}
+.numti{margin-top:26px}.numsum.made{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.numti h2{font-size:24px;color:var(--gold2);margin:0 0 10px}.numti h2 small{font:400 15px Alegreya,serif;color:#cdb68a}
 .res{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:700;background:#ffffff14;color:#d8c49b}.res.ok{background:#2f5a20;color:#d9f5c7}.res.no{background:#6e1d12;color:#ffd9cf}.res.wt{background:var(--gold);color:#2a1709}
 .numcard.on{border-color:var(--gold2);box-shadow:0 0 0 2px var(--gold2),0 10px 30px #0008}.numopen{margin-top:18px}
 .numcard{cursor:pointer;text-align:left;font:inherit;color:inherit;transition:transform .12s,border-color .12s}.numcard:hover,.numcard:focus-visible{transform:translateY(-2px);border-color:var(--gold2)}
@@ -2148,7 +2148,17 @@ function viewReports() {
     ${list.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>When</th><th>Hero</th>${g ? '' : '<th>Guild</th>'}<th>Quest</th><th class="n">XP</th><th>What happened</th></tr></thead><tbody>
     ${list.map(t => { const [l, c] = res[t.result] || res.gone; return `<tr><td style="white-space:nowrap">${when(t.at)}</td><td><b>${esc(t.name)}</b></td>${g ? '' : `<td>${esc(guildName(t.guild_id) || '')}</td>`}<td>${esc(t.title)}${t.limited ? ' <span class="tag">Limited</span>' : ''}</td><td class="n">${t.xp == null ? '' : fmt(t.xp)}</td>
       <td><span class="res ${c}">${l}</span>${t.reviewed_at ? ` <small style="color:#bfa77c">${when(t.reviewed_at)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="empty">No quests turned in ${g ? 'by this guild ' : ''}for this stretch.</p>`}</section>`;
-  return `<h1 class="h1">Reports</h1><p class="sub">Only you see this. What every guild turned in and earned. Click a guild to see each of its players.</p>${numbersView()}${tis}`;
+  // quests made in this stretch: how many you made, and how many each other guild's Guildmasters made
+  const made = d ? d.made : [], mine = made.filter(m => m.role === 'admin'), others = made.filter(m => m.role !== 'admin');
+  const byG = [...new Set(others.map(m => m.from_guild))].map(id => ({ id, list: others.filter(m => m.from_guild === id) })).sort((a, b) => b.list.length - a.list.length);
+  const forG = m => m.org_wide ? 'Every guild' : guildName(m.for_guild) || '';
+  const mk = !d ? '' : `<section class="numti"><h2 class="cz">Quests made <small>${made.length} ${NRANGE.find(r => r[0] === NUM.range)[1].toLowerCase()}</small></h2>
+    <div class="numsum made"><div><b>${fmt(made.length)}</b><span>quests made in all</span></div><div><b>${fmt(mine.length)}</b><span>made by you</span></div><div><b>${fmt(others.length)}</b><span>made by other guilds</span></div>
+    ${byG.map(x => `<div><b>${fmt(x.list.length)}</b><span>${esc(guildName(x.id) || 'No guild')} · ${esc([...new Set(x.list.map(m => m.name))].join(', '))}</span></div>`).join('')}</div>
+    ${made.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>Made</th><th>Quest</th><th>Made by</th><th>For</th><th class="n">XP</th><th>Now</th></tr></thead><tbody>
+    ${made.map(m => `<tr><td style="white-space:nowrap">${when(m.at)}</td><td>${esc(m.title)}${m.limited ? ' <span class="tag">Limited</span>' : ''}</td><td><b>${m.role === 'admin' ? 'You' : esc(m.name || '')}</b>${m.role === 'admin' ? '' : ` <small style="color:#bfa77c">${esc(guildName(m.from_guild) || '')}</small>`}</td>
+      <td>${esc(forG(m))}</td><td class="n">${fmt(m.xp)}</td><td>${m.pending ? '<span class="res wt">Waiting for your approval</span>' : '<span class="res ok">Posted</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No quests made in this stretch.</p>'}</section>`;
+  return `<h1 class="h1">Reports</h1><p class="sub">Only you see this. What every guild turned in and earned, the quests made, and every quest turned in. Click a guild to see each of its players.</p>${numbersView()}${mk}${tis}`;
 }
 // Quests Guildmasters posted, waiting for the owner. Approve puts them up; Edit opens them in their guild; Turn down deletes them.
 function questApprovals() {
@@ -2163,7 +2173,8 @@ function questApprovals() {
 function questEditor() {
   const adm = isAdmin(), own = isOwner(), gd = guildOf(G()), mates = questsIn(G()), pickTo = adm && S.guilds.length > 1;
   const gmT = !adm && editQ === 'new' ? gmTargets() : [], ownOn = gmT.some(x => x.id === S.me.guild_id), gmPick = gmT.some(x => x.id !== S.me.guild_id);
-  const gmTo = ownOn ? String(S.me.guild_id) : String(gmT[0]?.id ?? S.me.guild_id), away = gmPick && +gmTo !== S.me.guild_id;
+  // a Guildmaster's new quest starts out going to the owner's guild, the one that runs quests
+  const ownerG = gmT.find(x => x.owner), gmTo = ownerG ? String(ownerG.id) : ownOn ? String(S.me.guild_id) : String(gmT[0]?.id ?? S.me.guild_id), away = gmPick && +gmTo !== S.me.guild_id;
   const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: gd.quest_xp, gold: gd.quest_gold, guild_id: gd.id, reward_title: '', reward_item: '', reward_border: '', elite: false, limited: false, ends_at: null, prereq_id: null, sort: (mates.length + 1) * 10, active: true, party: [], claim_hours: 6, org_wide: false, ...fromDraft(gd, own) } : S.quests.find(x => x.id === editQ);
   if (!q) { editQ = null; return ''; }
   const f = (n, l, v, t = 'text', ex = '') => `<label class="field"><span>${l}</span><input type="${t}" name="${n}" id="qe-${n}" value="${esc(v)}" ${ex}></label>`;

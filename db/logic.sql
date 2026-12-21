@@ -199,7 +199,8 @@ select jsonb_build_object(
      where (p.active or me.role <> 'player') and quest.sees(me, p.guild_id)), '[]'::jsonb),
   'org', (select jsonb_build_object('id', o.id, 'name', o.name) from quest.orgs o where o.id = quest.org_of(me.guild_id)),
   -- where a Guildmaster can send a new quest: the guilds in their org, and whether each has the Quest Log
-  'org_guilds', case when me.role <> 'player' then coalesce((select jsonb_agg(jsonb_build_object('id', og.id, 'name', og.name, 'quests', quest.has(og.id, 'quests')) order by og.id)
+  'org_guilds', case when me.role <> 'player' then coalesce((select jsonb_agg(jsonb_build_object('id', og.id, 'name', og.name, 'quests', quest.has(og.id, 'quests'),
+      'owner', exists (select 1 from quest.players a where a.guild_id = og.id and a.role = 'admin' and a.active)) order by og.id)
      from quest.guilds og where og.org_id = quest.org_of(me.guild_id)), '[]'::jsonb) end,
   'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'org_id', gu.org_id, 'name', gu.name, 'features', gu.features, 'quest_xp', gu.quest_xp, 'quest_gold', gu.quest_gold) order by gu.id) from quest.guilds gu
              where quest.sees(me, gu.id)),
@@ -1139,8 +1140,14 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
            from quest.events e cross join r join quest.players p on p.id = e.player_id
            left join quest.quests k on k.id = e.quest_id left join quest.quest_state s on s.quest_id = e.quest_id
            left join lateral (select o.kind, o.created_at from quest.events o where o.quest_id = e.quest_id and o.kind in ('complete', 'reject') and o.created_at >= e.created_at order by o.created_at limit 1) o on true
-          where e.kind = 'submit' and e.created_at >= r.t0 and e.created_at < r.t1 order by e.created_at desc limit 500)
+          where e.kind = 'submit' and e.created_at >= r.t0 and e.created_at < r.t1 order by e.created_at desc limit 500),
+  -- every quest made, and who made it. Quests from before we kept track (no posted_by) were the owner's: nobody else could post then.
+  qm as (select k.id, k.created_at as at, k.title, k.guild_id as for_guild, k.pending, k.limited, k.org_wide, k.xp,
+                p.name, coalesce(p.role, 'admin') as role, p.guild_id as from_guild
+           from quest.quests k cross join r left join quest.players p on p.id = k.posted_by
+          where k.created_at >= r.t0 and k.created_at < r.t1 order by k.created_at desc limit 500)
   select jsonb_build_object('range', r.name, 'from', r.t0, 'to', least(r.t1, now()),
+    'made', coalesce((select jsonb_agg(to_jsonb(qm) order by qm.at desc) from qm), '[]'::jsonb),
     'turnins', coalesce((select jsonb_agg(jsonb_build_object('id', ti.id, 'at', ti.at, 'player_id', ti.player_id, 'name', ti.name, 'guild_id', ti.guild_id, 'quest_id', ti.quest_id,
         'title', ti.title, 'xp', ti.xp, 'limited', ti.limited, 'reviewed_at', ti.reviewed_at,
         'result', case ti.outcome when 'complete' then 'approved' when 'reject' then 'back' else case when ti.now_status = 'submitted' then 'waiting' else 'gone' end end) order by ti.at desc) from ti), '[]'::jsonb),
