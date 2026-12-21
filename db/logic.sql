@@ -1054,7 +1054,14 @@ begin
   insert into quest.scribe_log(player_id) values (me.id) returning id into v_id;
   return jsonb_build_object('log_id', v_id, 'name', me.name, 'role', me.role, 'guild', g.name, 'quest_xp', g.quest_xp, 'quest_gold', g.quest_gold,
     'org', (select name from quest.orgs where id = g.org_id), 'left', quest.scribe_limit(me) - quest.scribe_used(me),
-    'titles', coalesce((select jsonb_agg(t.title) from (select title from quest.quests where guild_id = g.id order by id desc limit 30) t), '[]'::jsonb));
+    -- titles already used anywhere in the org, so the writer doesn't repeat one
+    'titles', coalesce((select jsonb_agg(t.title) from (select k.title from quest.quests k join quest.guilds kg on kg.id = k.guild_id
+                         where kg.org_id = g.org_id order by k.id desc limit 40) t), '[]'::jsonb),
+    -- the org's newest quests in full, for the writer to match the house style and pick up the business's own words
+    'examples', coalesce((select jsonb_agg(t order by t.id desc) from (
+       select k.id, kg.name as guild, k.title, k.giver, k.flavor, k.objectives, left(k.notes, 700) as notes, k.elite, k.reward_title, k.reward_item
+         from quest.quests k join quest.guilds kg on kg.id = k.guild_id
+        where kg.org_id = g.org_id and k.title <> '' order by k.id desc limit 5) t), '[]'::jsonb));
 end $f$;
 create or replace function quest.scribe_done(p_id bigint, p_in int, p_out int) returns void language sql as $f$
   update quest.scribe_log set done = true, input_tokens = p_in, output_tokens = p_out where id = p_id

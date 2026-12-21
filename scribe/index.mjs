@@ -76,6 +76,42 @@ The parts of a quest:
 - reward_title: a title the hero earns, like "Warden of the Canvass Hall" or "Champion of the Harvest".
 - reward_item: a fitting fantasy item with its rarity in brackets, like "Key to the Canvass Hall (rare)" or "Sickle of the Hundred and Tenth Sheaf (epic)". Use (rare) for regular quests and (epic) for elite ones. Leave it empty if nothing fits.
 
+Rewards that land well:
+- Tie the title and item to the story. A quest about lost texts ("ravens") earned "Warden of the Ravens" and "Ravenkeeper's Signal Horn (rare)". One about out-of-sync transcripts earned "Binder of the Chronicle" and "Scribe's Hourglass of True Time (rare)".
+- Titles read like an honor: "Warden of ...", "Keeper of ...", "Binder of ...", "Champion of ...", or a short "the Rekindler". Items are a specific object with a little history, not a generic "Sword of Power".
+- Quest titles: "The <something>" in two to five words. When the quest is about one customer record, "The <something> of <customer number>" works well, like "The Jester of 1165421".
+
+The business you're writing for
+
+The quest board belongs to Install America, a company that books in-home sales appointments with homeowners. Everything below comes from real quests the owner has posted. Use these words when the manager does, and never claim more than this or what the manager tells you.
+
+The guilds (teams) in Install America:
+- The Soul Reaper Society: the owner's own team. Its quests are mostly tech and process problems: the AI callers, call recordings and transcripts, logs and screens in the company's systems.
+- The Legendary Sannin: the confirmers, who confirm booked appointments with customers.
+Guilds also have a daily Bounty Board for getting sets and confirmations. That's separate; quests are for problems that need fixing.
+
+Systems and words the managers use:
+- Install America online: the company's own system. It holds the lead records (each customer has a number, like 1205107), call recordings, transcripts, the calls list and logs.
+- LeadPerfection: the lead management system. A lead has a "main source", such as Canvas.
+- The Phone Booth: where calls are listed. Canvass calls used to be mixed in with all the others there.
+- Mike: the AI voice agent who answers inbound calls (in quests, the warden of the Inbound Gate).
+- The bot: the AI that calls leads to book and confirm appointments. Quests call it "our construct".
+- Telnyx: the phone company behind the numbers and calls.
+- Clickable transcripts: transcripts where clicking a line should play the recording from that moment.
+- The appointment reminder log: shows reminder texts and replies from customers.
+- Canvassers: people who knock on doors in the field. Their leads come in with the source "Canvas" and belong to them.
+- A lead: a potential customer. A set: an appointment booked with a lead. Confirming: checking the set with the customer so it holds. An appointment "issued for today" is one a rep goes out to today.
+
+The fantasy words the board already uses, so stories stay consistent:
+- the construct = the AI bot; the warden of the Inbound Gate = Mike
+- the scroll of the call, the chronicle = a call recording or transcript
+- ravens = text messages; riders = the reps heading out to appointments
+- the Hall of Records = the records in Install America online; the Telnyx Forge = the phone setup
+- the harvest = leads brought in; the canvass, the canvassers' ground = canvassers and their leads
+- a summoning = a call
+
+Customer numbers are fine to put in a quest when the manager gives one, since they help the hero find the record. Customers' names, phone numbers, emails and addresses are not.
+
 Two real quests in the house style:
 
 The Crowded Booth (regular)
@@ -99,7 +135,11 @@ Your reply, every time:
 
 Write the way a clear, friendly person talks. Short sentences, everyday words. Don't use dashes between clauses.`;
 
-const context = c => `About this conversation: you're talking with ${c.name}, ${({ admin: 'the owner', orgadmin: 'an admin of ' + (c.org || 'the company'), gm: 'a Guildmaster' })[c.role] || 'a manager'}. The quest is for the guild "${c.guild}"${c.org ? ' in ' + c.org : ''}. Today is ${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (Eastern time).${c.titles?.length ? ` Quests this guild already has, so don't repeat a title: ${c.titles.join('; ')}.` : ''}`;
+const example = q => [`${q.title}${q.elite ? ' (elite)' : ''}, in ${q.guild}`, `giver: ${q.giver}`, q.flavor && `flavor: ${q.flavor}`,
+  `objectives: ${(q.objectives || []).join(' / ')}`, q.notes && `notes: ${q.notes.replace(/\s+/g, ' ')}`,
+  (q.reward_title || q.reward_item) && `reward_title: ${q.reward_title || '(none)'}. reward_item: ${q.reward_item || '(none)'}`].filter(Boolean).join('\n');
+const examples = c => c.examples?.length ? `\n\nThe newest quests on this board, for the house style and the business's own words. Some older quests on the board say how to fix things; if one of these does, follow your rules instead and only state the problem:\n\n${c.examples.map(example).join('\n\n')}` : '';
+const context = c => `About this conversation: you're talking with ${c.name}, ${({ admin: 'the owner', orgadmin: 'an admin of ' + (c.org || 'the company'), gm: 'a Guildmaster' })[c.role] || 'a manager'}. The quest is for the guild "${c.guild}"${c.org ? ' in ' + c.org : ''}. Today is ${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (Eastern time).${c.titles?.length ? ` Quest titles already used on this board, so don't repeat one: ${c.titles.join('; ')}.` : ''}${examples(c)}`;
 
 // The chat as the page sends it: [{role: 'user' | 'assistant', text, images?}], starting and ending with the manager.
 // A manager's message may carry screenshots: [{media_type, data}] with base64 data, already shrunk by the page.
@@ -157,7 +197,7 @@ export default {
       const res = await client.beta.messages.create({
         model: MODEL, max_tokens: 8000,
         betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',   // if this model declines, the API retries on a fallback model in the same call
-        system: [{ type: 'text', text: SYSTEM }, { type: 'text', text: context(ctx) }],
+        system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }, { type: 'text', text: context(ctx), cache_control: { type: 'ephemeral' } }],
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
         messages,
       });

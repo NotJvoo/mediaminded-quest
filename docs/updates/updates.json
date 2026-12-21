@@ -27,7 +27,8 @@
       "Admins are only alerted about turn-ins in their own guild, and in guilds that don't have a Guildmaster yet.",
       "New Bounty Boards start with the main board's pay.",
       "Admins pick where a new quest goes right in the quest form: Send to any guild, or every guild in the org at once.",
-      "The quest writer takes screenshots: paste one in, drop it on the chat, or press + Picture. Claude reads them to understand the problem. They aren't saved anywhere, and up to 6 fit in one conversation."
+      "The quest writer takes screenshots: paste one in, drop it on the chat, or press + Picture. Claude reads them to understand the problem. They aren't saved anywhere, and up to 6 fit in one conversation.",
+      "The quest writer now knows the business: the systems, the words managers use, what each guild does, and the fantasy names the board already uses. It also reads the newest quests in full each time, so its drafts, titles and rewards match the house style."
     ]
   },
   {
