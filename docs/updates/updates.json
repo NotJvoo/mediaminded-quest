@@ -25,7 +25,8 @@
       "Some guilds now only see the first level reward. Unlock the Free Lunch at level 10 to see what comes after it.",
       "Only an admin can change what quests and bounties pay. Guildmasters still word their own board and choose who gets it.",
       "Admins are only alerted about turn-ins in their own guild, and in guilds that don't have a Guildmaster yet.",
-      "New Bounty Boards start with the main board's pay."
+      "New Bounty Boards start with the main board's pay.",
+      "Admins pick where a new quest goes right in the quest form: Send to any guild, or every guild in the org at once."
     ]
   },
   {
