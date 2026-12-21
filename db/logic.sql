@@ -190,6 +190,9 @@ select jsonb_build_object(
      from quest.players p left join xp x on x.player_id = p.id
      where (p.active or me.role <> 'player') and quest.sees(me, p.guild_id)), '[]'::jsonb),
   'org', (select jsonb_build_object('id', o.id, 'name', o.name) from quest.orgs o where o.id = quest.org_of(me.guild_id)),
+  -- where a Guildmaster can send a new quest: the guilds in their org, and whether each has the Quest Log
+  'org_guilds', case when me.role <> 'player' then coalesce((select jsonb_agg(jsonb_build_object('id', og.id, 'name', og.name, 'quests', quest.has(og.id, 'quests')) order by og.id)
+     from quest.guilds og where og.org_id = quest.org_of(me.guild_id)), '[]'::jsonb) end,
   'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'org_id', gu.org_id, 'name', gu.name, 'features', gu.features, 'quest_xp', gu.quest_xp, 'quest_gold', gu.quest_gold) order by gu.id) from quest.guilds gu
              where quest.sees(me, gu.id)),
   -- a hero sees the one board they're on, unless their access is switched off; Guildmasters see all of their guild's boards; what was turned in is only for the hero who brought it and the Guildmasters.
@@ -767,8 +770,12 @@ begin
         select * into k from quest.quests where id = qid and quest.runs(me, guild_id) for update;   -- the quest as it was, to spot reward and time changes
         if k.id is null then raise exception '[404] Quest not found'; end if;
       end if;
-      v_guild := coalesce(k.guild_id, case when quest.boss(me) then quest.toint(b->>'guild_id', 1, 2000000000, me.guild_id) else me.guild_id end);
-      if not exists (select 1 from quest.guilds where id = v_guild) or not quest.runs(me, v_guild) then raise exception '[404] Guild not found'; end if;
+      -- a Guildmaster may also send a NEW quest to another guild in their org (it's that guild's quest from then on); admins pick any guild they run
+      v_guild := coalesce(k.guild_id, case when quest.boss(me) or me.role = 'gm' then quest.toint(b->>'guild_id', 1, 2000000000, me.guild_id) else me.guild_id end);
+      if not exists (select 1 from quest.guilds where id = v_guild)
+         or not (quest.runs(me, v_guild) or (qid is null and me.role = 'gm' and quest.org_of(v_guild) = quest.org_of(me.guild_id))) then
+        raise exception '[404] Guild not found';
+      end if;
       if p_method = 'DELETE' then
         update quest.events set guild_id = v_guild where quest_id = qid and guild_id is null;   -- its news stays in this guild
         delete from quest.quests where id = qid;
@@ -788,9 +795,11 @@ begin
       -- Pay is only for an admin to set. A 'gm' posts at the guild's own rate, and editing a quest leaves its pay alone.
       -- An Org Admin words everything else, but posts at the guild's rate too: elite is a pay tier, so it's the owner's as well.
       if me.role = 'gm' then
-        if qid is null and not quest.has(v_guild, 'quests') then raise exception '[403] Quests are switched off for your guild'; end if;
+        if qid is null and not quest.has(v_guild, 'quests') then
+          raise exception '[403] %', case when v_guild = me.guild_id then 'Quests are switched off for your guild' else 'That guild doesn''t have the Quest Log' end;
+        end if;
         b := b - array['xp', 'gold', 'elite', 'reward_title', 'reward_item', 'reward_border', 'limited', 'ends_at', 'org_wide'] || case when qid is null
-          then (select jsonb_build_object('xp', quest_xp, 'gold', quest_gold) from quest.guilds where id = v_guild)
+          then (select jsonb_build_object('xp', quest_xp, 'gold', quest_gold, 'org_wide', coalesce((b->>'org_wide')::boolean, false)) from quest.guilds where id = v_guild)
           else jsonb_build_object('xp', k.xp, 'gold', k.gold, 'elite', k.elite, 'reward_title', k.reward_title, 'reward_item', k.reward_item, 'reward_border', k.reward_border,
                                   'limited', k.limited, 'ends_at', k.ends_at, 'org_wide', k.org_wide) end;
       elsif me.role = 'orgadmin' then

@@ -671,11 +671,22 @@ document.addEventListener('dragleave', e => { if (e.target.closest?.('.scribe') 
 document.addEventListener('drop', e => { const sc = e.target.closest?.('.scribe'); if (!sc) return; e.preventDefault(); sc.classList.remove('drop'); addPics(e.dataTransfer?.files || []); });
 document.addEventListener('change', e => { if (e.target.id === 'sc-file') { addPics(e.target.files || []); e.target.value = ''; } });
 const fromDraft = (gd, own) => !DRAFT ? {} : { ...Object.fromEntries(Object.entries(DRAFT).filter(([, v]) => v !== undefined)), xp: own && DRAFT.xp != null ? DRAFT.xp : gd.quest_xp, gold: own && DRAFT.gold != null ? DRAFT.gold : own && DRAFT.elite ? (gd.quest_gold || 100) * 2 : gd.quest_gold, elite: own && DRAFT.elite };
+const sendsOut = () => !isAdmin() && isMaster() && (S.org_guilds || []).some(x => x.quests && x.id !== S.me.guild_id);
+const gmTargets = () => (S.org_guilds || []).filter(x => x.quests);
+const gmNote = v => { const me = guildOf(S.me.guild_id), to = (S.org_guilds || []).find(x => String(x.id) === String(v));
+  return v === 'org' ? sendNote(true, me) : !to || to.id === S.me.guild_id ? `Only heroes in ${esc(me.name)} see it.`
+    : `It goes to the Quest Log of ${esc(to.name)}, at their pay. From then on it’s theirs: their Guildmaster or the admins look after it, and you won’t be able to edit it.`; };
+// a quest sent to another guild can't use this guild's heroes or quests, so those fields step aside
+const gmAway = (f, v) => { const away = v !== 'org' && +v !== S.me.guild_id;
+  for (const id of ['qe-prereq', 'qe-assign']) { const x = f.querySelector('#' + id); if (x) { x.disabled = away || x.dataset.off === '1'; x.closest('.field').hidden = away; } }
+  const pa = f.querySelector('#qe-party'); if (pa && !pa.dataset.lim) { pa.hidden = away; pa.disabled = away; }
+  const py = f.querySelector('#qe-pay'); if (py) py.hidden = away; };
 const sendNote = (all, gd) => (all ? `Any hero in ${esc(S.org?.name || 'the org')} can claim it. Turn-ins go to the Guildmaster of ${esc(gd.name)} and the admins.` : `Only heroes in ${esc(gd.name)} see it.`)
   + (editQ === 'new' ? '' : ' A posted quest stays in its guild, but you can open it to every guild or close it again.');
 // Send to: another guild re-opens the new-quest form in that guild, keeping what was typed; every guild just updates the note
 document.addEventListener('change', e => {
   if (e.target.id !== 'qe-send') return;
+  if (!isAdmin()) { const n = document.getElementById('qe-sendnote'); if (n) n.innerHTML = gmNote(e.target.value); gmAway(e.target.form, e.target.value); return; }
   const f = e.target.form, v = e.target.value, g = v === 'org' ? G() : +v, note = document.getElementById('qe-sendnote'), val = n => f.querySelector(`[name=${n}]`)?.value, num = n => val(n) === undefined || val(n) === '' ? undefined : +val(n);
   if (editQ !== 'new' || g === G()) { if (note) note.innerHTML = sendNote(v === 'org', guildOf(G())); return; }
   DRAFT = { ...(DRAFT || {}), title: val('title'), giver: val('giver'), flavor: val('flavor'), notes: val('notes'), objectives: String(val('objectives') || '').split('\n').filter(x => x.trim()),
@@ -2032,7 +2043,7 @@ function viewGuild() {
   const claimed = qs.filter(q => q.claimed_by && q.status !== 'complete');
   const owed = S.reward_claims.filter(c => !c.delivered_at);
   const tabs = all ? [['guilds', 'Guilds'], isOwner() && ['rewardsgh', 'Reward claims', owed.length], isOwner() && ['bonus', 'Bonus XP']].filter(Boolean)
-    : [(on('quests') || pend.length) && ['turnins', 'Quest turn-ins', pend.length], (on('bounties') || waitingIn(g)) && ['bturn', 'Bounty turn-ins', waitingIn(g)], on('quests') && ['claims', 'Claims'], on('quests') && ['quests', 'Quests'],
+    : [(on('quests') || pend.length) && ['turnins', 'Quest turn-ins', pend.length], (on('bounties') || waitingIn(g)) && ['bturn', 'Bounty turn-ins', waitingIn(g)], on('quests') && ['claims', 'Claims'], (on('quests') || sendsOut()) && ['quests', 'Quests'],
       on('bounties') && ['blist', 'Bounty Board'], ['players', 'Players'], adm && ['gset', 'Guild settings']].filter(Boolean);
   if (!tabs.some(t => t[0] === gtab)) gtab = tabs[0][0];
   let body = '';
@@ -2065,9 +2076,9 @@ function viewGuild() {
       return `<div class="parch ti"><h2 style="font-size:24px;color:#4a2a0f">${esc(q.title)}</h2><p class="meta" style="margin:0">Turned in by ${esc(sub?.name || 'unknown')} ${rel(q.submitted_at)} · Pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + 'g' : ''}</p>
        ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : '<p class="empty" style="padding:0">No note left.</p>'}
        <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-goq="${q.id}">Open quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
-  if (gtab === 'quests') body = editQ !== null ? questEditor() : SC.open ? scribeView() : `<p class="gacts" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-editq="new">Post a new quest</button><button class="btn claude" type="button" data-scribe>✦ Write one with Claude</button>${S.scribe_left != null ? `<span style="color:#cdb68a">${S.scribe_left} message${S.scribe_left === 1 ? '' : 's'} left today</span>` : ''}</p>
+  if (gtab === 'quests') body = (!on('quests') && !adm && editQ === null ? `<p class="payline" style="margin:0 0 14px">${esc(guildOf(g)?.name || "Your guild")} doesn’t have the Quest Log, but you can still write quests and send them to another guild in ${esc(S.org?.name || 'the org')}.</p>` : '') + (editQ !== null ? questEditor() : SC.open ? scribeView() : `<p class="gacts" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-editq="new">Post a new quest</button><button class="btn claude" type="button" data-scribe>✦ Write one with Claude</button>${S.scribe_left != null ? `<span style="color:#cdb68a">${S.scribe_left} message${S.scribe_left === 1 ? '' : 's'} left today</span>` : ''}</p>
     <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>Pays</th><th></th></tr></thead><tbody>${qs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
-      <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
+      <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
   if (gtab === 'players') body = guildPlayers();
   if (gtab === 'bonus') body = `<form class="form dark-in panel" id="bonusform"><label class="field"><span>Player</span><select name="player_id" id="bx-player" required><option value="">Choose a player</option>${S.guilds.map(x => `<optgroup label="${esc(x.name)}">${S.players.filter(p => p.active && p.guild_id === x.id).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label class="field"><span>XP (negative to remove)</span><input type="number" name="amount" id="bx-amount" step="1" value="250"></label>
@@ -2080,6 +2091,8 @@ function viewGuild() {
 }
 function questEditor() {
   const adm = isAdmin(), own = isOwner(), gd = guildOf(G()), mates = questsIn(G()), pickTo = adm && S.guilds.length > 1;
+  const gmT = !adm && editQ === 'new' ? gmTargets() : [], ownOn = gmT.some(x => x.id === S.me.guild_id), gmPick = gmT.some(x => x.id !== S.me.guild_id);
+  const gmTo = ownOn ? String(S.me.guild_id) : String(gmT[0]?.id ?? S.me.guild_id), away = gmPick && +gmTo !== S.me.guild_id;
   const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: gd.quest_xp, gold: gd.quest_gold, guild_id: gd.id, reward_title: '', reward_item: '', reward_border: '', elite: false, limited: false, ends_at: null, prereq_id: null, sort: (mates.length + 1) * 10, active: true, party: [], claim_hours: 6, org_wide: false, ...fromDraft(gd, own) } : S.quests.find(x => x.id === editQ);
   if (!q) { editQ = null; return ''; }
   const f = (n, l, v, t = 'text', ex = '') => `<label class="field"><span>${l}</span><input type="${t}" name="${n}" id="qe-${n}" value="${esc(v)}" ${ex}></label>`;
@@ -2089,7 +2102,9 @@ function questEditor() {
     ${editQ === 'new' && DRAFT?.scribe ? '<p class="wide payline">Filled in from the quest writer. Check it over, change anything you like, then post it. Claude learns from what you change.</p>' : ''}
     ${pickTo ? `<label class="field wide"><span>Send to</span><select name="send_to" id="qe-send">${(editQ === 'new' ? S.guilds : [gd]).map(g => `<option value="${g.id}" ${!q.org_wide && g.id === gd.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}<option value="org" ${q.org_wide ? 'selected' : ''}>Every guild in ${esc(S.org?.name || 'the org')}</option></select></label>
       <p class="wide payline" id="qe-sendnote" style="margin-top:-6px">${sendNote(q.org_wide, gd)}</p>` : ''}
-    ${own ? '' : `<p class="wide payline">This quest pays <b>${pay(q.xp, q.gold) || 'nothing'}</b>. Only the owner can change what quests pay.</p>`}
+    ${gmPick ? `<label class="field wide"><span>Send to</span><select name="send_to" id="qe-send">${gmT.map(g => `<option value="${g.id}" ${String(g.id) === gmTo ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${ownOn ? `<option value="org">Every guild in ${esc(S.org?.name || 'the org')}</option>` : ''}</select></label>
+      <p class="wide payline" id="qe-sendnote" style="margin-top:-6px">${gmNote(gmTo)}</p>` : ''}
+    ${own ? '' : `<p class="wide payline" id="qe-pay" ${away ? 'hidden' : ''}>This quest pays <b>${pay(q.xp, q.gold) || 'nothing'}</b>. Only the owner can change what quests pay.</p>`}
     ${f('title', 'Title', q.title, 'text', 'required maxlength="200"')}${f('giver', 'Quest giver', q.giver)}
     ${own ? f('xp', 'XP reward', q.xp, 'number', 'min="0" step="any"') : ''}${f('claim_hours', 'Hours to finish once claimed', q.claim_hours, 'number', 'min="1" max="168"')}${own ? f('gold', 'Gold reward', q.gold, 'number', 'min="0"') : ''}
     ${f('level', 'Quest level', q.level, 'number', 'min="1" max="99"')}${f('sort', 'Order in the log', q.sort, 'number')}
@@ -2100,13 +2115,13 @@ function questEditor() {
     ${f('link_url', 'Link (optional)', q.link_url, 'url', 'placeholder="https://"')}${f('link_label', 'Link text', q.link_label)}
     ${adm ? f('reward_title', 'Title reward (optional)', q.reward_title) + f('reward_item', 'Item reward (optional)', q.reward_item)
       + `<label class="field" id="qe-bdbox" ${q.elite ? '' : 'hidden'}><span>Portrait border reward (elite quests only)</span><select name="reward_border" id="qe-border" ${q.elite ? '' : 'disabled'}><option value="">None</option>${Object.entries(BORDERS).map(([k, b]) => `<option value="${k}" ${k === q.reward_border ? 'selected' : ''}>${b.n}</option>`).join('')}</select></label>` : ''}
-    <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${mates.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
+    <label class="field" ${away ? 'hidden' : ''}><span>Unlocks after</span><select name="prereq_id" id="qe-prereq" ${away ? 'disabled' : ''}><option value="">Nothing, available right away</option>${mates.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
     <div class="field"><span>Options</span>${adm ? `${own ? `<label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, double gold)</label>` : ''}${pickTo ? '' : `<label class="chk"><input type="checkbox" name="org_wide" ${q.org_wide ? 'checked' : ''}> Open to all of ${esc(S.org?.name || 'the org')} (any hero in any of its guilds can claim it)</label>`}<label class="chk"><input type="checkbox" name="limited" ${q.limited ? 'checked' : ''}> Limited quest (a group does it together, with a deadline)</label>` : ''}<label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
     ${adm ? `<label class="field" id="qe-endbox" ${q.limited ? '' : 'hidden'}><span>Limited quest ends (your time)</span><input type="datetime-local" name="ends_at" id="qe-ends" value="${q.ends_at ? localDT(q.ends_at) : ''}" ${q.limited ? 'required' : 'disabled'}></label>` : ''}
     ${(() => { const busy = q.status === 'submitted' || q.status === 'complete';
-      return `<label class="field wide" id="qe-asbox" ${q.limited ? 'hidden' : ''}><span>Assigned to ${busy ? '(turned in, put it back on the board to reassign)' : '(starts their timer, or leave it up for grabs)'}</span><select name="assign" id="qe-assign" ${busy || q.limited ? 'disabled' : ''}>
+      return `<label class="field wide" id="qe-asbox" ${q.limited || away ? 'hidden' : ''}><span>Assigned to ${busy ? '(turned in, put it back on the board to reassign)' : '(starts their timer, or leave it up for grabs)'}</span><select name="assign" id="qe-assign" data-off="${busy || q.limited ? 1 : 0}" ${busy || q.limited || away ? 'disabled' : ''}>
         <option value="">Nobody, up for grabs</option>${S.players.filter(p => p.active && p.role === 'player' && p.guild_id === q.guild_id && (pGets(p, 'quests') || q.claimed_by === p.id)).map(p => `<option value="${p.id}" ${q.claimed_by === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`; })()}
-    <fieldset class="wide" id="qe-party" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px" ${q.limited ? 'hidden disabled' : ''}><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can)</legend>
+    <fieldset class="wide" id="qe-party" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px" ${q.limited ? 'data-lim="1"' : ''} ${q.limited || away ? 'hidden disabled' : ''}><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can)</legend>
       <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active && p.guild_id === q.guild_id && (pGets(p, 'quests') || q.party.includes(p.id))).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
     ${adm ? limPicker(q) : q.limited ? '<p class="wide payline">Only an admin picks who is in a limited quest.</p>' : ''}
     <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? 'Post quest' : 'Save changes'}</button><button class="btn dark" type="button" data-editq="">Cancel</button>
@@ -2149,7 +2164,7 @@ document.addEventListener('submit', async e => {
     if (f.id === 'bonusform') { await api('POST', '/admin/bonus', d); toast('Reward granted'); chime(); await load(); }
     if (f.id === 'questform') {
       const fd = new FormData(f);
-      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), org_wide: fd.has('send_to') ? fd.get('send_to') === 'org' : fd.has('org_wide'), limited: fd.has('limited'), ends_at: fd.get('ends_at') ? new Date(fd.get('ends_at')).toISOString() : null, active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null, guild_id: G(), ...(editQ === 'new' && DRAFT?.orig ? { scribe_draft: DRAFT.orig } : {}) };
+      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), org_wide: fd.has('send_to') ? fd.get('send_to') === 'org' : fd.has('org_wide'), limited: fd.has('limited'), ends_at: fd.get('ends_at') ? new Date(fd.get('ends_at')).toISOString() : null, active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null, guild_id: !isAdmin() && /^\d+$/.test(d.send_to || '') ? +d.send_to : G(), ...(editQ === 'new' && DRAFT?.orig ? { scribe_draft: DRAFT.orig } : {}) };
       const was = editQ === 'new' ? null : S.quests.find(x => x.id === editQ), to = fd.has('assign') ? fd.get('assign') : null;
       delete body.assign; delete body.send_to;
       const id = editQ === 'new' ? (await api('POST', '/master/quests', body)).id : (await api('PUT', '/master/quests/' + editQ, body), editQ);
@@ -2159,7 +2174,8 @@ document.addEventListener('submit', async e => {
         else if (was?.claimed_by) { await api('POST', `/master/quests/${id}/release`); extra = ' and put up for grabs'; }
       }
       if (editQ === 'new') DRAFT = null;
-      toast((editQ === 'new' ? 'Quest posted' : 'Quest saved') + extra); editQ = null; await load();
+      const went = !isAdmin() && /^\d+$/.test(d.send_to || '') && +d.send_to !== S.me.guild_id ? (S.org_guilds || []).find(x => x.id === +d.send_to)?.name : '';
+      toast((editQ === 'new' ? (went ? 'Quest sent to ' + went : 'Quest posted') : 'Quest saved') + extra); editQ = null; await load();
     }
   } catch (err) {
     if (f.id === 'login') document.getElementById('lg-err').textContent = err.message; else toast(err.message, true);
