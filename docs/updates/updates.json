@@ -34,7 +34,8 @@
       "Quests a Guildmaster posts wait for the owner's approval before heroes see them. The owner finds them under Guild Hall, All guilds, Quest approvals, and can approve, edit first, or turn them down.",
       "Bounty turn-ins need a link to the proof now. The prospect's name or number is optional.",
       "Limited quests can go to whole guilds. Tick a guild and everyone in it is in the quest, its Guildmaster too and anyone who joins before it ends. Guildmasters in a limited quest see it in their Quest Log and can work on it, even if their guild has no Quest Log.",
-      "New for the owner: a Reports page. It shows what each guild turned in and earned today, yesterday, this week, this month or all time. Click a guild and its players open right below, and under that is every quest turned in, who turned it in and what happened to it. It keeps itself up to date like the rest of the site, so new turn-ins show up without a refresh."
+      "New for the owner: a Reports page. It shows what each guild turned in and earned today, yesterday, this week, this month or all time. Click a guild and its players open right below, and under that is every quest turned in, who turned it in and what happened to it. It keeps itself up to date like the rest of the site, so new turn-ins show up without a refresh. It also counts the quests made, how many by the owner and how many by each other guild's Guildmasters, with a list of each one.",
+      "When a Guildmaster writes a new quest, it now starts out going to the owner's guild. They can still pick another guild."
     ]
   },
   {
