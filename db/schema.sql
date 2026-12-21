@@ -423,3 +423,6 @@ create table if not exists quest.scribe_log (
   done          boolean not null default false
 );
 create index if not exists scribe_log_player on quest.scribe_log(player_id, created_at);
+-- When a quest started as a writer draft, the draft as Claude wrote it. The writer compares it with what was posted to learn
+-- from the managers' edits. Never sent to the page.
+alter table quest.quests add column if not exists scribe_draft jsonb;

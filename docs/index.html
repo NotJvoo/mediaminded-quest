@@ -2086,7 +2086,7 @@ function questEditor() {
   const ta = (n, l, v, wide = true, ex = '') => `<label class="field ${wide ? 'wide' : ''}"><span>${l}</span><textarea name="${n}" id="qe-${n}" ${ex}>${esc(v)}</textarea></label>`;
   return `<form class="form dark-in panel" id="questform">
     <h2 class="wide" style="font-size:24px;color:var(--gold2)">${editQ === 'new' ? 'Post a new quest' : 'Edit quest'}${adm && !pickTo && S.guilds.length > 1 ? ' for ' + esc(gd.name) : ''}</h2>
-    ${editQ === 'new' && DRAFT?.scribe ? '<p class="wide payline">Filled in from the quest writer. Check it over, change anything you like, then post it.</p>' : ''}
+    ${editQ === 'new' && DRAFT?.scribe ? '<p class="wide payline">Filled in from the quest writer. Check it over, change anything you like, then post it. Claude learns from what you change.</p>' : ''}
     ${pickTo ? `<label class="field wide"><span>Send to</span><select name="send_to" id="qe-send">${(editQ === 'new' ? S.guilds : [gd]).map(g => `<option value="${g.id}" ${!q.org_wide && g.id === gd.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}<option value="org" ${q.org_wide ? 'selected' : ''}>Every guild in ${esc(S.org?.name || 'the org')}</option></select></label>
       <p class="wide payline" id="qe-sendnote" style="margin-top:-6px">${sendNote(q.org_wide, gd)}</p>` : ''}
     ${own ? '' : `<p class="wide payline">This quest pays <b>${pay(q.xp, q.gold) || 'nothing'}</b>. Only the owner can change what quests pay.</p>`}
@@ -2149,7 +2149,7 @@ document.addEventListener('submit', async e => {
     if (f.id === 'bonusform') { await api('POST', '/admin/bonus', d); toast('Reward granted'); chime(); await load(); }
     if (f.id === 'questform') {
       const fd = new FormData(f);
-      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), org_wide: fd.has('send_to') ? fd.get('send_to') === 'org' : fd.has('org_wide'), limited: fd.has('limited'), ends_at: fd.get('ends_at') ? new Date(fd.get('ends_at')).toISOString() : null, active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null, guild_id: G() };
+      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), org_wide: fd.has('send_to') ? fd.get('send_to') === 'org' : fd.has('org_wide'), limited: fd.has('limited'), ends_at: fd.get('ends_at') ? new Date(fd.get('ends_at')).toISOString() : null, active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null, guild_id: G(), ...(editQ === 'new' && DRAFT?.orig ? { scribe_draft: DRAFT.orig } : {}) };
       const was = editQ === 'new' ? null : S.quests.find(x => x.id === editQ), to = fd.has('assign') ? fd.get('assign') : null;
       delete body.assign; delete body.send_to;
       const id = editQ === 'new' ? (await api('POST', '/master/quests', body)).id : (await api('PUT', '/master/quests/' + editQ, body), editQ);
@@ -2202,7 +2202,7 @@ document.addEventListener('click', async e => {
   if ('scx' in d) { SC.open = false; render(); return; }
   if ('scpicx' in d) { SC.pics.splice(+d.scpicx, 1); picsShow(); return; }
   if ('scnew' in d) { SC = { open: true, msgs: [], busy: false, err: '', keep: '', pics: [] }; render(); document.getElementById('sc-text')?.focus(); return; }
-  if (d.usedraft) { DRAFT = SC.msgs[+d.usedraft]?.draft ? { ...SC.msgs[+d.usedraft].draft, scribe: true } : null; SC.open = false; editQ = 'new'; render(); scrollTo(0, 0); return; }
+  if (d.usedraft) { DRAFT = SC.msgs[+d.usedraft]?.draft ? { ...SC.msgs[+d.usedraft].draft, scribe: true, orig: SC.msgs[+d.usedraft].draft } : null; SC.open = false; editQ = 'new'; render(); scrollTo(0, 0); return; }
   if (d.golim) { selQ = +d.golim; if (location.hash === '#quests') { e.preventDefault(); render(); } return; }
   if (S && await bountyClick(t, d)) return;
   if (d.claude) { const q = S.quests.find(x => x.id === +d.claude); if (q) navigator.clipboard.writeText(claudeText(q)).then(() => toast(`Opening a new ${d.app || 'Claude'} chat. The quest is copied too, in case it is not filled in.`), () => toast(`Opening ${d.app || 'Claude'}. Copy the quest text by hand if it is not there.`)); return; }   // the link itself opens Claude

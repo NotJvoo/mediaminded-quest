@@ -139,7 +139,24 @@ const example = q => [`${q.title}${q.elite ? ' (elite)' : ''}, in ${q.guild}`, `
   `objectives: ${(q.objectives || []).join(' / ')}`, q.notes && `notes: ${q.notes.replace(/\s+/g, ' ')}`,
   (q.reward_title || q.reward_item) && `reward_title: ${q.reward_title || '(none)'}. reward_item: ${q.reward_item || '(none)'}`].filter(Boolean).join('\n');
 const examples = c => c.examples?.length ? `\n\nThe newest quests on this board, for the house style and the business's own words. Some older quests on the board say how to fix things; if one of these does, follow your rules instead and only state the problem:\n\n${c.examples.map(example).join('\n\n')}` : '';
-const context = c => `About this conversation: you're talking with ${c.name}, ${({ admin: 'the owner', orgadmin: 'an admin of ' + (c.org || 'the company'), gm: 'a Guildmaster' })[c.role] || 'a manager'}. The quest is for the guild "${c.guild}"${c.org ? ' in ' + c.org : ''}. Today is ${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (Eastern time).${c.titles?.length ? ` Quest titles already used on this board, so don't repeat one: ${c.titles.join('; ')}.` : ''}${examples(c)}`;
+// What managers changed in the writer's recent drafts, field by field. Nobody explains their edits; the edits are the feedback.
+const FIELDS = [['title', 'title'], ['giver', 'giver'], ['flavor', 'story'], ['objectives', 'objectives'], ['notes', 'field notes'],
+  ['reward_title', 'reward title'], ['reward_item', 'reward item'], ['level', 'level'], ['claim_hours', 'hours to finish']];
+const norm = v => Array.isArray(v) ? v.map(x => String(x).trim()).filter(Boolean).join(' / ') : String(v ?? '').replace(/\s+/g, ' ').trim();
+const cut = t => t.length > 600 ? t.slice(0, 600) + '…' : t;
+function lessons(c) {
+  const list = (c.lessons || []).filter(l => l?.draft && l?.posted), out = [];
+  let same = 0;
+  for (const l of list) {
+    const ch = FIELDS.filter(([k]) => k in l.draft && norm(l.draft[k]) !== norm(l.posted[k]))
+      .map(([k, n]) => `- ${n}: you wrote "${cut(norm(l.draft[k])) || '(empty)'}", it became "${cut(norm(l.posted[k])) || '(empty)'}"`);
+    if (ch.length) out.push(`"${norm(l.posted.title)}":\n${ch.join('\n')}`); else same++;
+  }
+  if (!out.length && !same) return '';
+  return `\n\nWhat managers did with your recent drafts. They edit and post instead of explaining, so their edits are your feedback. Notice what they keep changing (wording, length, tone, objectives, rewards) and write that way from the start. Don't copy these quests.`
+    + (same ? `\n${same} of your last ${list.length} drafts were posted without changes.` : '') + (out.length ? '\n\n' + out.join('\n\n') : '');
+}
+const context = c => `About this conversation: you're talking with ${c.name}, ${({ admin: 'the owner', orgadmin: 'an admin of ' + (c.org || 'the company'), gm: 'a Guildmaster' })[c.role] || 'a manager'}. The quest is for the guild "${c.guild}"${c.org ? ' in ' + c.org : ''}. Today is ${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (Eastern time).${c.titles?.length ? ` Quest titles already used on this board, so don't repeat one: ${c.titles.join('; ')}.` : ''}${examples(c)}${lessons(c)}`;
 
 // The chat as the page sends it: [{role: 'user' | 'assistant', text, images?}], starting and ending with the manager.
 // A manager's message may carry screenshots: [{media_type, data}] with base64 data, already shrunk by the page.

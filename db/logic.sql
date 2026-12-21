@@ -212,7 +212,7 @@ select jsonb_build_object(
       where bb.board_day > quest.board_day() - 30
         and case when me.role <> 'player' then quest.runs(me, bp.guild_id) else bb.player_id = me.id end), '[]'::jsonb),
   'quests', coalesce((
-     select jsonb_agg(to_jsonb(k) || jsonb_build_object(
+     select jsonb_agg((to_jsonb(k) - 'scribe_draft') || jsonb_build_object(
               'party', coalesce((select jsonb_agg(qp.player_id) from quest.quest_party qp where qp.quest_id = k.id), '[]'::jsonb),
               'status', coalesce(s.status, 'active'), 'checked', coalesce(s.checked, '[]'::jsonb),
               'note', coalesce(s.note,''), 'feedback', coalesce(s.feedback,''),
@@ -808,14 +808,14 @@ begin
       end if;
       if qid is null then
         insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
-                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, ends_at, org_wide)
+                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, ends_at, org_wide, scribe_draft)
         values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
                 left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
                 v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
                 quest.toint(b->>'gold', 0, 100000, 0), left(coalesce(b->>'reward_title', ''), 120), left(coalesce(b->>'reward_item', ''), 200),
                 coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true),
                 quest.toint(b->>'claim_hours', 1, 168, 6), v_guild, quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
-                (b->>'limited')::boolean, (b->>'ends_at')::timestamptz, coalesce((b->>'org_wide')::boolean, false))
+                (b->>'limited')::boolean, (b->>'ends_at')::timestamptz, coalesce((b->>'org_wide')::boolean, false), quest.scribe_clean(b->'scribe_draft'))
         returning id into qid;
         insert into quest.quest_state(quest_id) values (qid);
         insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
@@ -1061,8 +1061,22 @@ begin
     'examples', coalesce((select jsonb_agg(t order by t.id desc) from (
        select k.id, kg.name as guild, k.title, k.giver, k.flavor, k.objectives, left(k.notes, 700) as notes, k.elite, k.reward_title, k.reward_item
          from quest.quests k join quest.guilds kg on kg.id = k.guild_id
-        where kg.org_id = g.org_id and k.title <> '' order by k.id desc limit 5) t), '[]'::jsonb));
+        where kg.org_id = g.org_id and k.title <> '' order by k.id desc limit 5) t), '[]'::jsonb),
+    -- the org's latest quests that started as writer drafts: the draft as written and the quest as it stands now,
+    -- so the writer learns from what managers changed before (or after) posting
+    'lessons', coalesce((select jsonb_agg(t order by t.id desc) from (
+       select k.id, k.scribe_draft as draft, jsonb_build_object('title', k.title, 'giver', k.giver, 'flavor', k.flavor, 'objectives', k.objectives,
+              'notes', left(k.notes, 1500), 'level', k.level, 'claim_hours', k.claim_hours, 'elite', k.elite,
+              'reward_title', k.reward_title, 'reward_item', k.reward_item) as posted
+         from quest.quests k join quest.guilds kg on kg.id = k.guild_id
+        where kg.org_id = g.org_id and k.scribe_draft is not null order by k.id desc limit 8) t), '[]'::jsonb));
 end $f$;
+-- a writer draft as the page sends it back with a new quest: only the quest's own fields, at a sane size, or nothing
+create or replace function quest.scribe_clean(d jsonb) returns jsonb language sql immutable as $f$
+  select case when jsonb_typeof(d) = 'object' and length(d::text) < 30000 then (
+    select nullif(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(d)
+     where key in ('title', 'giver', 'flavor', 'objectives', 'notes', 'level', 'claim_hours', 'elite', 'reward_title', 'reward_item')) end
+$f$;
 create or replace function quest.scribe_done(p_id bigint, p_in int, p_out int) returns void language sql as $f$
   update quest.scribe_log set done = true, input_tokens = p_in, output_tokens = p_out where id = p_id
 $f$;
