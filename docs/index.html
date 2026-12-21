@@ -873,6 +873,7 @@ async function load(quiet) {
     if (location.hash !== '#raid') celebrate(prev); notify(); limAlert();   // never cover a raid fight; it shows on the next tab
     if (quiet && (ovOpen || document.querySelector('#questform,#bountyform,#guildset,#scribeform') || [...document.querySelectorAll('#guildform input,#guildform textarea,#addplayer input,#accessform input')].some(x => x.value !== x.defaultValue || x.checked !== x.defaultChecked) || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
+    if (quiet) loadNums(NUM.range, true);   // the Reports page counts again with everything else
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
 }
 // a limited quest pops up once for everyone in it (and its Guildmaster), with a look at the border it gives
@@ -2110,14 +2111,16 @@ const NUM = { range: 'today', data: null, busy: false, err: '', guild: null, sor
 const NRANGE = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month'], ['all', 'All time']];
 const NCOLS = [['b_in', 'Bounties in'], ['b_paid', 'Paid'], ['b_back', 'Sent back'], ['b_wait', 'Waiting'], ['b_bonus', 'Daily bonus'], ['q_in', 'Quests in'], ['q_done', 'Quests done'], ['q_back', 'Sent back'], ['xp', 'XP'], ['gold', 'Gold']];
 const nSum = ps => Object.fromEntries(NCOLS.map(([k]) => [k, ps.reduce((a, p) => a + (+p[k] || 0), 0)]));
-async function loadNums(range = NUM.range) {
-  NUM.range = range; NUM.busy = true; NUM.err = ''; render();
-  try { NUM.data = await api('POST', '/master/numbers', { range }); NUM.at = Date.now(); } catch (err) { NUM.err = err.message; }
-  NUM.busy = false; render();
+// quiet: the page's own 20-second refresh. It keeps what's on screen until the new count is in, and a failed one leaves the last count up.
+async function loadNums(range = NUM.range, quiet) {
+  if (quiet && (NUM.busy || location.hash !== '#reports' || !isOwner())) return;
+  NUM.range = range; NUM.busy = true; NUM.err = ''; if (!quiet) render();
+  try { const d = await api('POST', '/master/numbers', { range }); if (NUM.range === range) { NUM.data = d; NUM.at = Date.now(); } } catch (err) { if (!quiet) NUM.err = err.message; }
+  NUM.busy = false; if (location.hash === '#reports') render();
 }
 function numbersView() {
   if (!NUM.data && !NUM.busy && !NUM.err) { setTimeout(() => loadNums(), 0); return '<p class="empty">Counting…</p>'; }
-  const d = NUM.data, bar = `<div class="numbar">${NRANGE.map(([k, l]) => `<button type="button" data-numr="${k}" class="${NUM.range === k ? 'on' : ''}">${l}</button>`).join('')}<span class="upd">${NUM.busy ? 'Counting…' : NUM.at ? 'Counted ' + new Date(NUM.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · <button type="button" class="link" data-numr="' + NUM.range + '">Refresh</button>' : ''}</span></div>`;
+  const d = NUM.data, bar = `<div class="numbar">${NRANGE.map(([k, l]) => `<button type="button" data-numr="${k}" class="${NUM.range === k ? 'on' : ''}">${l}</button>`).join('')}<span class="upd">${NUM.busy && !NUM.at ? 'Counting…' : NUM.at ? 'Counted ' + new Date(NUM.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · <button type="button" class="link" data-numr="' + NUM.range + '">Refresh</button>' : ''}</span></div>`;
   if (NUM.err) return bar + `<p class="empty">${esc(NUM.err)}</p>`;
   if (!d) return bar;
   const tile = (n, l) => `<div><b>${fmt(n)}</b><span>${l}</span></div>`;
