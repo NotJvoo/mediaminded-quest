@@ -397,3 +397,29 @@ alter table quest.quests  add column if not exists reward_border text not null d
 -- when it's approved. See quest.group_of().
 alter table quest.quests add column if not exists limited boolean not null default false;
 alter table quest.quests add column if not exists ends_at timestamptz;
+
+-- Orgs and Org Admins (2026-12-21). An org holds guilds. An 'orgadmin' runs every guild in their own guild's org: everything an
+-- admin does there except money (what quests and bounties pay, bonus XP, delivering real rewards) and making other admins.
+-- 'admin' is the owner and runs every guild in every org.
+create table if not exists quest.orgs (
+  id         serial primary key,
+  name       text not null,
+  created_at timestamptz not null default now()
+);
+insert into quest.orgs(id, name) values (1, 'Install America') on conflict do nothing;
+select setval('quest.orgs_id_seq', (select max(id) from quest.orgs));
+alter table quest.guilds add column if not exists org_id int not null default 1 references quest.orgs(id);
+alter table quest.players drop constraint if exists players_role_check;
+alter table quest.players add constraint players_role_check check (role in ('player', 'gm', 'orgadmin', 'admin'));
+-- an org-wide quest: any hero in its guild's org who gets the Quest Log can claim it
+alter table quest.quests add column if not exists org_wide boolean not null default false;
+-- The quest writer (function "scribe"): one row per message to Claude, for the daily limit and to see what it costs.
+create table if not exists quest.scribe_log (
+  id            bigserial primary key,
+  player_id     uuid not null references quest.players(id) on delete cascade,
+  created_at    timestamptz not null default now(),
+  input_tokens  int not null default 0,
+  output_tokens int not null default 0,
+  done          boolean not null default false
+);
+create index if not exists scribe_log_player on quest.scribe_log(player_id, created_at);

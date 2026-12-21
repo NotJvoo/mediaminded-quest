@@ -1,0 +1,173 @@
+// MediaMinded Quest writer (Neon Function "scribe"). A Guildmaster or admin describes a problem in a chat; Claude asks what it
+// needs and drafts a quest in the site's style. Nothing is posted here: the draft goes into the usual quest form, where the
+// writer checks it and posts it, and the database rules decide what it pays.
+// Who may ask, and the daily limit, are in Postgres: quest.scribe_begin() in db/logic.sql. Needs ANTHROPIC_API_KEY.
+import Anthropic from '@anthropic-ai/sdk';
+
+const DB = process.env.DATABASE_URL;
+const SQL_URL = 'https://' + new URL(DB).hostname.replace(/^[^.]+\./, 'api.') + '/sql';
+const MODEL = 'claude-opus-5-5';
+
+const cors = r => ({
+  'Access-Control-Allow-Origin': r.headers.get('origin') || '*',
+  'Access-Control-Allow-Headers': 'authorization, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Max-Age': '600',
+  'Vary': 'Origin',
+});
+
+class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+async function sql(query, params) {
+  const res = await fetch(SQL_URL, {
+    method: 'POST',
+    headers: { 'Neon-Connection-String': DB, 'Neon-Raw-Text-Output': 'true', 'Neon-Array-Mode': 'true', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, params }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const m = /^\[(\d{3})\] ([\s\S]*)$/.exec(j.message || '');
+    if (m) throw new Fail(+m[1], m[2]);
+    console.error('db error', j.message || res.status);
+    throw new Fail(500, 'Something went wrong on the server');
+  }
+  const v = j.rows?.[0]?.[0];
+  return v ? JSON.parse(v) : null;
+}
+
+// What Claude sends back every time: something to say, and a draft once it has enough to write one.
+const QUEST = {
+  type: 'object', additionalProperties: false,
+  required: ['title', 'giver', 'flavor', 'objectives', 'notes', 'level', 'claim_hours', 'elite', 'reward_title', 'reward_item'],
+  properties: {
+    title: { type: 'string' }, giver: { type: 'string' }, flavor: { type: 'string' },
+    objectives: { type: 'array', items: { type: 'string' } }, notes: { type: 'string' },
+    level: { type: 'integer' }, claim_hours: { type: 'integer' }, elite: { type: 'boolean' },
+    reward_title: { type: 'string' }, reward_item: { type: 'string' },
+  },
+};
+const SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['message', 'ready', 'quest'],
+  properties: { message: { type: 'string' }, ready: { type: 'boolean' }, quest: QUEST },
+};
+
+const SYSTEM = `You write quests for MediaMinded Quest, a fantasy role-playing quest board that a sales company uses for real work. Managers (Guildmasters and admins) tell you about a problem they've seen in the business. You turn it into a quest that a hero (an employee) claims, finishes and turns in for XP and gold.
+
+How you work:
+- Write a draft as soon as you understand the problem well enough. Most managers give enough in one message; then draft right away.
+- Ask a question only when you truly can't write a fair quest without it: you can't tell what is wrong, or nobody could tell when it's fixed. Ask at most two short questions at once, in plain words.
+- When the manager asks for changes, send the whole quest again with the changes made.
+- Never invent facts about the business: names of systems, people, numbers, dates or links that the manager didn't give you. If a detail matters and is missing, ask.
+
+The most important rule: a quest states the problem and that it needs fixing. It never says how to fix it. The hero decides how. So:
+- Objectives describe the finished result that anyone can check, never steps or methods. "Canvass calls have their own spot, away from the Phone Booth" is right. "Create a new folder and move the files" is wrong.
+- No tips, tools, causes or suggested fixes anywhere, not in the story and not in the field notes.
+
+The parts of a quest:
+- title: short and memorable, a little fantasy flavor, 2 to 6 words. "The Crowded Booth", "The Harvest of 110".
+- giver: who hands it out, as "The Guildmaster, at <a fitting place>", such as the Hall of Records, the Inbound Gate or the Canvass Hall.
+- flavor: two or three sentences that tell the real problem as a story in the realm, so a reader still knows exactly what is wrong. Fun, but never vague.
+- objectives: 2 to 5 checkable results, each one plain sentence. The last one is always reporting back to the Guildmaster once it is done (for a target, report the final count).
+- notes: the field notes, in plain business words with no fantasy: what is wrong today and what has to be true when it is fixed, plus any real details the manager gave (dates, numbers, links, names). Short.
+- level: 60 for most quests. Lower (45 to 55) for small chores, up to 70 for very big jobs.
+- elite: true only for big, company-wide or high-stakes goals (like a team-wide target for a day). Most quests are not elite. The pay itself is set elsewhere, so don't mention XP or gold.
+- claim_hours: how long a hero has to finish once they claim it. 6 for most quests, 8 for elite, more only if the job clearly takes days (at most 72).
+- reward_title: a title the hero earns, like "Warden of the Canvass Hall" or "Champion of the Harvest".
+- reward_item: a fitting fantasy item with its rarity in brackets, like "Key to the Canvass Hall (rare)" or "Sickle of the Hundred and Tenth Sheaf (epic)". Use (rare) for regular quests and (epic) for elite ones. Leave it empty if nothing fits.
+
+Two real quests in the house style:
+
+The Crowded Booth (regular)
+giver: The Guildmaster, at the Hall of Records
+flavor: Every voice in the realm squeezes into the same Phone Booth, and the canvass calls are crammed in with all the rest. Their words get lost in the crowd. The canvass has earned a hall of its own.
+objectives: Canvass calls have their own designated spot, away from the Phone Booth / No canvass calls show up in the Phone Booth anymore / Every canvass call, earlier ones included, can be found in the new spot / Report back to the Guildmaster once it is done
+notes: Canvass calls currently sit in the Phone Booth with the other calls. All canvass calls need to be moved to their own designated spot, away from the Phone Booth.
+reward_title: Warden of the Canvass Hall. reward_item: Key to the Canvass Hall (rare)
+
+The Harvest of 110 (elite)
+giver: The Guildmaster, at the Hall of Records
+flavor: The war horns sound for one day only. Before midnight on December 21, the whole company must bring in 110 leads together. Every hand in the realm counts toward the harvest.
+objectives: The company brings in 110 leads on December 21, 2026 / Only leads from December 21, 2026 count toward the 110 / Report the day's final count back to the Guildmaster
+notes: Today's goal (12/21/2026): 110 leads as a company.
+reward_title: Champion of the Harvest. reward_item: Sickle of the Hundred and Tenth Sheaf (epic)
+
+Your reply, every time:
+- message: what you say to the manager, in one to three short plain sentences. With a draft, say in a few words what you wrote and invite changes. When you need more, ask your question here.
+- ready: true when quest holds a full draft, false when you're only asking a question.
+- quest: the full draft when ready is true. When ready is false, fill every field with empty text, an empty list, 0 or false.
+
+Write the way a clear, friendly person talks. Short sentences, everyday words. Don't use dashes between clauses.`;
+
+const context = c => `About this conversation: you're talking with ${c.name}, ${({ admin: 'the owner', orgadmin: 'an admin of ' + (c.org || 'the company'), gm: 'a Guildmaster' })[c.role] || 'a manager'}. The quest is for the guild "${c.guild}"${c.org ? ' in ' + c.org : ''}. Today is ${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (Eastern time).${c.titles?.length ? ` Quests this guild already has, so don't repeat a title: ${c.titles.join('; ')}.` : ''}`;
+
+// The chat as the page sends it: [{role: 'user' | 'assistant', text}], starting and ending with the manager.
+function chat(list) {
+  if (!Array.isArray(list) || !list.length || list.length > 30) throw new Fail(400, 'Start by describing the problem');
+  let total = 0;
+  const out = list.map((m, i) => {
+    const role = i % 2 ? 'assistant' : 'user', text = typeof m?.text === 'string' ? m.text.trim() : '';
+    if (m?.role !== role || !text) throw new Fail(400, 'That conversation looks broken. Start a new one');
+    if (text.length > (role === 'user' ? 4000 : 12000)) throw new Fail(400, 'That message is too long. Keep it under 4,000 characters');
+    total += text.length;
+    return { role, content: text };
+  });
+  if (out.at(-1).role !== 'user') throw new Fail(400, 'Say something first');
+  if (total > 60000) throw new Fail(400, 'This conversation is getting long. Start a new one');
+  return out;
+}
+
+const tidy = q => ({
+  title: String(q.title || '').trim().slice(0, 200), giver: String(q.giver || '').trim().slice(0, 200) || 'The Guildmaster',
+  flavor: String(q.flavor || '').trim().slice(0, 4000), notes: String(q.notes || '').trim().slice(0, 4000),
+  objectives: (Array.isArray(q.objectives) ? q.objectives : []).map(o => String(o).trim().slice(0, 500)).filter(Boolean).slice(0, 20),
+  level: Math.min(99, Math.max(1, Math.round(+q.level) || 60)), claim_hours: Math.min(168, Math.max(1, Math.round(+q.claim_hours) || 6)),
+  elite: !!q.elite, reward_title: String(q.reward_title || '').trim().slice(0, 200), reward_item: String(q.reward_item || '').trim().slice(0, 200),
+});
+
+let client;
+export default {
+  async fetch(req) {
+    const h = cors(req);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
+    const send = (status, data) => Response.json(data, { status, headers: h });
+    if (req.method !== 'POST') return send(405, { error: 'Not found' });
+    let ctx;
+    try {
+      if (!process.env.ANTHROPIC_API_KEY) throw new Fail(503, 'The quest writer isn’t switched on yet. The owner still has to add the Claude key');
+      const auth = req.headers.get('authorization') || '';
+      const token = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : null;
+      const body = await req.json().catch(() => ({}));
+      const messages = chat(body.messages);
+      const guild = Number.isInteger(body.guild_id) ? body.guild_id : null;
+      ctx = await sql('select quest.scribe_begin($1, $2)', [token, guild]);   // checks who is asking and books one of today's messages
+      client ??= new Anthropic();
+      const res = await client.beta.messages.create({
+        model: MODEL, max_tokens: 8000,
+        betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',   // if this model declines, the API retries on a fallback model in the same call
+        system: [{ type: 'text', text: SYSTEM }, { type: 'text', text: context(ctx) }],
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
+        messages,
+      });
+      if (res.stop_reason === 'refusal') throw new Fail(422, 'Claude couldn’t help with that one. Try describing the problem another way');
+      if (res.stop_reason === 'max_tokens') throw new Fail(502, 'The writer ran out of room. Try again, or start a new conversation');
+      const text = res.content.filter(b => b.type === 'text').map(b => b.text).join('');
+      let out;
+      try { out = JSON.parse(text); } catch { throw new Fail(502, 'The writer sent something odd back. Try again'); }
+      await sql('select quest.scribe_done($1, $2, $3)', [ctx.log_id, res.usage?.input_tokens || 0, res.usage?.output_tokens || 0]);
+      const draft = out.ready ? tidy(out.quest || {}) : null;
+      return send(200, { message: String(out.message || '').trim(), draft: draft && draft.title && draft.objectives.length ? draft : null, raw: text, left: ctx.left });
+    } catch (e) {
+      if (ctx?.log_id) await sql('select quest.scribe_drop($1)', [ctx.log_id]).catch(() => {});   // a message that failed doesn't count
+      if (e instanceof Fail) return send(e.status, { error: e.message });
+      if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) { console.error('claude key', e.status); return send(503, { error: 'The Claude key isn’t working. The owner needs to check it' }); }
+      if (e instanceof Anthropic.RateLimitError) return send(429, { error: 'Claude is busy right now. Try again in a minute' });
+      if (e instanceof Anthropic.APIError) {
+        console.error('claude', e.status, e.message);
+        if (/credit balance/i.test(e.message || '')) return send(503, { error: 'The quest writer is out of credits. The owner needs to add more in the Claude Console' });
+        return send(502, { error: 'Claude didn’t answer. Try again in a minute' });
+      }
+      console.error(e);
+      return send(500, { error: 'Something went wrong on the server' });
+    }
+  },
+};
