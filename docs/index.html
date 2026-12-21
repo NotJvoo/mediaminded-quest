@@ -299,7 +299,7 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 .gatecard form{display:grid;gap:14px}
 .err{color:#9e2417;font-weight:700;min-height:1.4em;margin:0}
 /* overlays */
-.ov{position:fixed;inset:0;z-index:50;background:#0b0704d9;display:grid;place-items:center;padding:20px;animation:fade .25s}
+.ov{position:fixed;inset:0;z-index:50;background:#0b0704d9;display:grid;place-items:center;padding:20px;animation:fade .25s;overflow-y:auto}
 .ov .box{width:min(560px,100%);text-align:center;position:relative}
 .celeb h2{font:800 clamp(34px,7vw,58px) Cinzel,serif;color:var(--yel);text-shadow:0 0 6px #000,0 0 26px #ff9d00,0 3px 0 #000;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
 .celeb .what{font:700 22px Cinzel,serif;color:var(--gold2);margin:10px 0}
@@ -914,10 +914,12 @@ function overlay(html, after, party) {
   o.innerHTML = `<div class="box">${html}</div>`;
   if (party) { chime(true); for (let i = 0; i < 40; i++) { const s = document.createElement('i'); s.className = 'spark'; const a = Math.random() * 6.28, d = 140 + Math.random() * 260;
     s.style.cssText = `--c:${['#ffd21f','#f3cf6e','#c79bff','#fff'][i%4]};--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px;--r:${Math.random()*720}deg`; o.appendChild(s); } }
-  const close = () => { o.remove(); ovOpen = false; render(); if (after) after(); };
+  // shrink to fit short windows (or browser zoom), so the whole pop-up shows without scrolling; very short ones still scroll
+  const box = o.firstElementChild, fit = () => { box.style.zoom = ''; const h = box.offsetHeight, room = innerHeight - 40; box.style.zoom = h > room ? Math.max(.5, room / h).toFixed(3) : ''; };
+  const close = () => { o.remove(); ovOpen = false; removeEventListener('resize', fit); render(); if (after) after(); };
   o.addEventListener('click', e => { if (e.target.closest('[data-close]') || e.target === o) close(); });
   o.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
-  document.body.appendChild(o); o.querySelector('button')?.focus();
+  document.body.appendChild(o); fit(); addEventListener('resize', fit); setTimeout(fit, 400); document.fonts?.ready.then(fit); o.querySelector('button')?.focus();
 }
 function modal(html, onSubmit, fromTop) {   // fromTop: start at the story instead of jumping to the first field. onSubmit can return what to show next
   ovOpen = true;

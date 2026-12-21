@@ -21,6 +21,7 @@
     ],
     "changed": [
       "Fixed: some settings in the quest editor showed even when they didn't apply.",
+      "Fixed: pop-ups like the Limited quest alert were cut off on smaller or zoomed-in screens. They now shrink to fit the window.",
       "Some guilds now only see the first level reward. Unlock the Free Lunch at level 10 to see what comes after it.",
       "Only an admin can change what quests and bounties pay. Guildmasters still word their own board and choose who gets it.",
       "Admins are only alerted about turn-ins in their own guild, and in guilds that don't have a Guildmaster yet.",
