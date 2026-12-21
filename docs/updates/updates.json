@@ -13,9 +13,10 @@
       "When you turn in a bounty, its poster gets a large X and a dagger through it. If it's sent back, the poster goes back to normal and you can try it again.",
       "Admins can rename players, themselves included, under Players in the Guild Hall.",
       "Elite quests can now give a portrait border. The first one is Voidfire: black and purple flames that burn around your portrait wherever it shows. Finish The Harvest of 110 to earn it.",
-      "New quest type: Limited. It's a group quest for the whole guild, with a deadline. Nobody claims it. Anyone in it can tick objectives and turn it in, and everyone in it is paid when it's approved. When one goes up, it pops up on everyone's screen with a look at what it gives, and a banner with a countdown stays across the top of every page until time runs out."
+      "New quest type: Limited. It's a group quest with a deadline. Admins pick who gets it, from any guild: everyone, whole guilds, or one person at a time, even people who only have the Bounty Board. Nobody claims it. Anyone in it can tick objectives and turn it in, and everyone in it is paid when it's approved. When one goes up, it pops up on everyone's screen with a look at what it gives, and a banner with a countdown stays across the top of every page until time runs out."
     ],
     "changed": [
+      "Fixed: some settings in the quest editor showed even when they didn't apply.",
       "Some guilds now only see the first level reward. Unlock the Free Lunch at level 10 to see what comes after it.",
       "Only an admin can change what quests and bounties pay. Guildmasters still word their own board and choose who gets it.",
       "Admins are only alerted about turn-ins in their own guild, and in guilds that don't have a Guildmaster yet."

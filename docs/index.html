@@ -29,6 +29,7 @@ a{color:var(--gold2)}
 .btn.sm{font-size:14px;min-height:36px;padding:4px 12px}
 .link{background:none;border:0;color:var(--gold2);cursor:pointer;text-decoration:underline;padding:6px 4px;min-height:36px}
 :focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+[hidden]{display:none!important}   /* hidden always wins over a box's own display */
 .field{display:grid;gap:4px;font-size:15px}
 .field span{font-weight:600}
 input[type=text],input[type=password],input[type=number],input[type=url],textarea,select{width:100%;font-size:16px;padding:10px 12px;border-radius:6px;border:2px solid #6b4a2b;background:#fff8e6;color:var(--ink);min-height:44px}
@@ -610,6 +611,20 @@ const endsText = q => new Date(q.ends_at).toLocaleString('en-US', { timeZone: 'A
 // while a limited quest is on, a bar under the header on every page counts down to its end
 const limBar = () => { const qs = S.quests.filter(q => q.limited && q.active && !q.locked && !limOver(q) && ['active', 'rejected', 'submitted'].includes(q.status) && (inGroup(q) || (isMaster() && myJob(q.guild_id))));
   return qs.map(q => `<a class="limbar" href="#quests" data-golim="${q.id}"><span class="lt">Limited quest</span><span>${q.status === 'submitted' ? 'Turned in: <b>' + esc(q.title) + '</b> is awaiting the Guildmaster' : 'Get <b>' + esc(q.title) + '</b> completed!'}</span>${limTimer(q)}</a>`).join(''); };
+// who gets a limited quest: heroes from every guild, a whole guild at a time or one by one, like Who gets what
+function limPicker(q) {
+  const on = q.limited && q.party.length, heroes = S.players.filter(p => p.active && p.role === 'player'), all = hs => on && hs.length && hs.every(p => q.party.includes(p.id)) ? 'checked' : '';
+  const box = (p) => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" data-lg="${p.guild_id}" ${on && q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}${pGets(p, 'quests') ? '' : ' <small style="color:#cdb68a">(Bounty Board only)</small>'}</label>`;
+  return `<fieldset class="wide lgroup" id="qe-lgroup" style="border:1px solid #a35cff;border-radius:8px;padding:10px 14px" ${q.limited ? '' : 'hidden disabled'}><legend style="padding:0 6px;font-weight:600">Who gets this limited quest</legend>
+    <p style="margin:0 0 6px;color:#cdb68a">Pick anyone, from any guild, even people who only have the Bounty Board. Leave everything unticked for everyone in this guild who has the Quest Log.</p>
+    <label class="chk" style="font-weight:700"><input type="checkbox" data-lgall="*" ${all(heroes)}> Everyone, every guild</label>
+    ${S.guilds.map(g => { const hs = heroes.filter(p => p.guild_id === g.id); return hs.length ? `<div style="margin-top:6px;border-top:1px solid #5c4027;padding-top:4px"><label class="chk" style="font-weight:700;color:var(--gold2)"><input type="checkbox" data-lgall="${g.id}" ${all(hs)}> All of ${esc(g.name)}</label>
+      <div style="display:flex;flex-wrap:wrap;gap:0 18px;padding-left:26px">${hs.map(box).join('')}</div></div>` : ''; }).join('')}</fieldset>`;
+}
+function limSync(f) {   // the whole-guild and Everyone boxes follow the names under them
+  const all = [...f.querySelectorAll('#qe-lgroup input[data-lg]')];
+  f.querySelectorAll('#qe-lgroup input[data-lgall]').forEach(b => { const hs = b.dataset.lgall === '*' ? all : all.filter(x => x.dataset.lg === b.dataset.lgall); b.checked = hs.length > 0 && hs.every(x => x.checked); });
+}
 const localDT = iso => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 const limTimer = q => `<span class="timer ${limLeft(q) < 3600000 ? 'low' : ''}" data-until="${esc(q.ends_at)}">${dur(limLeft(q))}</span>`;
 const claimableByMe = q => isHero() && upForGrabs(q) && eligible(q);
@@ -757,7 +772,7 @@ function limAlert() {
   if (!q) return;
   ls.set(key(q), true);
   const me = meP(), bd = BORDERS[q.reward_border];
-  overlay(`<span class="limtag">Limited quest</span><h2>${esc(q.title)}</h2><p class="what">The whole guild, together</p>
+  overlay(`<span class="limtag">Limited quest</span><h2>${esc(q.title)}</h2><p class="what">Everyone in it, together</p>
     ${q.flavor ? `<p style="color:#e0cca0">${esc(q.flavor)}</p>` : ''}
     ${bd ? `<div class="bdprev">${por({ ...me, border: q.reward_border }, 120)}<p>${isHero() ? 'Finish it and this is yours' : 'Everyone who finishes it gets this'}: ${esc(bd.n)}</p></div>` : ''}
     <div class="gains"><div class="item"><div class="ico xp">XP</div><span>${fmt(q.xp)} experience each</span></div>
@@ -891,10 +906,10 @@ const guildOf = id => S.guilds.find(g => g.id === id), guildName = id => guildOf
 const PARTS = { quests: ['Quest Log', 'Quests heroes claim, work on and turn in'], bounties: ['Bounty Board', 'Daily wanted posters. Each one is good for one turn-in'], expedition: ['Expedition', 'Solo boss runs that pay gold'], raid: ['Raid', 'The group boss fight for loot'], shop: ['Shop', 'Spins for gear, and the Forge'], rewards: ['Level rewards', 'The real prizes, starting with a free lunch at level 10'] };
 const gHas = (g, k) => guildOf(g)?.features?.[k] !== false, has = k => isAdmin() || (gHas(S.me.guild_id, k) && !(isHero() && S.me.off?.includes(k)));
 const pGets = (p, k) => k === 'bounties' ? p.board !== false : !p.off?.includes(k);   // switched on for this hero (their guild needs it too)
-const hasQuests = () => has('quests'), hasBoard = () => has('bounties') && (isMaster() || S.me.board), homeTab = () => hasQuests() ? 'quests' : hasBoard() ? 'bounties' : has('expedition') ? 'expedition' : 'hero';
+const hasQuests = () => has('quests') || S.quests.some(q => q.limited && inGroup(q) && q.active), hasBoard = () => has('bounties') && (isMaster() || S.me.board), homeTab = () => hasQuests() ? 'quests' : hasBoard() ? 'bounties' : has('expedition') ? 'expedition' : 'hero';
 const canOpen = v => ({ quests: hasQuests, bounties: hasBoard, guild: isMaster }[v] || (() => !PARTS[v] || has(v)))();
 const byGm = x => pById(x.player_id)?.role === 'gm';
-const questsIn = g => S.quests.filter(q => q.guild_id === g), toReview = g => questsIn(g).filter(q => q.status === 'submitted').length + waitingIn(g);
+const questsIn = g => S.quests.filter(q => q.guild_id === g || (!isMaster() && q.limited && inGroup(q))), toReview = g => questsIn(g).filter(q => q.status === 'submitted').length + waitingIn(g);
 const gmsOf = g => S.players.filter(p => p.guild_id === g && p.active && p.role === 'gm');
 const myJob = g => g === S.me.guild_id || (isAdmin() && !gmsOf(g).length);   // an admin is only pinged about their own guild and guilds nobody runs
 const waitingIn = g => S.turnins.filter(t => t.status === 'pending' && t.guild_id === g && judges(t)).length;
@@ -1225,7 +1240,7 @@ function questDetail(q) {
   else if (q.status === 'submitted') foot = `<span class="state">Turned in by ${esc(sub?.name || 'the hero')} ${rel(q.submitted_at)}. Awaiting the Guildmaster.</span>${adm ? `<button class="btn" data-review="${q.id}" type="button">Review turn-in</button>` : ''}`;
   else if (q.locked) foot = `<span class="state" style="color:var(--red)">Requires: ${esc(pre?.title || 'an earlier quest')}</span>`;
   else if (q.limited) foot = limOver(q) ? `<span class="state" style="color:var(--red)">Time ran out at ${esc(endsText(q))}.</span>`
-    : `<div class="claimbox"><span class="state">${canWork ? 'Your guild has' : 'The whole guild is on it ·'}</span>${limTimer(q)}${prog}</div>${canWork ? `<div class="claimbox"><button class="btn" data-turnin="${q.id}" type="button" ${done < n ? 'disabled' : ''}>Complete Quest</button></div>` : ''}`;
+    : `<div class="claimbox"><span class="state">${canWork ? 'Your group has' : 'The group is on it ·'}</span>${limTimer(q)}${prog}</div>${canWork ? `<div class="claimbox"><button class="btn" data-turnin="${q.id}" type="button" ${done < n ? 'disabled' : ''}>Complete Quest</button></div>` : ''}`;
   else if (!q.claimed_by) foot = adm ? `<span class="state">Up for grabs. Nobody has claimed it yet.</span>`
     : eligible(q) ? `<span class="state">Claim it and you have ${q.claim_hours} hours to finish and turn it in.</span><button class="btn" data-claim="${q.id}" type="button">Claim quest</button>`
     : `<span class="state">Reserved for ${esc(allowed.map(p => p.name).join(', '))}</span>`;
@@ -1237,14 +1252,14 @@ function questDetail(q) {
     <div class="head"><span class="mk ${s.cls}" aria-hidden="true">${s.mk}</span><h2>${esc(q.title)}</h2>
       <div class="tags"><span class="tag">Level ${q.level}</span>${q.elite ? '<span class="tag elite">Elite</span>' : ''}${q.limited ? `<span class="tag lim">Limited</span><span class="tag">Ends ${esc(endsText(q))}</span>` : `<span class="tag">${q.claim_hours}h to finish</span>`}${!q.active ? '<span class="tag">Hidden</span>' : ''}</div></div>
     <p class="meta">Given by ${esc(q.giver)}${pre ? ' · Follows ' + esc(pre.title) : ''}</p>
-    ${q.limited && q.status !== 'complete' && !limOver(q) ? `<div class="banner lim">Limited quest. The whole guild works on this one together: anyone in it can tick objectives and turn it in. Everyone in it gets the rewards when it’s approved. It ends ${esc(endsText(q))}.</div>` : ''}
+    ${q.limited && q.status !== 'complete' && !limOver(q) ? `<div class="banner lim">Limited quest. Everyone in it works on this one together: anyone in it can tick objectives and turn it in. Everyone in it gets the rewards when it’s approved. It ends ${esc(endsText(q))}.</div>` : ''}
     ${q.status === 'rejected' && q.feedback ? `<div class="banner r">Sent back by the Guildmaster: ${esc(q.feedback)}</div>` : ''}
     ${q.status === 'complete' && q.feedback ? `<div class="banner g">The Guildmaster says: ${esc(q.feedback)}</div>` : ''}
     <div class="qbody"><div>
       ${q.flavor ? `<p class="flav">${esc(q.flavor)}</p>` : ''}
       <h3>Objectives</h3>
       <ul class="obj">${q.objectives.map((o, i) => `<li><label><input type="checkbox" data-obj="${q.id}:${i}" ${q.checked[i] ? 'checked' : ''} ${canWork ? '' : 'disabled'}><span>${esc(o)}</span></label></li>`).join('')}</ul>
-      <h3>${q.limited ? 'Who’s in it' : q.claimed_by ? (q.status === 'complete' ? 'Completed by' : 'Claimed by') : 'Who can claim it'}</h3><div class="party">${q.limited ? (q.group || []).map(pById).filter(Boolean).map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') || '<span class="empty" style="padding:0">Nobody yet</span>' : who ? `<span class="pm">${por(who, 34)}${esc(who.name)}</span>` : allowed.length ? allowed.map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') : '<span class="empty" style="padding:0">Any hero in the guild</span>'}</div>
+      <h3>${q.limited ? 'Who’s in it' : q.claimed_by ? (q.status === 'complete' ? 'Completed by' : 'Claimed by') : 'Who can claim it'}</h3><div class="party">${q.limited ? ((q.group || []).map(pById).filter(Boolean).map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') + ((n => n ? `<span class="empty" style="padding:0">and ${n} from other guild${n > 1 ? 's' : ''}</span>` : '')((q.group || []).filter(id => !pById(id)).length)) || '<span class="empty" style="padding:0">Nobody yet</span>') : who ? `<span class="pm">${por(who, 34)}${esc(who.name)}</span>` : allowed.length ? allowed.map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') : '<span class="empty" style="padding:0">Any hero in the guild</span>'}</div>
     </div><div>
       ${q.notes || q.link_url ? `<h3>Field notes</h3>${paras(q.notes)}${q.link_url ? `<p><a href="${esc(q.link_url)}" target="_blank" rel="noopener">${esc(q.link_label || q.link_url)}</a></p>` : ''}` : ''}
       <div class="askc"><a class="btn sm claude" href="${TOUCH ? claudeWeb(q) : 'claude://claude.ai/new?q=' + claudeQ(q)}" ${TOUCH ? 'target="_blank" rel="noopener"' : ''} data-claude="${q.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Open in Claude</a>
@@ -1992,13 +2007,14 @@ function questEditor() {
     ${adm ? f('reward_title', 'Title reward (optional)', q.reward_title) + f('reward_item', 'Item reward (optional)', q.reward_item)
       + `<label class="field" id="qe-bdbox" ${q.elite ? '' : 'hidden'}><span>Portrait border reward (elite quests only)</span><select name="reward_border" id="qe-border" ${q.elite ? '' : 'disabled'}><option value="">None</option>${Object.entries(BORDERS).map(([k, b]) => `<option value="${k}" ${k === q.reward_border ? 'selected' : ''}>${b.n}</option>`).join('')}</select></label>` : ''}
     <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${mates.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
-    <div class="field"><span>Options</span>${adm ? `<label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, double gold)</label><label class="chk"><input type="checkbox" name="limited" ${q.limited ? 'checked' : ''}> Limited quest (the whole guild does it together, with a deadline)</label>` : ''}<label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
+    <div class="field"><span>Options</span>${adm ? `<label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, double gold)</label><label class="chk"><input type="checkbox" name="limited" ${q.limited ? 'checked' : ''}> Limited quest (a group does it together, with a deadline)</label>` : ''}<label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
     ${adm ? `<label class="field" id="qe-endbox" ${q.limited ? '' : 'hidden'}><span>Limited quest ends (your time)</span><input type="datetime-local" name="ends_at" id="qe-ends" value="${q.ends_at ? localDT(q.ends_at) : ''}" ${q.limited ? 'required' : 'disabled'}></label>` : ''}
     ${(() => { const busy = q.status === 'submitted' || q.status === 'complete';
       return `<label class="field wide" id="qe-asbox" ${q.limited ? 'hidden' : ''}><span>Assigned to ${busy ? '(turned in, put it back on the board to reassign)' : '(starts their timer, or leave it up for grabs)'}</span><select name="assign" id="qe-assign" ${busy || q.limited ? 'disabled' : ''}>
         <option value="">Nobody, up for grabs</option>${S.players.filter(p => p.active && p.role === 'player' && p.guild_id === q.guild_id && (pGets(p, 'quests') || q.claimed_by === p.id)).map(p => `<option value="${p.id}" ${q.claimed_by === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`; })()}
-    <fieldset class="wide" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px"><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can). On a limited quest, who is in the group</legend>
+    <fieldset class="wide" id="qe-party" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px" ${q.limited ? 'hidden disabled' : ''}><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can)</legend>
       <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active && p.guild_id === q.guild_id && (pGets(p, 'quests') || q.party.includes(p.id))).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
+    ${adm ? limPicker(q) : q.limited ? '<p class="wide payline">Only an admin picks who is in a limited quest.</p>' : ''}
     <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? 'Post quest' : 'Save changes'}</button><button class="btn dark" type="button" data-editq="">Cancel</button>
       ${editQ !== 'new' ? '<span style="flex:1"></span><button class="btn red" type="button" data-delq>Delete quest</button>' : ''}</div></form>`;
 }
@@ -2062,7 +2078,11 @@ document.addEventListener('change', async e => {
   if (t.name === 'limited' && t.form?.id === 'questform') {   // a limited quest has an end time and nobody holds it
     const eb = document.getElementById('qe-endbox'), as = document.getElementById('qe-asbox');
     if (eb) { eb.hidden = !t.checked; const i = eb.querySelector('input'); i.disabled = !t.checked; i.required = t.checked; }
-    if (as) { as.hidden = t.checked; as.querySelector('select').disabled = t.checked; } return;
+    if (as) { as.hidden = t.checked; as.querySelector('select').disabled = t.checked; }
+    for (const [id, show] of [['qe-party', !t.checked], ['qe-lgroup', t.checked]]) { const fs = document.getElementById(id); if (fs) fs.hidden = fs.disabled = !show; } return;
+  }
+  if (t.dataset.lgall && t.form?.id === 'questform') { t.form.querySelectorAll('#qe-lgroup input[data-lg]').forEach(x => { if (t.dataset.lgall === '*' || x.dataset.lg === t.dataset.lgall) x.checked = t.checked; }); limSync(t.form); return; }
+  if (t.dataset.lg && t.form?.id === 'questform') { limSync(t.form); return;
   }
   if (t.name === 'elite' && t.form?.id === 'questform') {   // elite quests pay double the guild's usual gold (200 instead of 100); a custom amount is left alone
     const bx = document.getElementById('qe-bdbox'); if (bx) { bx.hidden = !t.checked; bx.querySelector('select').disabled = !t.checked; }   // only an elite quest can give a portrait border

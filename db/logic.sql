@@ -131,12 +131,14 @@ $f$;
 create or replace function quest.border_ok(v text, elite boolean) returns text language sql immutable as $f$
   select case when elite and v in ('voidfire') then v else '' end
 $f$;
--- Who is in a limited quest: every active hero in its guild who gets the Quest Log, or only its party if it has one.
+-- Who is in a limited quest. With no one picked: every active hero in its guild who gets the Quest Log.
+-- With people picked (its party): exactly those active heroes, from any guild, Quest Log or not.
 create or replace function quest.group_of(k quest.quests) returns uuid[] language sql stable as $f$
   select coalesce(array_agg(p.id order by p.name), '{}') from quest.players p
-   where p.guild_id = k.guild_id and p.active and p.role = 'player' and quest.can(p, 'quests')
-     and (not exists (select 1 from quest.quest_party qp where qp.quest_id = k.id)
-          or exists (select 1 from quest.quest_party qp where qp.quest_id = k.id and qp.player_id = p.id))
+   where p.active and p.role = 'player'
+     and case when exists (select 1 from quest.quest_party qp where qp.quest_id = k.id)
+              then exists (select 1 from quest.quest_party qp where qp.quest_id = k.id and qp.player_id = p.id)
+              else p.guild_id = k.guild_id and quest.can(p, 'quests') end
 $f$;
 -- A date and time from the page, or null if it isn't one.
 create or replace function quest.tots(v text) returns timestamptz language plpgsql stable as $f$
@@ -204,7 +206,7 @@ select jsonb_build_object(
      left join quest.quest_state s on s.quest_id = k.id
      left join quest.quest_state ps on ps.quest_id = k.prereq_id
      where case me.role when 'admin' then true when 'gm' then k.guild_id = me.guild_id
-                else k.active and k.guild_id = me.guild_id and quest.can(me, 'quests') end), '[]'::jsonb),
+                else k.active and ((k.guild_id = me.guild_id and quest.can(me, 'quests')) or (k.limited and me.id = any(quest.group_of(k)))) end), '[]'::jsonb),
   'events', coalesce((
      select jsonb_agg(to_jsonb(e) order by e.created_at desc)
      from (select v.* from (
@@ -471,9 +473,9 @@ begin
   m := regexp_match(p_path, '^/quests/(\d+)/(claim|drop|check|submit)$');
   if p_method = 'POST' and m is not null then
     qid := m[1]::int;
-    select * into k from quest.quests where id = qid and active and (guild_id = me.guild_id or me.role = 'admin') for update;
-    if k.id is null then raise exception '[404] Quest not found'; end if;
-    if not quest.can(me, 'quests') then raise exception '[403] Quests are not open to you'; end if;
+    select * into k from quest.quests where id = qid and active and (guild_id = me.guild_id or me.role = 'admin' or limited) for update;
+    if k.id is null or (k.limited and k.guild_id <> me.guild_id and me.role <> 'admin' and not (me.id = any(quest.group_of(k)))) then raise exception '[404] Quest not found'; end if;
+    if not k.limited and not quest.can(me, 'quests') then raise exception '[403] Quests are not open to you'; end if;
     insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
     select * into s from quest.quest_state where quest_id = qid for update;
     if k.prereq_id is not null and coalesce((select status from quest.quest_state where quest_id = k.prereq_id), '') <> 'complete' then
@@ -481,7 +483,7 @@ begin
     end if;
     -- a limited quest: nobody claims it, the whole group works on it until it ends
     if k.limited then
-      if m[2] in ('claim', 'drop') then raise exception '[400] Nobody claims a limited quest. The whole guild works on it together'; end if;
+      if m[2] in ('claim', 'drop') then raise exception '[400] Nobody claims a limited quest. Everyone in it works on it together'; end if;
       if not (me.id = any(quest.group_of(k))) then raise exception '[403] This limited quest is for other heroes'; end if;
       if k.ends_at <= now() then raise exception '[400] Time ran out on this limited quest'; end if;
     end if;
@@ -670,7 +672,7 @@ begin
       if k.id is null then raise exception '[404] Quest not found'; end if;
       insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
       select * into s from quest.quest_state where quest_id = qid for update;
-      if k.limited and m[2] in ('assign', 'release', 'extend') then raise exception '[400] A limited quest belongs to the whole guild, so nobody holds it'; end if;
+      if k.limited and m[2] in ('assign', 'release', 'extend') then raise exception '[400] A limited quest belongs to everyone in it, so nobody holds it'; end if;
       -- Hand the quest straight to a hero: it counts as their claim and starts their timer. Whoever had it loses it.
       if m[2] = 'assign' then
         if s.status in ('submitted', 'complete') then raise exception '[400] This quest is already turned in. Put it back on the board first'; end if;
@@ -794,7 +796,7 @@ begin
         insert into quest.quest_state(quest_id) values (qid);
         insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
         if (b->>'limited')::boolean then
-          insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. The whole guild has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
+          insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. Everyone in it has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
         end if;
       else
         update quest.quests set title = left(trim(b->>'title'), 200),
@@ -812,7 +814,7 @@ begin
         -- made limited (or given a new end): nobody holds it any more, and the guild hears about it. What was ticked stays ticked.
         if (b->>'limited')::boolean and (not k.limited or (b->>'ends_at')::timestamptz is distinct from k.ends_at) then
           update quest.quest_state set claimed_by = null, claimed_at = null, claim_expires_at = null, updated_at = now() where quest_id = qid and claimed_by is not null;
-          insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. The whole guild has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
+          insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. Everyone in it has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
         end if;
         n := jsonb_array_length(objs);
         update quest.quest_state set checked = (
@@ -833,10 +835,14 @@ begin
                     || case when v_gold > 0 then ' and ' || v_gold || ' gold' else '' end || ', ' || i || 'h to finish');
         end if;
       end if;
-      delete from quest.quest_party where quest_id = qid;
-      insert into quest.quest_party(quest_id, player_id)
-        select qid, pl.id from quest.players pl
-         where pl.guild_id = v_guild and pl.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(b->'party') = 'array' then b->'party' else '[]'::jsonb end));
+      -- who can claim it, or for a limited quest who is in it: then heroes from any guild, picked only by an admin
+      if not ((b->>'limited')::boolean and me.role <> 'admin') then
+        delete from quest.quest_party where quest_id = qid;
+        insert into quest.quest_party(quest_id, player_id)
+          select qid, pl.id from quest.players pl
+           where (pl.guild_id = v_guild or ((b->>'limited')::boolean and pl.role = 'player'))
+             and pl.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(b->'party') = 'array' then b->'party' else '[]'::jsonb end));
+      end if;
       return jsonb_build_object('ok', true, 'id', qid);
     end if;
 
@@ -956,7 +962,7 @@ begin
       update quest.events set guild_id = p.guild_id where player_id = p.id and guild_id is null;   -- their news stays with the old guild
       update quest.quest_state set claimed_by = null, claimed_at = null, claim_expires_at = null, status = 'active', checked = '[]', note = '', feedback = '', updated_at = now()
        where claimed_by = p.id and status in ('active', 'rejected');
-      delete from quest.quest_party qp using quest.quests k1 where qp.player_id = p.id and k1.id = qp.quest_id and k1.guild_id <> v_guild;
+      delete from quest.quest_party qp using quest.quests k1 where qp.player_id = p.id and k1.id = qp.quest_id and k1.guild_id <> v_guild and not k1.limited;
     end if;
     if coalesce(b->>'pin', '') <> '' or (b->>'active')::boolean is false then
       delete from quest.sessions where player_id = p.id and player_id <> me.id;
