@@ -102,6 +102,7 @@ main.wrap{padding-block:20px 60px}
 .qd h2{font-size:clamp(26px,3.2vw,36px);color:#4a2a0f;flex:1 1 280px}
 .tags{display:flex;flex-wrap:wrap;gap:8px}
 .tag{font-size:14px;font-weight:600;padding:2px 10px;border-radius:20px;border:1px solid var(--soft);white-space:nowrap}
+.tag.wait{border-color:#d6a640;color:#f0c75e}
 .tag.elite{background:var(--red);color:#fbe7c0;border-color:#000}
 .meta{margin:8px 0 0;font-size:15px;color:var(--soft)}
 .qbody{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px 36px;margin-top:16px}
@@ -909,7 +910,7 @@ function celebrate(prev) {
 const told = new Set();
 function sentBack(e) {
   const at = Date.parse(e.created_at), x = S.turnins.find(t => t.player_id === S.me.id && t.status === 'rejected' && !told.has(t.id) && Math.abs(Date.parse(t.reviewed_at) - at) < 1000); if (x) told.add(x.id);
-  alertNote('Not the right one', (x ? `${x.target} was sent back${x.feedback ? `: “${x.feedback}”` : '.'}` : 'One of your bounties was sent back.') + (hasBoard() && (!x || x.board_day === S.board.day) ? ` ${x ? foeOf(x).name + ' is' : 'The poster is'} up for grabs again.` : ''), null, hasBoard() ? 'bounties' : null);
+  alertNote('Not the right one', (x ? `${tgt(x)} was sent back${x.feedback ? `: “${x.feedback}”` : '.'}` : 'One of your bounties was sent back.') + (hasBoard() && (!x || x.board_day === S.board.day) ? ` ${x ? foeOf(x).name + ' is' : 'The poster is'} up for grabs again.` : ''), null, hasBoard() ? 'bounties' : null);
 }
 // Pop-up alerts: a quest coming back up for grabs (or, for the Guildmaster, claims and turn-ins).
 function notify() {
@@ -1012,6 +1013,7 @@ const hasQuests = () => has('quests') || S.quests.some(q => q.limited && inGroup
 const canOpen = v => ({ quests: hasQuests, bounties: hasBoard, guild: isMaster }[v] || (() => !PARTS[v] || has(v)))();
 const byGm = x => pById(x.player_id)?.role === 'gm';
 const questsIn = g => S.quests.filter(q => q.guild_id === g || (!isMaster() && (q.org_wide || (q.limited && inGroup(q))))), toReview = g => questsIn(g).filter(q => q.status === 'submitted').length + waitingIn(g);
+const waitQ = () => isOwner() ? S.quests.filter(q => q.pending) : [];
 const gmsOf = g => S.players.filter(p => p.guild_id === g && p.active && p.role === 'gm');
 const myJob = g => g === S.me.guild_id || (isAdmin() && !gmsOf(g).length);   // an admin is only pinged about their own guild and guilds nobody runs
 const waitingIn = g => S.turnins.filter(t => t.status === 'pending' && t.guild_id === g && judges(t)).length;
@@ -1082,17 +1084,19 @@ function viewBounties() {
       ${up && mine ? huntBar(b, S.me.id) : ''}${up && m ? `<div class="crew"><h2>Today’s hunt</h2>${crew.map(({ p, n }) => `<div><b>${esc(p.name)}</b>${huntBar(b, p.id, true)}<span>${n} of ${b.goal}${bonusWon(p.id) ? ', bonus won' : ''}</span></div>`).join('') || '<p>Nobody has this board yet. Pick who gets it in the board settings.</p>'}</div>` : ''}
       <div class="bbgrid">${foes.map((f, i) => poster(b, f, i + 1, mine)).join('')}</div></div></div></section>${old.length ? `<section class="parch" style="padding:18px 22px;margin-top:22px"><h2 style="font-size:22px;color:#4a2a0f;margin-bottom:10px">From earlier boards</h2>${turninList(old)}</section>` : ''}`;
 }
-const turninList = ts => `<ul class="tins">${ts.map(t => `<li><span><b>${esc(t.target)}</b> · ${rel(t.submitted_at)}</span><span><span class="stt ${t.status}">${STT[t.status]}</span>${t.status === 'pending' ? ` <button class="link" style="color:#7b2c10" type="button" data-takeback="${t.id}">Take it back</button>` : ''}</span>${t.feedback && t.status !== 'pending' ? `<q>${esc(t.feedback)}</q>` : ''}</li>`).join('')}</ul>`;
+// what a bounty turn-in is called: the prospect if the hero gave one, else the link's page
+const tgt = t => t.target || (() => { try { const u = new URL(t.link_url); return 'Proof on ' + u.hostname.replace(/^www\./, ''); } catch { return 'A turn-in'; } })();
+const turninList = ts => `<ul class="tins">${ts.map(t => `<li><span><b>${esc(tgt(t))}</b> · ${rel(t.submitted_at)}</span><span><span class="stt ${t.status}">${STT[t.status]}</span>${t.status === 'pending' ? ` <button class="link" style="color:#7b2c10" type="button" data-takeback="${t.id}">Take it back</button>` : ''}</span>${t.feedback && t.status !== 'pending' ? `<q>${esc(t.feedback)}</q>` : ''}</li>`).join('')}</ul>`;
 function openBounty(slot) {
   const b = myBoard(), boss = isHero() ? 'Guildmaster' : 'admin', day = S.board.day, f = b && targetsOf(day, bSeed(b))[slot - 1], ts = onSlot(slot); if (!f) return;
   const can = !ts.some(t => t.status !== 'rejected');
   modal(`<div class="bmod"><div class="pic">${foeSpr(f, 120, 140)}</div><div><h2>${esc(f.name)}</h2><p class="meta">Wanted for ${esc(b.title.charAt(0).toLowerCase() + b.title.slice(1))} · Pays ${bPay(b)}</p></div></div>
     ${ts.length ? `<h3>What you’ve turned in</h3>${turninList(ts)}` : ''}
-    ${can ? `${b.proof ? `<h3>What to bring back</h3><p>${esc(b.proof).replace(/\n/g, '<br>')}</p>` : ''}<h3>Turn one in</h3><label class="field"><span>Who did you bring back?</span><input type="text" name="target" id="bt-target" maxlength="200" required autocomplete="off"></label>
-      <label class="field"><span>Link to the proof <small>(optional)</small></span><input type="url" name="link_url" id="bt-link" maxlength="1000" placeholder="https://"></label>
+    ${can ? `${b.proof ? `<h3>What to bring back</h3><p>${esc(b.proof).replace(/\n/g, '<br>')}</p>` : ''}<h3>Turn one in</h3><label class="field"><span>Link to the proof</span><input type="url" name="link_url" id="bt-link" maxlength="1000" placeholder="https://" required></label>
+      <label class="field"><span>Prospect name or number <small>(optional)</small></span><input type="text" name="target" id="bt-target" maxlength="200" autocomplete="off"></label>
       <label class="field"><span>Anything the ${boss} should know <small>(optional)</small></span><textarea name="note" id="bt-note" maxlength="2000"></textarea></label>` : ''}
     <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>${can ? 'Not yet' : 'Close'}</button>${can ? '<button class="btn" type="submit">Turn it in</button>' : ''}</div>`,
-    async fd => { await api('POST', `/bounties/${b.id}/turnin`, { ...Object.fromEntries(fd), slot, day }); return () => overlay(bountyInHtml(f, b, fd.get('target'), boss), null, true); }, true);
+    async fd => { await api('POST', `/bounties/${b.id}/turnin`, { ...Object.fromEntries(fd), slot, day }); return () => overlay(bountyInHtml(f, b, fd.get('target') || tgt({ link_url: fd.get('link_url') }), boss), null, true); }, true);
 }
 // the pop-up when someone turns one in: the X is slashed on and the dagger goes in. The pay comes later, if it's approved.
 const bountyInHtml = (f, b, target, boss) => `<h2>Got them!</h2><p class="what">${esc(target)}</p>
@@ -1106,10 +1110,10 @@ const tLink = t => t.link_url ? `<p><a href="${esc(t.link_url)}" target="_blank"
 function guildTurnins() {
   const ts = S.turnins.filter(t => t.guild_id === G()), many = boardsOf(G()).length > 1, wait = ts.filter(t => t.status === 'pending').reverse(), done = ts.filter(t => t.status !== 'pending').sort((x, y) => Date.parse(y.reviewed_at) - Date.parse(x.reviewed_at)).slice(0, 60);
   return `${wait.length ? `<div class="cards">${wait.map(t => { const p = pById(t.player_id), b = S.bounties.find(x => x.id === t.bounty_id), n = cnt(onDay(t.player_id, t.board_day), 'approved'), bonus = b && n + 1 === b.goal && !bonusWon(t.player_id, t.board_day) && pay(b.bonus_xp, b.bonus_gold);
-    return `<article class="parch ti bt"><div class="pic">${foeSpr(foeOf(t), 92, 92)}</div><div><h2>${esc(t.target)}</h2><p class="meta">${esc(p?.name || 'A hero')} brought this in ${rel(t.submitted_at)}${t.board_day === S.board.day ? '' : ' on an earlier board'} · ${n} paid that day so far</p>${many ? `<p>Their board asks for: <b>${esc(t.bounty)}</b></p>` : ''}${t.note ? `<p>${esc(t.note).replace(/\n/g, '<br>')}</p>` : ''}${tLink(t)}
+    return `<article class="parch ti bt"><div class="pic">${foeSpr(foeOf(t), 92, 92)}</div><div><h2>${esc(tgt(t))}</h2><p class="meta">${esc(p?.name || 'A hero')} brought this in ${rel(t.submitted_at)}${t.board_day === S.board.day ? '' : ' on an earlier board'} · ${n} paid that day so far</p>${many ? `<p>Their board asks for: <b>${esc(t.bounty)}</b></p>` : ''}${t.note ? `<p>${esc(t.note).replace(/\n/g, '<br>')}</p>` : ''}${tLink(t)}
       ${t.dups?.length ? `<div class="banner r">Check this one: ${t.dups.slice(0, 3).map(o => `${esc(o.name)} also turned it in ${rel(o.submitted_at)} (${STT[o.status].toLowerCase()})`).join(', ')}.</div>` : ''}${bonus ? `<div class="banner y">Paying this one makes ${b.goal}, so ${esc(p?.name || 'they')} also wins the daily bonus of ${bonus}.</div>` : ''}
       ${judges(t) ? `<div class="acts" style="margin-top:12px"><button class="btn" type="button" data-btok="${t.id}">Pay ${bPay(t)}</button><button class="btn sm dark" type="button" data-btno="${t.id}">Send back</button></div>` : '<p><b>An admin approves what a Guildmaster brings in.</b></p>'}</div></article>`; }).join('')}</div>` : '<p class="empty">Nothing is waiting for you. Turn-ins show up here as heroes bring them in.</p>'}
-    ${done.length ? `<h2 style="font-size:22px;color:var(--gold2);margin:26px 0 10px">Decided</h2><div class="scroll"><table class="tbl"><thead><tr><th>Brought in</th><th>Hero</th><th>Decision</th><th></th></tr></thead><tbody>${done.map(t => `<tr><td><b>${esc(t.target)}</b></td><td>${esc(pById(t.player_id)?.name || 'unknown')}</td><td>${t.status === 'approved' ? `<span style="color:#7fd65a">Paid ${bPay(t)}</span>` : '<span style="color:#ff9b86">Sent back</span>'} <span style="color:#bfa77c">${rel(t.reviewed_at)}</span></td><td>${t.status === 'rejected' && judges(t) ? `<button class="btn sm dark" type="button" data-btok="${t.id}">Pay it after all</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
+    ${done.length ? `<h2 style="font-size:22px;color:var(--gold2);margin:26px 0 10px">Decided</h2><div class="scroll"><table class="tbl"><thead><tr><th>Brought in</th><th>Hero</th><th>Decision</th><th></th></tr></thead><tbody>${done.map(t => `<tr><td><b>${esc(tgt(t))}</b></td><td>${esc(pById(t.player_id)?.name || 'unknown')}</td><td>${t.status === 'approved' ? `<span style="color:#7fd65a">Paid ${bPay(t)}</span>` : '<span style="color:#ff9b86">Sent back</span>'} <span style="color:#bfa77c">${rel(t.reviewed_at)}</span></td><td>${t.status === 'rejected' && judges(t) ? `<button class="btn sm dark" type="button" data-btok="${t.id}">Pay it after all</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 const boardWords = b => `<label class="field wide"><span>What heroes bring in</span><input type="text" name="title" id="be-title" maxlength="120" required value="${esc(b.title)}" autocomplete="off"></label>
     <label class="field wide"><span>What counts as proof</span><textarea name="proof" id="be-proof" maxlength="1000">${esc(b.proof)}</textarea></label>`;
@@ -1212,7 +1216,7 @@ async function bountyClick(t, d) {
   if (d.takeback) return run(async () => { await api('POST', `/turnins/${d.takeback}/withdraw`); t.closest('.ov')?.remove(); ovOpen = false; }, 'Taken back. You can turn it in again.');
   if (d.btok) { const x = S.turnins.find(o => o.id === +d.btok); return run(async () => { await api('POST', `/master/turnins/${d.btok}/review`, { approve: true }); chime(true); }, `Paid ${pById(x?.player_id)?.name || 'the hero'} ${bPay(x)}`); }
   if (d.btno) { const x = S.turnins.find(o => o.id === +d.btno), who = pById(x.player_id)?.name || 'the hero';
-    modal(`<h2 style="font-size:28px;color:#4a2a0f">Send back ${esc(x.target)}?</h2><p>${esc(who)} gets no pay for this one, but can turn it in again. You can still pay it later.</p><label class="field"><span>Tell ${esc(who)} why</span><textarea name="feedback" id="bn-why" maxlength="1000" placeholder="Not the one we are after."></textarea></label>
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">Send back ${esc(tgt(x))}?</h2><p>${esc(who)} gets no pay for this one, but can turn it in again. You can still pay it later.</p><label class="field"><span>Tell ${esc(who)} why</span><textarea name="feedback" id="bn-why" maxlength="1000" placeholder="Not the one we are after."></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn red" type="submit">Send back</button></div>`, async fd => { await api('POST', `/master/turnins/${x.id}/review`, { approve: false, feedback: fd.get('feedback') }); toast('Sent back to ' + who); }); return true; }
   if (d.hall) { if (d.hall === 'all') { hallAll = true; ls.set('mmq-hall', true); gtab = 'guilds'; } else { setG(+d.hall); gtab = d.to || gtab; } editQ = null; newB = false; render(); scrollTo(0, 0); return true; }
   if (d.delguild) { if (!d.armed) { d.armed = 1; t.textContent = 'Click again to remove it'; setTimeout(() => { if (t.isConnected) { delete d.armed; t.textContent = 'Remove this guild'; } }, 3500); return true; }
@@ -1252,7 +1256,7 @@ function render() {
   if (!S.me.class || picking) return renderPick();
   let v = (location.hash || '#' + homeTab()).slice(1);
   if (!['quests', 'bounties', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild'].includes(v) || !canOpen(v)) v = homeTab();
-  const pending = isMaster() ? S.guilds.reduce((n, g) => n + (myJob(g.id) ? toReview(g.id) : S.turnins.filter(t => t.guild_id === g.id && t.status === 'pending' && byGm(t)).length), 0) + (isOwner() ? S.reward_claims.filter(c => !c.delivered_at).length : 0) : 0;
+  const pending = isMaster() ? S.guilds.reduce((n, g) => n + (myJob(g.id) ? toReview(g.id) : S.turnins.filter(t => t.guild_id === g.id && t.status === 'pending' && byGm(t)).length), 0) + (isOwner() ? S.reward_claims.filter(c => !c.delivered_at).length + waitQ().length : 0) : 0;
   const rwReady = S.rewards.filter(rewardReady).length;
   const mineReady = S.quests.filter(q => claimableByMe(q) || (q.claimed_by === S.me.id && working(q))).length;
   const canAlert = 'Notification' in window && Notification.permission === 'default';
@@ -1304,7 +1308,7 @@ fetch('updates/updates.json', { cache: 'no-cache' }).then(r => r.json()).then(d 
 }).catch(() => {});
 const newsBar = () => !NEWS ? '<div id="newsbar"></div>' : ls.get('mmq-news', '') === NEWS.id ? '' : `<div class="news"><a href="${esc(NEWS.href)}" data-news>${esc(NEWS.t)}</a><span>${esc(NEWS.d)}</span><button class="link" type="button" data-newsx>Dismiss</button></div>`;
 function viewQuests() {
-  const me = S.me.id, adm = isMaster(), on = q => q.active;
+  const me = S.me.id, adm = isMaster(), on = q => q.active && !q.pending;
   const all = questsIn(G()), head = `<div class="qhead"><h1 class="h1">Quest Log</h1><a class="updl" href="updates/">Patch notes</a></div>`;
   const groups = [
     ['Limited time', all.filter(q => on(q) && q.limited && !q.locked && ['active', 'rejected'].includes(q.status) && (adm || (inGroup(q) && !limOver(q))))],
@@ -2042,7 +2046,7 @@ function viewGuild() {
   const pend = qs.filter(q => q.status === 'submitted');
   const claimed = qs.filter(q => q.claimed_by && q.status !== 'complete');
   const owed = S.reward_claims.filter(c => !c.delivered_at);
-  const tabs = all ? [['guilds', 'Guilds'], isOwner() && ['rewardsgh', 'Reward claims', owed.length], isOwner() && ['bonus', 'Bonus XP']].filter(Boolean)
+  const tabs = all ? [['guilds', 'Guilds'], isOwner() && ['qok', 'Quest approvals', waitQ().length], isOwner() && ['rewardsgh', 'Reward claims', owed.length], isOwner() && ['bonus', 'Bonus XP']].filter(Boolean)
     : [(on('quests') || pend.length) && ['turnins', 'Quest turn-ins', pend.length], (on('bounties') || waitingIn(g)) && ['bturn', 'Bounty turn-ins', waitingIn(g)], on('quests') && ['claims', 'Claims'], (on('quests') || sendsOut()) && ['quests', 'Quests'],
       on('bounties') && ['blist', 'Bounty Board'], ['players', 'Players'], adm && ['gset', 'Guild settings']].filter(Boolean);
   if (!tabs.some(t => t[0] === gtab)) gtab = tabs[0][0];
@@ -2050,6 +2054,7 @@ function viewGuild() {
   if (gtab === 'bturn') body = guildTurnins();
   if (gtab === 'blist') body = boardSettings();
   if (gtab === 'guilds') body = guildList();
+  if (gtab === 'qok') body = questApprovals();
   if (gtab === 'gset') body = guildSettings();
   if (gtab === 'rewardsgh') {
     const rw = k => S.rewards.find(r => r.key === k) || { title: k, level: '?' };
@@ -2077,8 +2082,8 @@ function viewGuild() {
        ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : '<p class="empty" style="padding:0">No note left.</p>'}
        <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-goq="${q.id}">Open quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
   if (gtab === 'quests') body = (!on('quests') && !adm && editQ === null ? `<p class="payline" style="margin:0 0 14px">${esc(guildOf(g)?.name || "Your guild")} doesn’t have the Quest Log, but you can still write quests and send them to another guild in ${esc(S.org?.name || 'the org')}.</p>` : '') + (editQ !== null ? questEditor() : SC.open ? scribeView() : `<p class="gacts" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-editq="new">Post a new quest</button><button class="btn claude" type="button" data-scribe>✦ Write one with Claude</button>${S.scribe_left != null ? `<span style="color:#cdb68a">${S.scribe_left} message${S.scribe_left === 1 ? '' : 's'} left today</span>` : ''}</p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>Pays</th><th></th></tr></thead><tbody>${qs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
-      <td style="white-space:nowrap"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
+    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>Pays</th><th></th></tr></thead><tbody>${qs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.pending ? ` <span class="tag wait">${isOwner() ? 'Needs your approval' : 'Waiting for approval'}</span>` : ''}${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${q.pending ? 'Not posted yet' : esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
+      <td style="white-space:nowrap">${q.pending && isOwner() ? `<button class="btn sm" type="button" data-okq="${q.id}">Approve</button> ` : ''}<button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
   if (gtab === 'players') body = guildPlayers();
   if (gtab === 'bonus') body = `<form class="form dark-in panel" id="bonusform"><label class="field"><span>Player</span><select name="player_id" id="bx-player" required><option value="">Choose a player</option>${S.guilds.map(x => `<optgroup label="${esc(x.name)}">${S.players.filter(p => p.active && p.guild_id === x.id).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label class="field"><span>XP (negative to remove)</span><input type="number" name="amount" id="bx-amount" step="1" value="250"></label>
@@ -2086,8 +2091,18 @@ function viewGuild() {
       <label class="field wide"><span>Reason (shows in the chronicle)</span><input type="text" name="reason" id="bx-reason" maxlength="200" placeholder="Closed a huge deal"></label>
       <div><button class="btn" type="submit">Award</button></div></form>`;
   return `<h1 class="h1">Guild Hall</h1><p class="sub">${all ? 'Every guild in one place. Start a guild, choose what it gets, and pick who runs it.' : adm ? `You’re managing ${esc(guildName(g))}. Pick another guild, or All guilds to start a new one.` : `Run ${esc(guildName(g))}: approve turn-ins, post quests and manage your players.`}</p>
-    ${adm ? `<nav class="gbar" aria-label="Guild"><button type="button" data-hall="all" ${all ? 'class="on" aria-current="true"' : ''}>All guilds${owed.length ? ` <span class="badge">${owed.length}</span>` : ''}</button>${S.guilds.map(x => `<button type="button" data-hall="${x.id}" ${!all && x.id === g ? 'class="on" aria-current="true"' : ''}>${esc(x.name)}${toReview(x.id) ? ` <span class="badge">${toReview(x.id)}</span>` : ''}</button>`).join('')}</nav>` : ''}
+    ${adm ? `<nav class="gbar" aria-label="Guild"><button type="button" data-hall="all" ${all ? 'class="on" aria-current="true"' : ''}>All guilds${owed.length + waitQ().length ? ` <span class="badge">${owed.length + waitQ().length}</span>` : ''}</button>${S.guilds.map(x => `<button type="button" data-hall="${x.id}" ${!all && x.id === g ? 'class="on" aria-current="true"' : ''}>${esc(x.name)}${toReview(x.id) ? ` <span class="badge">${toReview(x.id)}</span>` : ''}</button>`).join('')}</nav>` : ''}
     <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
+}
+// Quests Guildmasters posted, waiting for the owner. Approve puts them up; Edit opens them in their guild; Turn down deletes them.
+function questApprovals() {
+  const qs = waitQ();
+  if (!qs.length) return '<p class="empty">No quests waiting for your approval. Quests a Guildmaster posts show up here first.</p>';
+  return `<div class="cards">${qs.map(q => `<div class="parch ti"><h2 style="font-size:24px;color:#4a2a0f">${esc(q.title)}</h2>
+    <p class="meta" style="margin:0">From ${esc(pById(q.posted_by)?.name || 'a Guildmaster')} for ${q.org_wide ? 'every guild in ' + esc(S.org?.name || 'the org') : esc(guildName(q.guild_id))} · ${rel(q.created_at)} · Pays ${pay(q.xp, q.gold) || 'nothing'}${q.reward_title || q.reward_item ? ' · ' + esc([q.reward_title, q.reward_item].filter(Boolean).join(', ')) : ''}</p>
+    <p style="margin:8px 0 0"><i>${esc(q.giver)}</i></p>${q.flavor ? `<p style="margin:6px 0 0">${esc(q.flavor).replace(/\n/g, '<br>')}</p>` : ''}
+    <ul style="margin:8px 0 0 18px">${q.objectives.map(o => `<li>${esc(o)}</li>`).join('')}</ul>${q.notes ? `<p style="margin:8px 0 0;color:#5b4128">${esc(q.notes).replace(/\n/g, '<br>')}</p>` : ''}
+    <div class="acts"><button class="btn" type="button" data-okq="${q.id}">Approve</button><button class="btn dark" type="button" data-editpend="${q.id}">Edit first</button><button class="link" type="button" data-declq="${q.id}" style="color:#8a2a1a">Turn down</button></div></div>`).join('')}</div>`;
 }
 function questEditor() {
   const adm = isAdmin(), own = isOwner(), gd = guildOf(G()), mates = questsIn(G()), pickTo = adm && S.guilds.length > 1;
@@ -2099,6 +2114,7 @@ function questEditor() {
   const ta = (n, l, v, wide = true, ex = '') => `<label class="field ${wide ? 'wide' : ''}"><span>${l}</span><textarea name="${n}" id="qe-${n}" ${ex}>${esc(v)}</textarea></label>`;
   return `<form class="form dark-in panel" id="questform">
     <h2 class="wide" style="font-size:24px;color:var(--gold2)">${editQ === 'new' ? 'Post a new quest' : 'Edit quest'}${adm && !pickTo && S.guilds.length > 1 ? ' for ' + esc(gd.name) : ''}</h2>
+    ${q.pending ? `<p class="wide payline" style="color:var(--gold2)"><b>${own ? `${esc(pById(q.posted_by)?.name || 'A Guildmaster')} posted this. Heroes won’t see it until you approve it.` : 'Waiting for the owner’s approval. Heroes won’t see it until then, and you can still change it.'}</b></p>` : editQ === 'new' && S.me.role === 'gm' ? '<p class="wide payline">The owner approves new quests before heroes see them.</p>' : ''}
     ${editQ === 'new' && DRAFT?.scribe ? '<p class="wide payline">Filled in from the quest writer. Check it over, change anything you like, then post it. Claude learns from what you change.</p>' : ''}
     ${pickTo ? `<label class="field wide"><span>Send to</span><select name="send_to" id="qe-send">${(editQ === 'new' ? S.guilds : [gd]).map(g => `<option value="${g.id}" ${!q.org_wide && g.id === gd.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}<option value="org" ${q.org_wide ? 'selected' : ''}>Every guild in ${esc(S.org?.name || 'the org')}</option></select></label>
       <p class="wide payline" id="qe-sendnote" style="margin-top:-6px">${sendNote(q.org_wide, gd)}</p>` : ''}
@@ -2119,12 +2135,13 @@ function questEditor() {
     <div class="field"><span>Options</span>${adm ? `${own ? `<label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, double gold)</label>` : ''}${pickTo ? '' : `<label class="chk"><input type="checkbox" name="org_wide" ${q.org_wide ? 'checked' : ''}> Open to all of ${esc(S.org?.name || 'the org')} (any hero in any of its guilds can claim it)</label>`}<label class="chk"><input type="checkbox" name="limited" ${q.limited ? 'checked' : ''}> Limited quest (a group does it together, with a deadline)</label>` : ''}<label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
     ${adm ? `<label class="field" id="qe-endbox" ${q.limited ? '' : 'hidden'}><span>Limited quest ends (your time)</span><input type="datetime-local" name="ends_at" id="qe-ends" value="${q.ends_at ? localDT(q.ends_at) : ''}" ${q.limited ? 'required' : 'disabled'}></label>` : ''}
     ${(() => { const busy = q.status === 'submitted' || q.status === 'complete';
+      if (q.pending || (editQ === 'new' && S.me.role === 'gm')) return '';   // a held quest is handed out once it's approved
       return `<label class="field wide" id="qe-asbox" ${q.limited || away ? 'hidden' : ''}><span>Assigned to ${busy ? '(turned in, put it back on the board to reassign)' : '(starts their timer, or leave it up for grabs)'}</span><select name="assign" id="qe-assign" data-off="${busy || q.limited ? 1 : 0}" ${busy || q.limited || away ? 'disabled' : ''}>
         <option value="">Nobody, up for grabs</option>${S.players.filter(p => p.active && p.role === 'player' && p.guild_id === q.guild_id && (pGets(p, 'quests') || q.claimed_by === p.id)).map(p => `<option value="${p.id}" ${q.claimed_by === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>`; })()}
     <fieldset class="wide" id="qe-party" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px" ${q.limited ? 'data-lim="1"' : ''} ${q.limited || away ? 'hidden disabled' : ''}><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can)</legend>
       <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active && p.guild_id === q.guild_id && (pGets(p, 'quests') || q.party.includes(p.id))).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
     ${adm ? limPicker(q) : q.limited ? '<p class="wide payline">Only an admin picks who is in a limited quest.</p>' : ''}
-    <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? 'Post quest' : 'Save changes'}</button><button class="btn dark" type="button" data-editq="">Cancel</button>
+    <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? (S.me.role === 'gm' ? 'Send for approval' : 'Post quest') : 'Save changes'}</button>${q.pending && own ? '<button class="btn" type="submit" name="andok" value="1">Save and approve</button>' : ''}<button class="btn dark" type="button" data-editq="">Cancel</button>
       ${editQ !== 'new' ? '<span style="flex:1"></span><button class="btn red" type="button" data-delq>Delete quest</button>' : ''}</div></form>`;
 }
 
@@ -2173,9 +2190,10 @@ document.addEventListener('submit', async e => {
         if (to) { await api('POST', `/master/quests/${id}/assign`, { player_id: to }); extra = ` and assigned to ${pById(to)?.name || 'the hero'}`; }
         else if (was?.claimed_by) { await api('POST', `/master/quests/${id}/release`); extra = ' and put up for grabs'; }
       }
+      if (e.submitter?.name === 'andok') await api('POST', `/master/quests/${id}/approve`);
       if (editQ === 'new') DRAFT = null;
       const went = !isAdmin() && /^\d+$/.test(d.send_to || '') && +d.send_to !== S.me.guild_id ? (S.org_guilds || []).find(x => x.id === +d.send_to)?.name : '';
-      toast((editQ === 'new' ? (went ? 'Quest sent to ' + went : 'Quest posted') : 'Quest saved') + extra); editQ = null; await load();
+      toast((editQ === 'new' ? (S.me.role === 'gm' ? (went ? 'Quest sent to ' + went : 'Quest sent') + ' for approval' : 'Quest posted') : e.submitter?.name === 'andok' ? 'Quest approved and posted' : 'Quest saved') + extra); editQ = null; await load();
     }
   } catch (err) {
     if (f.id === 'login') document.getElementById('lg-err').textContent = err.message; else toast(err.message, true);
@@ -2274,6 +2292,9 @@ document.addEventListener('click', async e => {
       async (fd, which) => { await api('POST', `/master/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the hero'); }); return; }
   if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; if (editQ !== 'new' || !DRAFT?.scribe) DRAFT = null; gtab = 'quests'; setG(S.quests.find(q => q.id === editQ)?.guild_id || G());
     if (location.hash !== '#guild') { location.hash = '#guild'; return; } render(); scrollTo(0, 0); return; }
+  if (d.okq) { try { await api('POST', `/master/quests/${d.okq}/approve`); toast('Quest approved and posted'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.editpend) { const q = S.quests.find(x => x.id === +d.editpend); if (q) { setG(q.guild_id); gtab = 'quests'; editQ = q.id; render(); scrollTo(0, 0); } return; }
+  if (d.declq) { if (t.dataset.armed) { try { await api('DELETE', '/master/quests/' + d.declq); toast('Quest turned down'); await load(); } catch (err) { toast(err.message, true); } } else { t.dataset.armed = 1; t.textContent = 'Click again to delete it'; } return; }
   if ('delq' in d) { if (t.dataset.armed) { try { await api('DELETE', '/master/quests/' + editQ); editQ = null; toast('Quest deleted'); await load(); } catch (err) { toast(err.message, true); } }
     else { t.dataset.armed = 1; t.textContent = 'Click again to delete for good'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Delete quest'; } }, 3500); } return; }
   if (d.reopen) { try { await api('POST', `/master/quests/${d.reopen}/reopen`); toast('Quest is back on the board'); await load(); } catch (err) { toast(err.message, true); } return; }

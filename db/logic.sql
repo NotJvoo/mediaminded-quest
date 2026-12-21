@@ -205,7 +205,7 @@ select jsonb_build_object(
               select jsonb_agg(jsonb_build_object('name', dp.name, 'status', d.status, 'submitted_at', d.submitted_at) order by d.submitted_at)
                 from quest.bounty_turnins d join quest.players dp on dp.id = d.player_id
                where d.bounty_id = z.bounty_id and d.id <> z.id and d.status in ('pending', 'approved')
-                 and (quest.name_key(d.target) = quest.name_key(z.target) or (z.link_url <> '' and d.link_url = z.link_url))), '[]'::jsonb)) else '{}'::jsonb end
+                 and ((quest.name_key(z.target) <> '' and quest.name_key(d.target) = quest.name_key(z.target)) or (z.link_url <> '' and d.link_url = z.link_url))), '[]'::jsonb)) else '{}'::jsonb end
               order by z.submitted_at desc, z.id desc)
      from (select t.*, bo.title as bounty, bo.guild_id, bo.main from quest.bounty_turnins t join quest.bounties bo on bo.id = t.bounty_id
             where case when me.role <> 'player' then quest.runs(me, bo.guild_id) else t.player_id = me.id end and t.status <> 'withdrawn'
@@ -227,7 +227,7 @@ select jsonb_build_object(
      left join quest.quest_state s on s.quest_id = k.id
      left join quest.quest_state ps on ps.quest_id = k.prereq_id
      where case when me.role <> 'player' then quest.runs(me, k.guild_id)
-                else k.active and (((k.guild_id = me.guild_id or (k.org_wide and quest.org_of(k.guild_id) = quest.org_of(me.guild_id))) and quest.can(me, 'quests')) or (k.limited and me.id = any(quest.group_of(k)))) end), '[]'::jsonb),
+                else k.active and not k.pending and (((k.guild_id = me.guild_id or (k.org_wide and quest.org_of(k.guild_id) = quest.org_of(me.guild_id))) and quest.can(me, 'quests')) or (k.limited and me.id = any(quest.group_of(k)))) end), '[]'::jsonb),
   'events', coalesce((
      select jsonb_agg(to_jsonb(e) order by e.created_at desc)
      from (select v.* from (
@@ -495,7 +495,7 @@ begin
   m := regexp_match(p_path, '^/quests/(\d+)/(claim|drop|check|submit)$');
   if p_method = 'POST' and m is not null then
     qid := m[1]::int;
-    select * into k from quest.quests where id = qid and active and (guild_id = me.guild_id or quest.runs(me, guild_id) or limited or (org_wide and quest.org_of(guild_id) = quest.org_of(me.guild_id))) for update;
+    select * into k from quest.quests where id = qid and active and not pending and (guild_id = me.guild_id or quest.runs(me, guild_id) or limited or (org_wide and quest.org_of(guild_id) = quest.org_of(me.guild_id))) for update;
     if k.id is null or (k.limited and k.guild_id <> me.guild_id and not quest.runs(me, k.guild_id) and not (me.id = any(quest.group_of(k)))) then raise exception '[404] Quest not found'; end if;
     if not k.limited and not quest.can(me, 'quests') then raise exception '[403] Quests are not open to you'; end if;
     insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
@@ -575,13 +575,14 @@ begin
     if exists (select 1 from quest.bounty_turnins where player_id = me.id and board_day = v_day and slot = v_slot_no and status in ('pending', 'approved')) then
       raise exception '[409] You already turned one in for this poster. Pick another';
     end if;
+    -- the link is the proof, so it's required; the prospect's name or number is optional
     v_name := left(trim(coalesce(b->>'target', '')), 200);
-    if v_name = '' then raise exception '[400] Say who you brought back'; end if;
     v_url := left(trim(coalesce(b->>'link_url', '')), 1000);
-    if v_url <> '' and v_url !~* '^https?://' then raise exception '[400] Link must start with http:// or https://'; end if;
+    if v_url = '' then raise exception '[400] Add the link to the proof'; end if;
+    if v_url !~* '^https?://' then raise exception '[400] Link must start with http:// or https://'; end if;
     if exists (select 1 from quest.bounty_turnins t where t.bounty_id = bo.id and t.player_id = me.id and t.status in ('pending', 'approved')
                  and t.submitted_at > now() - interval '30 days'
-                 and (quest.name_key(t.target) = quest.name_key(v_name) or (v_url <> '' and t.link_url = v_url))) then
+                 and ((quest.name_key(v_name) <> '' and quest.name_key(t.target) = quest.name_key(v_name)) or t.link_url = v_url)) then
       raise exception '[400] You already turned that one in';
     end if;
     insert into quest.bounty_turnins(bounty_id, player_id, target, note, link_url, xp, gold, board_day, slot)
@@ -686,6 +687,15 @@ begin
       if coalesce(b->>'pin', '') <> '' or (b->>'active')::boolean is false then delete from quest.sessions where player_id = p.id; end if;
       return jsonb_build_object('ok', true);
     end if;
+    -- The owner approves a quest a Guildmaster posted: it goes up for the heroes and the guild hears about it.
+    m := regexp_match(p_path, '^/master/quests/(\d+)/approve$');
+    if p_method = 'POST' and m is not null then
+      if me.role <> 'admin' then raise exception '[403] Only the owner approves quests'; end if;
+      update quest.quests set pending = false where id = m[1]::int and pending returning * into k;
+      if k.id is null then raise exception '[404] That quest isn''t waiting for approval'; end if;
+      insert into quest.events(kind, quest_id, text) values ('new', k.id, 'New quest posted: ' || k.title);
+      return jsonb_build_object('ok', true);
+    end if;
     -- A guild's quests: post, edit, hand out, approve.
     m := regexp_match(p_path, '^/master/quests/(\d+)/(review|reopen|release|extend|assign)$');
     if p_method = 'POST' and m is not null then
@@ -694,6 +704,7 @@ begin
       if k.id is null then raise exception '[404] Quest not found'; end if;
       insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
       select * into s from quest.quest_state where quest_id = qid for update;
+      if k.pending then raise exception '[400] This quest is waiting for the owner''s approval'; end if;
       if k.limited and m[2] in ('assign', 'release', 'extend') then raise exception '[400] A limited quest belongs to everyone in it, so nobody holds it'; end if;
       -- Hand the quest straight to a hero: it counts as their claim and starts their timer. Whoever had it loses it.
       if m[2] = 'assign' then
@@ -752,7 +763,7 @@ begin
         insert into quest.events(kind, quest_id, text)
           values ('complete', qid, coalesce(names, 'A hero') || ' completed ' || k.title || ' (+' || to_char(k.xp, 'FM999,999,999') || ' XP)');
         insert into quest.events(kind, quest_id, text)
-          select 'unlock', q2.id, q2.title || ' is unlocked and up for grabs.' from quest.quests q2 where q2.prereq_id = qid and q2.active;
+          select 'unlock', q2.id, q2.title || ' is unlocked and up for grabs.' from quest.quests q2 where q2.prereq_id = qid and q2.active and not q2.pending;
       else
         -- Sent back: the claimer keeps the quest and gets a fresh window to fix it.
         update quest.quest_state set status = 'rejected', reviewed_at = now(),
@@ -817,17 +828,20 @@ begin
       end if;
       if qid is null then
         insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
-                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, ends_at, org_wide, scribe_draft)
+                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, ends_at, org_wide, scribe_draft, pending, posted_by)
         values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
                 left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
                 v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
                 quest.toint(b->>'gold', 0, 100000, 0), left(coalesce(b->>'reward_title', ''), 120), left(coalesce(b->>'reward_item', ''), 200),
                 coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true),
                 quest.toint(b->>'claim_hours', 1, 168, 6), v_guild, quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
-                (b->>'limited')::boolean, (b->>'ends_at')::timestamptz, coalesce((b->>'org_wide')::boolean, false), quest.scribe_clean(b->'scribe_draft'))
+                (b->>'limited')::boolean, (b->>'ends_at')::timestamptz, coalesce((b->>'org_wide')::boolean, false), quest.scribe_clean(b->'scribe_draft'),
+                me.role = 'gm', me.id)
         returning id into qid;
         insert into quest.quest_state(quest_id) values (qid);
-        insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
+        if me.role <> 'gm' then   -- a Guildmaster's quest is announced when the owner approves it
+          insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
+        end if;
         if (b->>'limited')::boolean then
           insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. Everyone in it has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
         end if;

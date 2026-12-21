@@ -30,7 +30,9 @@
       "The quest writer takes screenshots: paste one in, drop it on the chat, or press + Picture. Claude reads them to understand the problem. They aren't saved anywhere, and up to 6 fit in one conversation.",
       "The quest writer now knows the business: the systems, the words managers use, what each guild does, and the fantasy names the board already uses. It also reads the newest quests in full each time, so its drafts, titles and rewards match the house style.",
       "The quest writer learns from your edits. When you post a quest that started as one of its drafts, it keeps the draft and later sees what you changed, so its next drafts come out closer to how you'd write them. No need to explain what was wrong: just edit and post.",
-      "Guildmasters can send a new quest to any guild in their org with the Send to picker, or to every guild at once. Once sent, it belongs to that guild. A Guildmaster whose guild has no Quest Log still gets the Quests tab and the quest writer so they can send quests to guilds that do."
+      "Guildmasters can send a new quest to any guild in their org with the Send to picker, or to every guild at once. Once sent, it belongs to that guild. A Guildmaster whose guild has no Quest Log still gets the Quests tab and the quest writer so they can send quests to guilds that do.",
+      "Quests a Guildmaster posts wait for the owner's approval before heroes see them. The owner finds them under Guild Hall, All guilds, Quest approvals, and can approve, edit first, or turn them down.",
+      "Bounty turn-ins need a link to the proof now. The prospect's name or number is optional."
     ]
   },
   {

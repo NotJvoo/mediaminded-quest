@@ -426,3 +426,7 @@ create index if not exists scribe_log_player on quest.scribe_log(player_id, crea
 -- When a quest started as a writer draft, the draft as Claude wrote it. The writer compares it with what was posted to learn
 -- from the managers' edits. Never sent to the page.
 alter table quest.quests add column if not exists scribe_draft jsonb;
+-- A quest a Guildmaster posts waits for the owner's approval: heroes don't see it, nobody can be handed it, and the guild hears
+-- about it only once it's approved. posted_by is who posted it.
+alter table quest.quests add column if not exists pending boolean not null default false;
+alter table quest.quests add column if not exists posted_by uuid references quest.players(id) on delete set null;
