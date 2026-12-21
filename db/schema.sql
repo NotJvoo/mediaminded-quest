@@ -391,3 +391,9 @@ alter table quest.guilds add column if not exists quest_gold int not null defaul
 -- '' = the normal gold ring. The names are drawn by the site (BORDERS in docs/index.html); quest.border_ok() lists them.
 alter table quest.players add column if not exists border text not null default '';
 alter table quest.quests  add column if not exists reward_border text not null default '';
+
+-- Limited quests (2026-12-21): a group quest for the whole guild with a deadline. Nobody claims it; every active hero in the
+-- guild who gets the Quest Log (only its party, if it has one) works on it together until ends_at, and all of them are paid
+-- when it's approved. See quest.group_of().
+alter table quest.quests add column if not exists limited boolean not null default false;
+alter table quest.quests add column if not exists ends_at timestamptz;

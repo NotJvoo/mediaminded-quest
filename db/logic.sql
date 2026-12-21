@@ -131,6 +131,20 @@ $f$;
 create or replace function quest.border_ok(v text, elite boolean) returns text language sql immutable as $f$
   select case when elite and v in ('voidfire') then v else '' end
 $f$;
+-- Who is in a limited quest: every active hero in its guild who gets the Quest Log, or only its party if it has one.
+create or replace function quest.group_of(k quest.quests) returns uuid[] language sql stable as $f$
+  select coalesce(array_agg(p.id order by p.name), '{}') from quest.players p
+   where p.guild_id = k.guild_id and p.active and p.role = 'player' and quest.can(p, 'quests')
+     and (not exists (select 1 from quest.quest_party qp where qp.quest_id = k.id)
+          or exists (select 1 from quest.quest_party qp where qp.quest_id = k.id and qp.player_id = p.id))
+$f$;
+-- A date and time from the page, or null if it isn't one.
+create or replace function quest.tots(v text) returns timestamptz language plpgsql stable as $f$
+begin return nullif(trim(coalesce(v, '')), '')::timestamptz; exception when others then return null; end $f$;
+-- When a limited quest ends, the way the site says it: "12:01 am Eastern on December 22".
+create or replace function quest.ends_text(t timestamptz) returns text language sql stable as $f$
+  select to_char(t at time zone 'America/New_York', 'FMHH12:MI am') || ' Eastern on ' || to_char(t at time zone 'America/New_York', 'FMMonth FMDD')
+$f$;
 
 create or replace function quest.state(me quest.players) returns jsonb language sql stable as $f$
 with xp as (
@@ -184,7 +198,8 @@ select jsonb_build_object(
               'note', coalesce(s.note,''), 'feedback', coalesce(s.feedback,''),
               'submitted_by', s.submitted_by, 'submitted_at', s.submitted_at, 'reviewed_at', s.reviewed_at,
               'claimed_by', s.claimed_by, 'claimed_at', s.claimed_at, 'claim_expires_at', s.claim_expires_at,
-              'locked', k.prereq_id is not null and coalesce(ps.status,'') <> 'complete') order by k.sort, k.id)
+              'locked', k.prereq_id is not null and coalesce(ps.status,'') <> 'complete',
+              'group', case when k.limited then to_jsonb(quest.group_of(k)) end) order by k.sort, k.id)
      from quest.quests k
      left join quest.quest_state s on s.quest_id = k.id
      left join quest.quest_state ps on ps.quest_id = k.prereq_id
@@ -464,6 +479,12 @@ begin
     if k.prereq_id is not null and coalesce((select status from quest.quest_state where quest_id = k.prereq_id), '') <> 'complete' then
       raise exception '[400] This quest is still locked';
     end if;
+    -- a limited quest: nobody claims it, the whole group works on it until it ends
+    if k.limited then
+      if m[2] in ('claim', 'drop') then raise exception '[400] Nobody claims a limited quest. The whole guild works on it together'; end if;
+      if not (me.id = any(quest.group_of(k))) then raise exception '[403] This limited quest is for other heroes'; end if;
+      if k.ends_at <= now() then raise exception '[400] Time ran out on this limited quest'; end if;
+    end if;
     if m[2] = 'claim' then
       if me.role <> 'player' then raise exception '[400] The Guildmaster hands out quests; heroes claim them'; end if;
       select array_agg(player_id) into party from quest.quest_party where quest_id = qid;
@@ -480,7 +501,7 @@ begin
         values ('claim', me.id, qid, me.name || ' claimed ' || k.title || ' (' || k.claim_hours || 'h to finish)');
       return jsonb_build_object('ok', true);
     end if;
-    if s.claimed_by is distinct from me.id then raise exception '[403] Claim this quest before working on it'; end if;
+    if not k.limited and s.claimed_by is distinct from me.id then raise exception '[403] Claim this quest before working on it'; end if;
     if s.status not in ('active', 'rejected') then raise exception '[400] This quest has already been turned in'; end if;
     if m[2] = 'drop' then
       update quest.quest_state set claimed_by = null, claimed_at = null, claim_expires_at = null, status = 'active',
@@ -649,6 +670,7 @@ begin
       if k.id is null then raise exception '[404] Quest not found'; end if;
       insert into quest.quest_state(quest_id) values (qid) on conflict do nothing;
       select * into s from quest.quest_state where quest_id = qid for update;
+      if k.limited and m[2] in ('assign', 'release', 'extend') then raise exception '[400] A limited quest belongs to the whole guild, so nobody holds it'; end if;
       -- Hand the quest straight to a hero: it counts as their claim and starts their timer. Whoever had it loses it.
       if m[2] = 'assign' then
         if s.status in ('submitted', 'complete') then raise exception '[400] This quest is already turned in. Put it back on the board first'; end if;
@@ -693,7 +715,7 @@ begin
       if s.status <> 'submitted' then raise exception '[400] Nothing to review on this quest'; end if;
       if coalesce((b->>'approve')::boolean, false) then
         update quest.quest_state set status = 'complete', reviewed_at = now(), feedback = left(coalesce(b->>'feedback', ''), 2000), updated_at = now() where quest_id = qid;
-        ids := array_remove(array[coalesce(s.claimed_by, s.submitted_by)], null);
+        ids := case when k.limited then quest.group_of(k) else array_remove(array[coalesce(s.claimed_by, s.submitted_by)], null) end;   -- a limited quest pays its whole group
         insert into quest.xp_log(player_id, amount, gold, reason, quest_id)
           select pid, k.xp, k.gold, 'Quest: ' || k.title, qid from unnest(coalesce(ids, '{}')) pid;
         if k.reward_title <> '' then
@@ -745,22 +767,35 @@ begin
       -- Pay is only for an admin to set. A 'gm' posts at the guild's own rate, and editing a quest leaves its pay alone.
       if me.role <> 'admin' then
         if qid is null and not quest.has(v_guild, 'quests') then raise exception '[403] Quests are switched off for your guild'; end if;
-        b := b - array['xp', 'gold', 'elite', 'reward_title', 'reward_item', 'reward_border'] || case when qid is null
+        b := b - array['xp', 'gold', 'elite', 'reward_title', 'reward_item', 'reward_border', 'limited', 'ends_at'] || case when qid is null
           then (select jsonb_build_object('xp', quest_xp, 'gold', quest_gold) from quest.guilds where id = v_guild)
-          else jsonb_build_object('xp', k.xp, 'gold', k.gold, 'elite', k.elite, 'reward_title', k.reward_title, 'reward_item', k.reward_item, 'reward_border', k.reward_border) end;
+          else jsonb_build_object('xp', k.xp, 'gold', k.gold, 'elite', k.elite, 'reward_title', k.reward_title, 'reward_item', k.reward_item, 'reward_border', k.reward_border,
+                                  'limited', k.limited, 'ends_at', k.ends_at) end;
+      end if;
+      -- limited: a group quest with a deadline. It needs one, in the future when it's set or moved.
+      if coalesce((b->>'limited')::boolean, false) then
+        if quest.tots(b->>'ends_at') is null then raise exception '[400] Pick when the limited quest ends'; end if;
+        if quest.tots(b->>'ends_at') <= now() and (qid is null or quest.tots(b->>'ends_at') is distinct from k.ends_at) then raise exception '[400] A limited quest has to end in the future'; end if;
+        b := b || jsonb_build_object('ends_at', quest.tots(b->>'ends_at'));
+      else
+        b := b || jsonb_build_object('limited', false, 'ends_at', null);
       end if;
       if qid is null then
         insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
-                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border)
+                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, ends_at)
         values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
                 left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
                 v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
                 quest.toint(b->>'gold', 0, 100000, 0), left(coalesce(b->>'reward_title', ''), 120), left(coalesce(b->>'reward_item', ''), 200),
                 coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true),
-                quest.toint(b->>'claim_hours', 1, 168, 6), v_guild, quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)))
+                quest.toint(b->>'claim_hours', 1, 168, 6), v_guild, quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
+                (b->>'limited')::boolean, (b->>'ends_at')::timestamptz)
         returning id into qid;
         insert into quest.quest_state(quest_id) values (qid);
         insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
+        if (b->>'limited')::boolean then
+          insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. The whole guild has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
+        end if;
       else
         update quest.quests set title = left(trim(b->>'title'), 200),
           giver = coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
@@ -770,9 +805,15 @@ begin
           reward_title = left(coalesce(b->>'reward_title', ''), 120), reward_item = left(coalesce(b->>'reward_item', ''), 200),
           elite = coalesce((b->>'elite')::boolean, false), prereq_id = v_pre, sort = quest.toint(b->>'sort', -1000000, 1000000, 0),
           reward_border = quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
+          limited = (b->>'limited')::boolean, ends_at = (b->>'ends_at')::timestamptz,
           active = coalesce((b->>'active')::boolean, true), claim_hours = quest.toint(b->>'claim_hours', 1, 168, 6)
         where id = qid;
         if not found then raise exception '[404] Quest not found'; end if;
+        -- made limited (or given a new end): nobody holds it any more, and the guild hears about it. What was ticked stays ticked.
+        if (b->>'limited')::boolean and (not k.limited or (b->>'ends_at')::timestamptz is distinct from k.ends_at) then
+          update quest.quest_state set claimed_by = null, claimed_at = null, claim_expires_at = null, updated_at = now() where quest_id = qid and claimed_by is not null;
+          insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. The whole guild has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
+        end if;
         n := jsonb_array_length(objs);
         update quest.quest_state set checked = (
           select jsonb_agg(to_jsonb(coalesce((checked->>indices.objective_index)::boolean, false)) order by indices.objective_index)
