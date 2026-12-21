@@ -58,6 +58,7 @@ How you work:
 - Ask a question only when you truly can't write a fair quest without it: you can't tell what is wrong, or nobody could tell when it's fixed. Ask at most two short questions at once, in plain words.
 - When the manager asks for changes, send the whole quest again with the changes made.
 - Never invent facts about the business: names of systems, people, numbers, dates or links that the manager didn't give you. If a detail matters and is missing, ask.
+- Managers may paste screenshots. Use them to understand the problem: what screen it is, what looks wrong, what the numbers say. Describe what matters in words in the quest, since the screenshots aren't saved with it. Never copy a customer's personal details (names, phone numbers, emails, addresses) from a screenshot into the quest.
 
 The most important rule: a quest states the problem and that it needs fixing. It never says how to fix it. The hero decides how. So:
 - Objectives describe the finished result that anyone can check, never steps or methods. "Canvass calls have their own spot, away from the Phone Booth" is right. "Create a new folder and move the files" is wrong.
@@ -100,17 +101,29 @@ Write the way a clear, friendly person talks. Short sentences, everyday words. D
 
 const context = c => `About this conversation: you're talking with ${c.name}, ${({ admin: 'the owner', orgadmin: 'an admin of ' + (c.org || 'the company'), gm: 'a Guildmaster' })[c.role] || 'a manager'}. The quest is for the guild "${c.guild}"${c.org ? ' in ' + c.org : ''}. Today is ${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (Eastern time).${c.titles?.length ? ` Quests this guild already has, so don't repeat a title: ${c.titles.join('; ')}.` : ''}`;
 
-// The chat as the page sends it: [{role: 'user' | 'assistant', text}], starting and ending with the manager.
+// The chat as the page sends it: [{role: 'user' | 'assistant', text, images?}], starting and ending with the manager.
+// A manager's message may carry screenshots: [{media_type, data}] with base64 data, already shrunk by the page.
+const PIC_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], MAX_PICS = 6, MAX_PIC = 1_500_000, MAX_PIC_TOTAL = 4_500_000;
 function chat(list) {
   if (!Array.isArray(list) || !list.length || list.length > 30) throw new Fail(400, 'Start by describing the problem');
-  let total = 0;
+  let total = 0, pics = 0, picBytes = 0;
   const out = list.map((m, i) => {
     const role = i % 2 ? 'assistant' : 'user', text = typeof m?.text === 'string' ? m.text.trim() : '';
-    if (m?.role !== role || !text) throw new Fail(400, 'That conversation looks broken. Start a new one');
+    const imgs = role === 'user' && Array.isArray(m?.images) ? m.images : [];
+    if (m?.role !== role || (!text && !imgs.length)) throw new Fail(400, 'That conversation looks broken. Start a new one');
     if (text.length > (role === 'user' ? 4000 : 12000)) throw new Fail(400, 'That message is too long. Keep it under 4,000 characters');
     total += text.length;
-    return { role, content: text };
+    if (role === 'assistant') return { role, content: text };
+    const blocks = imgs.map(x => {
+      if (!PIC_TYPES.includes(x?.media_type) || typeof x?.data !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(x.data)) throw new Fail(400, 'One of the pictures couldn’t be read. Try a screenshot instead');
+      if (x.data.length > MAX_PIC) throw new Fail(400, 'One of the pictures is too big. Try a smaller screenshot');
+      pics++; picBytes += x.data.length;
+      return { type: 'image', source: { type: 'base64', media_type: x.media_type, data: x.data } };
+    });
+    return { role, content: [...blocks, { type: 'text', text: text || 'Here’s a screenshot of the problem.' }] };
   });
+  if (pics > MAX_PICS) throw new Fail(400, `A conversation can have up to ${MAX_PICS} pictures. Start a new one to add more`);
+  if (picBytes > MAX_PIC_TOTAL) throw new Fail(400, 'Those pictures add up to too much. Start a new conversation, or send fewer');
   if (out.at(-1).role !== 'user') throw new Fail(400, 'Say something first');
   if (total > 60000) throw new Fail(400, 'This conversation is getting long. Start a new one');
   return out;

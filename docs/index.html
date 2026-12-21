@@ -148,7 +148,11 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .scm{max-width:85%;padding:10px 14px;border-radius:12px;line-height:1.5}.scm.me{align-self:flex-end;background:#3a2a16;border:1px solid #6b4f2a;color:#f3e2bd}
 .scm.cl{align-self:flex-start;background:#1c1209;border:1px solid #5c4027;color:#e8d6b0}.scm.cl:has(.scdraft){max-width:100%;width:100%}
 .scdraft{margin-top:10px;padding:14px 18px;color:#3a2410}.scdraft h3{margin:0 0 2px;font:700 22px Cinzel,serif;color:#4a2a0f}.scdraft h4{margin:12px 0 4px;color:#5a3412;font:700 15px Cinzel,serif}.scdraft ul{margin:0;padding-left:20px}.scdraft p{margin:4px 0}.scdraft .meta{color:#6b4a2b;font-size:14px}.scdraft .btn{margin-top:12px}
-.scform{display:flex;gap:10px;align-items:flex-end}.scform textarea{flex:1;min-height:70px}
+.scform{display:flex;gap:10px;align-items:flex-end}.scform textarea{flex:1;min-height:70px}.scadd{cursor:pointer;white-space:nowrap;align-self:flex-end;margin-bottom:6px}.scadd[aria-disabled]{opacity:.5;pointer-events:none}
+.scpics{display:flex;gap:10px;flex-wrap:wrap}.scpics:not(:empty){margin:0 0 10px}.scpic{position:relative}.scpic img{height:70px;border-radius:6px;border:1px solid #806240;display:block}
+.scpic button{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:50%;border:1px solid #806240;background:#2a1a0c;color:#f3e2bd;font-weight:700;line-height:1;cursor:pointer;padding:0}
+.scm.me img{display:block;max-width:240px;max-height:180px;border-radius:6px;margin:0 0 8px}.scribe.drop{outline:2px dashed var(--gold2);outline-offset:4px}
+@media (max-width:600px){.scform{flex-wrap:wrap}.scform textarea{flex-basis:100%;order:-1}}
 .busy .dots::after{content:'';animation:scdots 1.2s steps(4) infinite}@keyframes scdots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
 .tag.lim{background:#3b0a6b;color:#f0dcff;border-color:#a35cff;box-shadow:0 0 8px #7a1fd688}
 .mk.lim{color:#d9b3ff;border-color:#a35cff;text-shadow:0 0 10px #a35cff;box-shadow:0 0 10px #6a12c9aa}
@@ -634,7 +638,38 @@ function limSync(f) {   // the whole-guild and Everyone boxes follow the names u
 }
 // ---------- the quest writer: a chat with Claude (function "scribe") that drafts a quest for the usual form ----------
 const SCRIBE = API.includes('-api.') ? API.replace('-api.', '-scribe.') : API + '/scribe';
-let SC = { open: false, msgs: [], busy: false, err: '', keep: '' }, DRAFT = null;
+let SC = { open: false, msgs: [], busy: false, err: '', keep: '', pics: [] }, DRAFT = null;
+// screenshots for the writer: shrunk on this device to a JPEG of at most 1568px a side (what Claude reads anyway), never saved anywhere
+const PIC_MAX = 6, picsUsed = () => SC.msgs.reduce((n, m) => n + (m.imgs?.length || 0), 0) + SC.pics.length;
+async function shrinkPic(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1568 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close?.();
+  let url = c.toDataURL('image/jpeg', .85); if (url.length > 1_400_000) url = c.toDataURL('image/jpeg', .6);
+  return { url, media_type: 'image/jpeg', data: url.slice(url.indexOf(',') + 1) };
+}
+const picsRow = () => SC.pics.map((p, i) => `<span class="scpic"><img src="${p.url}" alt="Screenshot ${i + 1}"><button type="button" data-scpicx="${i}" aria-label="Remove screenshot ${i + 1}">×</button></span>`).join('');
+const picsShow = () => { const r = document.getElementById('sc-pics'); if (r) r.innerHTML = picsRow(); };
+async function addPics(files) {
+  const imgs = [...files].filter(f => f.type.startsWith('image/'));
+  if (!imgs.length || SC.busy) return;
+  for (const f of imgs) {
+    if (picsUsed() >= PIC_MAX) { toast(`A conversation can have up to ${PIC_MAX} pictures. Start over to add more.`, true); break; }
+    try { SC.pics.push(await shrinkPic(f)); picsShow(); } catch (e) { toast('That picture couldn’t be read. Try a screenshot instead.', true); }
+  }
+  document.getElementById('sc-text')?.focus();
+}
+document.addEventListener('paste', e => {
+  if (e.target.id !== 'sc-text') return;
+  const files = [...(e.clipboardData?.files || [])];
+  if (!files.some(f => f.type.startsWith('image/'))) return;
+  if (!e.clipboardData.getData('text/plain')) e.preventDefault();   // a bare picture; if there's text too, let the text paste as well
+  addPics(files);
+});
+document.addEventListener('dragover', e => { if (e.target.closest?.('.scribe')) { e.preventDefault(); e.target.closest('.scribe').classList.add('drop'); } });
+document.addEventListener('dragleave', e => { if (e.target.closest?.('.scribe') && !e.relatedTarget?.closest?.('.scribe')) e.target.closest('.scribe').classList.remove('drop'); });
+document.addEventListener('drop', e => { const sc = e.target.closest?.('.scribe'); if (!sc) return; e.preventDefault(); sc.classList.remove('drop'); addPics(e.dataTransfer?.files || []); });
+document.addEventListener('change', e => { if (e.target.id === 'sc-file') { addPics(e.target.files || []); e.target.value = ''; } });
 const fromDraft = (gd, own) => !DRAFT ? {} : { ...Object.fromEntries(Object.entries(DRAFT).filter(([, v]) => v !== undefined)), xp: own && DRAFT.xp != null ? DRAFT.xp : gd.quest_xp, gold: own && DRAFT.gold != null ? DRAFT.gold : own && DRAFT.elite ? (gd.quest_gold || 100) * 2 : gd.quest_gold, elite: own && DRAFT.elite };
 const sendNote = (all, gd) => (all ? `Any hero in ${esc(S.org?.name || 'the org')} can claim it. Turn-ins go to the Guildmaster of ${esc(gd.name)} and the admins.` : `Only heroes in ${esc(gd.name)} see it.`)
   + (editQ === 'new' ? '' : ' A posted quest stays in its guild, but you can open it to every guild or close it again.');
@@ -649,14 +684,15 @@ document.addEventListener('change', e => {
   setG(g); render();
 });
 async function scribeSend(text) {
-  SC.msgs.push({ role: 'user', text }); SC.busy = true; SC.err = ''; SC.keep = ''; render(); scribeScroll();
+  const mine = { role: 'user', text, imgs: SC.pics }; SC.pics = [];
+  SC.msgs.push(mine); SC.busy = true; SC.err = ''; SC.keep = ''; render(); scribeScroll();
   try {
     const r = await fetch(SCRIBE, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + TOKEN },
-      body: JSON.stringify({ guild_id: G(), messages: SC.msgs.map(m => ({ role: m.role, text: m.role === 'user' ? m.text : m.raw })) }) });
+      body: JSON.stringify({ guild_id: G(), messages: SC.msgs.map(m => m.role === 'user' ? { role: 'user', text: m.text, ...(m.imgs?.length ? { images: m.imgs.map(p => ({ media_type: p.media_type, data: p.data })) } : {}) } : { role: 'assistant', text: m.raw }) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'The quest writer didn’t answer. Try again in a minute');
     SC.msgs.push({ role: 'assistant', text: j.message || 'Here’s a draft.', raw: j.raw, draft: j.draft }); if (S && j.left != null) S.scribe_left = j.left;
-  } catch (e) { SC.msgs.pop(); SC.err = e.message === 'Failed to fetch' ? 'Couldn’t reach the quest writer. Check your connection and try again' : e.message; SC.keep = text; }
+  } catch (e) { SC.msgs.pop(); SC.pics = mine.imgs; SC.err = e.message === 'Failed to fetch' ? 'Couldn’t reach the quest writer. Check your connection and try again' : e.message; SC.keep = text; }
   SC.busy = false; render(); scribeScroll(); document.getElementById('sc-text')?.focus();
 }
 const scribeScroll = () => { const l = document.getElementById('sclog'); if (l) l.scrollTop = l.scrollHeight; };
@@ -668,12 +704,13 @@ function scribeView() {
   const left = S.scribe_left ?? 0, off = SC.busy || left <= 0;
   return `<div class="panel dark-in scribe"><div class="schead"><h2>Quest writer</h2><span class="scleft">${left} message${left === 1 ? '' : 's'} left today</span><span style="flex:1"></span>
       ${SC.msgs.length ? '<button class="btn sm dark" type="button" data-scnew>Start over</button>' : ''}<button class="btn sm dark" type="button" data-scx>Close</button></div>
-    <div class="sclog" id="sclog" aria-live="polite">${!SC.msgs.length ? `<p class="schint">Describe a problem you’ve seen, the way you’d tell a coworker. Claude writes a quest for <b>${esc(guildName(G()))}</b> that says what’s wrong and that it needs fixing, never how. It may ask a question first. You check the draft in the quest form and post it yourself.</p>` : ''}
-      ${SC.msgs.map((m, i) => m.role === 'user' ? `<div class="scm me">${esc(m.text).replace(/\n/g, '<br>')}</div>` : `<div class="scm cl">${esc(m.text)}${m.draft ? draftCard(m.draft, i) : ''}</div>`).join('')}
+    <div class="sclog" id="sclog" aria-live="polite">${!SC.msgs.length ? `<p class="schint">Describe a problem you’ve seen, the way you’d tell a coworker. Claude writes a quest for <b>${esc(guildName(G()))}</b> that says what’s wrong and that it needs fixing, never how. It may ask a question first. You can paste or drop screenshots in too. You check the draft in the quest form and post it yourself.</p>` : ''}
+      ${SC.msgs.map((m, i) => m.role === 'user' ? `<div class="scm me">${(m.imgs || []).map((p, j) => `<img src="${p.url}" alt="Screenshot ${j + 1}">`).join('')}${esc(m.text).replace(/\n/g, '<br>')}</div>` : `<div class="scm cl">${esc(m.text)}${m.draft ? draftCard(m.draft, i) : ''}</div>`).join('')}
       ${SC.busy ? '<div class="scm cl busy">Claude is writing<span class="dots"></span></div>' : ''}</div>
     ${SC.err ? `<div class="banner r" style="margin:0 0 12px">${esc(SC.err)}</div>` : ''}
     ${left <= 0 && !SC.busy ? '<p class="payline">That’s all of today’s messages. They come back at midnight Eastern.</p>' : ''}
-    <form id="scribeform" class="scform"><textarea name="text" id="sc-text" maxlength="4000" rows="3" aria-label="Message to the quest writer" placeholder="${SC.msgs.length ? 'Ask for changes, or answer the question' : 'Example: canvass calls are mixed in with every other call in the Phone Booth, so they get lost'}" ${off ? 'disabled' : ''}>${esc(SC.keep || '')}</textarea><button class="btn" type="submit" ${off ? 'disabled' : ''}>Send</button></form></div>`;
+    <div class="scpics" id="sc-pics">${picsRow()}</div>
+    <form id="scribeform" class="scform"><label class="btn sm dark scadd" title="Add a screenshot" ${off ? 'aria-disabled="true"' : ''}><input type="file" id="sc-file" accept="image/*" multiple hidden ${off ? 'disabled' : ''}>+ Picture</label><textarea name="text" id="sc-text" maxlength="4000" rows="3" aria-label="Message to the quest writer" placeholder="${SC.msgs.length ? 'Ask for changes, or answer the question' : 'Example: canvass calls are mixed in with every other call in the Phone Booth, so they get lost'}" ${off ? 'disabled' : ''}>${esc(SC.keep || '')}</textarea><button class="btn" type="submit" ${off ? 'disabled' : ''}>Send</button></form></div>`;
 }
 document.addEventListener('keydown', e => { if (e.target.id === 'sc-text' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
 const localDT = iso => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
@@ -2101,7 +2138,7 @@ function renderGate() {
 document.addEventListener('submit', async e => {
   const f = e.target; if (!f.id) return; e.preventDefault();
   const d = Object.fromEntries(new FormData(f)); const btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;
-  if (f.id === 'scribeform') { const t = String(d.text || '').trim(); if (t && !SC.busy) scribeSend(t); else if (btn) btn.disabled = false; return; }
+  if (f.id === 'scribeform') { const t = String(d.text || '').trim(); if ((t || SC.pics.length) && !SC.busy) scribeSend(t); else if (btn) btn.disabled = false; return; }
   try {
     if (f.id === 'login') {
       const r = await api('POST', '/login', { name: d.name, pin: d.pin });
@@ -2163,7 +2200,8 @@ document.addEventListener('click', async e => {
   if ('dismiss' in d) t.closest('.note')?.remove();
   if ('scribe' in d) { SC.open = true; render(); document.getElementById('sc-text')?.focus(); return; }
   if ('scx' in d) { SC.open = false; render(); return; }
-  if ('scnew' in d) { SC = { open: true, msgs: [], busy: false, err: '', keep: '' }; render(); document.getElementById('sc-text')?.focus(); return; }
+  if ('scpicx' in d) { SC.pics.splice(+d.scpicx, 1); picsShow(); return; }
+  if ('scnew' in d) { SC = { open: true, msgs: [], busy: false, err: '', keep: '', pics: [] }; render(); document.getElementById('sc-text')?.focus(); return; }
   if (d.usedraft) { DRAFT = SC.msgs[+d.usedraft]?.draft ? { ...SC.msgs[+d.usedraft].draft, scribe: true } : null; SC.open = false; editQ = 'new'; render(); scrollTo(0, 0); return; }
   if (d.golim) { selQ = +d.golim; if (location.hash === '#quests') { e.preventDefault(); render(); } return; }
   if (S && await bountyClick(t, d)) return;

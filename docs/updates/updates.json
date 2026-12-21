@@ -26,7 +26,8 @@
       "Only an admin can change what quests and bounties pay. Guildmasters still word their own board and choose who gets it.",
       "Admins are only alerted about turn-ins in their own guild, and in guilds that don't have a Guildmaster yet.",
       "New Bounty Boards start with the main board's pay.",
-      "Admins pick where a new quest goes right in the quest form: Send to any guild, or every guild in the org at once."
+      "Admins pick where a new quest goes right in the quest form: Send to any guild, or every guild in the org at once.",
+      "The quest writer takes screenshots: paste one in, drop it on the chat, or press + Picture. Claude reads them to understand the problem. They aren't saved anywhere, and up to 6 fit in one conversation."
     ]
   },
   {
