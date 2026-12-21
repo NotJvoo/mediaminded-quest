@@ -32,7 +32,8 @@
       "The quest writer learns from your edits. When you post a quest that started as one of its drafts, it keeps the draft and later sees what you changed, so its next drafts come out closer to how you'd write them. No need to explain what was wrong: just edit and post.",
       "Guildmasters can send a new quest to any guild in their org with the Send to picker, or to every guild at once. Once sent, it belongs to that guild. A Guildmaster whose guild has no Quest Log still gets the Quests tab and the quest writer so they can send quests to guilds that do.",
       "Quests a Guildmaster posts wait for the owner's approval before heroes see them. The owner finds them under Guild Hall, All guilds, Quest approvals, and can approve, edit first, or turn them down.",
-      "Bounty turn-ins need a link to the proof now. The prospect's name or number is optional."
+      "Bounty turn-ins need a link to the proof now. The prospect's name or number is optional.",
+      "Limited quests can go to whole guilds. Tick a guild and everyone in it is in the quest, its Guildmaster too and anyone who joins before it ends. Guildmasters in a limited quest see it in their Quest Log and can work on it, even if their guild has no Quest Log."
     ]
   },
   {

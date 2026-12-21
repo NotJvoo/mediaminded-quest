@@ -430,3 +430,5 @@ alter table quest.quests add column if not exists scribe_draft jsonb;
 -- about it only once it's approved. posted_by is who posted it.
 alter table quest.quests add column if not exists pending boolean not null default false;
 alter table quest.quests add column if not exists posted_by uuid references quest.players(id) on delete set null;
+-- Whole guilds picked for a limited quest: everyone in them (heroes and Guildmasters, now and later) is in it, on top of anyone picked by name.
+alter table quest.quests add column if not exists lim_guilds int[] not null default '{}';

@@ -623,19 +623,21 @@ const endsText = q => new Date(q.ends_at).toLocaleString('en-US', { timeZone: 'A
 // while a limited quest is on, a bar under the header on every page counts down to its end
 const limBar = () => { const qs = S.quests.filter(q => q.limited && q.active && !q.locked && !limOver(q) && ['active', 'rejected', 'submitted'].includes(q.status) && (inGroup(q) || (isMaster() && myJob(q.guild_id))));
   return qs.map(q => `<a class="limbar" href="#quests" data-golim="${q.id}"><span class="lt">Limited quest</span><span>${q.status === 'submitted' ? 'Turned in: <b>' + esc(q.title) + '</b> is awaiting the Guildmaster' : 'Get <b>' + esc(q.title) + '</b> completed!'}</span>${limTimer(q)}</a>`).join(''); };
-// who gets a limited quest: heroes from every guild, a whole guild at a time or one by one, like Who gets what
+// who gets a limited quest: whole guilds (everyone in them, Guildmasters too, and anyone who joins later) and/or people by name
 function limPicker(q) {
-  const on = q.limited && q.party.length, heroes = S.players.filter(p => p.active && p.role === 'player'), all = hs => on && hs.length && hs.every(p => q.party.includes(p.id)) ? 'checked' : '';
-  const box = (p) => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" data-lg="${p.guild_id}" ${on && q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}${pGets(p, 'quests') ? '' : ' <small style="color:#cdb68a">(Bounty Board only)</small>'}</label>`;
+  const lg = q.limited ? (q.lim_guilds || []) : [], picked = id => q.limited && q.party.includes(id);
+  const people = S.players.filter(p => p.active && (p.role === 'player' || p.role === 'gm'));
+  const box = (p, whole) => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" data-lg="${p.guild_id}" ${whole || picked(p.id) ? 'checked' : ''} ${whole ? 'disabled' : ''}> ${esc(p.name)}${p.role === 'gm' ? ' <small style="color:#cdb68a">(Guildmaster)</small>' : pGets(p, 'quests') ? '' : ' <small style="color:#cdb68a">(Bounty Board only)</small>'}</label>`;
   return `<fieldset class="wide lgroup" id="qe-lgroup" style="border:1px solid #a35cff;border-radius:8px;padding:10px 14px" ${q.limited ? '' : 'hidden disabled'}><legend style="padding:0 6px;font-weight:600">Who gets this limited quest</legend>
-    <p style="margin:0 0 6px;color:#cdb68a">Pick anyone, from any guild, even people who only have the Bounty Board. Leave everything unticked for everyone in this guild who has the Quest Log.</p>
-    <label class="chk" style="font-weight:700"><input type="checkbox" data-lgall="*" ${all(heroes)}> Everyone, every guild</label>
-    ${S.guilds.map(g => { const hs = heroes.filter(p => p.guild_id === g.id); return hs.length ? `<div style="margin-top:6px;border-top:1px solid #5c4027;padding-top:4px"><label class="chk" style="font-weight:700;color:var(--gold2)"><input type="checkbox" data-lgall="${g.id}" ${all(hs)}> All of ${esc(g.name)}</label>
-      <div style="display:flex;flex-wrap:wrap;gap:0 18px;padding-left:26px">${hs.map(box).join('')}</div></div>` : ''; }).join('')}</fieldset>`;
+    <p style="margin:0 0 6px;color:#cdb68a">Tick a whole guild to put everyone in it on the quest, its Guildmaster too, even if the guild has no Quest Log, and anyone who joins before it ends. Or pick people by name. Leave everything unticked for everyone in this guild who has the Quest Log.</p>
+    <label class="chk" style="font-weight:700"><input type="checkbox" data-lgall="*" ${S.guilds.length && S.guilds.every(g => lg.includes(g.id)) ? 'checked' : ''}> Every guild</label>
+    ${S.guilds.map(g => { const ps = people.filter(p => p.guild_id === g.id), whole = lg.includes(g.id); return `<div style="margin-top:6px;border-top:1px solid #5c4027;padding-top:4px"><label class="chk" style="font-weight:700;color:var(--gold2)"><input type="checkbox" name="lim_guild" value="${g.id}" ${whole ? 'checked' : ''}> All of ${esc(g.name)}</label>
+      <div style="display:flex;flex-wrap:wrap;gap:0 18px;padding-left:26px">${ps.map(p => box(p, whole)).join('') || '<small style="color:#cdb68a">Nobody yet</small>'}</div></div>`; }).join('')}</fieldset>`;
 }
-function limSync(f) {   // the whole-guild and Everyone boxes follow the names under them
-  const all = [...f.querySelectorAll('#qe-lgroup input[data-lg]')];
-  f.querySelectorAll('#qe-lgroup input[data-lgall]').forEach(b => { const hs = b.dataset.lgall === '*' ? all : all.filter(x => x.dataset.lg === b.dataset.lgall); b.checked = hs.length > 0 && hs.every(x => x.checked); });
+function limSync(f) {   // a ticked guild covers its people (their own boxes lock); Every guild follows the guild boxes
+  const gs = [...f.querySelectorAll('#qe-lgroup input[name=lim_guild]')];
+  gs.forEach(b => f.querySelectorAll(`#qe-lgroup input[data-lg="${b.value}"]`).forEach(x => { if (b.checked) { x.checked = true; x.disabled = true; } else if (x.disabled) { x.checked = false; x.disabled = false; } }));
+  const ev = f.querySelector('#qe-lgroup input[data-lgall]'); if (ev) ev.checked = gs.length > 0 && gs.every(b => b.checked);
 }
 // ---------- the quest writer: a chat with Claude (function "scribe") that drafts a quest for the usual form ----------
 const SCRIBE = API.includes('-api.') ? API.replace('-api.', '-scribe.') : API + '/scribe';
@@ -1309,7 +1311,8 @@ fetch('updates/updates.json', { cache: 'no-cache' }).then(r => r.json()).then(d 
 const newsBar = () => !NEWS ? '<div id="newsbar"></div>' : ls.get('mmq-news', '') === NEWS.id ? '' : `<div class="news"><a href="${esc(NEWS.href)}" data-news>${esc(NEWS.t)}</a><span>${esc(NEWS.d)}</span><button class="link" type="button" data-newsx>Dismiss</button></div>`;
 function viewQuests() {
   const me = S.me.id, adm = isMaster(), on = q => q.active && !q.pending;
-  const all = questsIn(G()), head = `<div class="qhead"><h1 class="h1">Quest Log</h1><a class="updl" href="updates/">Patch notes</a></div>`;
+  // limited quests you're in come along wherever they're from; with no Quest Log of your own, they're all you see
+  const lim = S.quests.filter(q => q.limited && inGroup(q)), all = has('quests') ? [...new Set([...questsIn(G()), ...lim])] : lim, head = `<div class="qhead"><h1 class="h1">Quest Log</h1><a class="updl" href="updates/">Patch notes</a></div>`;
   const groups = [
     ['Limited time', all.filter(q => on(q) && q.limited && !q.locked && ['active', 'rejected'].includes(q.status) && (adm || (inGroup(q) && !limOver(q))))],
     ['Your quests', adm ? [] : all.filter(q => on(q) && q.claimed_by === me && working(q))],
@@ -1326,7 +1329,7 @@ function viewQuests() {
   if (!flat.some(q => q.id === selQ)) selQ = flat[0].id;
   const list = groups.map(([t, qs]) => `<div class="qgrp${t === 'Limited time' ? ' lim' : ''}"><h3>${esc(t)}</h3>${qs.map(q => { const s = qStatus(q);
     return `<button class="qi ${q.id === selQ ? 'on' : ''}" data-q="${q.id}" type="button"><span class="mk ${s.cls}">${s.mk}</span><span><span class="t">${esc(q.title)}</span><br><span class="s">${esc(s.label)}${q.elite && !q.limited ? ' · Elite' : ''}</span></span></button>`; }).join('')}</div>`).join('');
-  return newsBar() + head + `<p class="sub">${adm ? 'See who has claimed what and how long they have left. Heroes claim quests; you approve the turn-ins.' : 'Claim a quest to make it yours. You have a set time to finish and turn it in, or it goes back on the board for someone else. XP lands when the Guildmaster approves it.'}</p>${guildPick()}
+  return newsBar() + head + `<p class="sub">${!has('quests') ? 'Your guild doesn’t have the Quest Log, so this shows only the limited quests you’re in. Tick objectives and turn it in with everyone else.' : adm ? 'See who has claimed what and how long they have left. Heroes claim quests; you approve the turn-ins.' : 'Claim a quest to make it yours. You have a set time to finish and turn it in, or it goes back on the board for someone else. XP lands when the Guildmaster approves it.'}</p>${guildPick()}
     <div class="log"><div class="qlist">${list}</div>${questDetail(S.quests.find(q => q.id === selQ))}</div>`;
 }
 const TOUCH = matchMedia('(pointer: coarse)').matches;   // phones open claude.ai, which hands off to the Claude app when it's installed
@@ -2181,9 +2184,9 @@ document.addEventListener('submit', async e => {
     if (f.id === 'bonusform') { await api('POST', '/admin/bonus', d); toast('Reward granted'); chime(); await load(); }
     if (f.id === 'questform') {
       const fd = new FormData(f);
-      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), org_wide: fd.has('send_to') ? fd.get('send_to') === 'org' : fd.has('org_wide'), limited: fd.has('limited'), ends_at: fd.get('ends_at') ? new Date(fd.get('ends_at')).toISOString() : null, active: fd.has('active'), party: fd.getAll('party'), prereq_id: d.prereq_id || null, guild_id: !isAdmin() && /^\d+$/.test(d.send_to || '') ? +d.send_to : G(), ...(editQ === 'new' && DRAFT?.orig ? { scribe_draft: DRAFT.orig } : {}) };
+      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), org_wide: fd.has('send_to') ? fd.get('send_to') === 'org' : fd.has('org_wide'), limited: fd.has('limited'), ends_at: fd.get('ends_at') ? new Date(fd.get('ends_at')).toISOString() : null, active: fd.has('active'), party: fd.getAll('party'), lim_guilds: fd.getAll('lim_guild'), prereq_id: d.prereq_id || null, guild_id: !isAdmin() && /^\d+$/.test(d.send_to || '') ? +d.send_to : G(), ...(editQ === 'new' && DRAFT?.orig ? { scribe_draft: DRAFT.orig } : {}) };
       const was = editQ === 'new' ? null : S.quests.find(x => x.id === editQ), to = fd.has('assign') ? fd.get('assign') : null;
-      delete body.assign; delete body.send_to;
+      delete body.assign; delete body.send_to; delete body.lim_guild;
       const id = editQ === 'new' ? (await api('POST', '/master/quests', body)).id : (await api('PUT', '/master/quests/' + editQ, body), editQ);
       let extra = '';
       if (to !== null && to !== (was?.claimed_by || '')) {
@@ -2211,7 +2214,8 @@ document.addEventListener('change', async e => {
     if (as) { as.hidden = t.checked; as.querySelector('select').disabled = t.checked; }
     for (const [id, show] of [['qe-party', !t.checked], ['qe-lgroup', t.checked]]) { const fs = document.getElementById(id); if (fs) fs.hidden = fs.disabled = !show; } return;
   }
-  if (t.dataset.lgall && t.form?.id === 'questform') { t.form.querySelectorAll('#qe-lgroup input[data-lg]').forEach(x => { if (t.dataset.lgall === '*' || x.dataset.lg === t.dataset.lgall) x.checked = t.checked; }); limSync(t.form); return; }
+  if (t.dataset.lgall && t.form?.id === 'questform') { t.form.querySelectorAll('#qe-lgroup input[name=lim_guild]').forEach(x => { x.checked = t.checked; }); limSync(t.form); return; }
+  if (t.name === 'lim_guild' && t.form?.id === 'questform') { limSync(t.form); return; }
   if (t.dataset.lg && t.form?.id === 'questform') { limSync(t.form); return;
   }
   if (t.name === 'elite' && t.form?.id === 'questform') {   // elite quests pay double the guild's usual gold (200 instead of 100); a custom amount is left alone

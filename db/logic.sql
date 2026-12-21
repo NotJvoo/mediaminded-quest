@@ -150,12 +150,20 @@ create or replace function quest.border_ok(v text, elite boolean) returns text l
 $f$;
 -- Who is in a limited quest. With no one picked: every active hero in its guild who gets the Quest Log.
 -- With people picked (its party): exactly those active heroes, from any guild, Quest Log or not.
+-- Who is in a limited quest: everyone in its whole guilds (heroes and Guildmasters) plus anyone picked by name;
+-- with nothing picked, the heroes of its own guild who have the Quest Log.
 create or replace function quest.group_of(k quest.quests) returns uuid[] language sql stable as $f$
   select coalesce(array_agg(p.id order by p.name), '{}') from quest.players p
-   where p.active and p.role = 'player'
-     and case when exists (select 1 from quest.quest_party qp where qp.quest_id = k.id)
-              then exists (select 1 from quest.quest_party qp where qp.quest_id = k.id and qp.player_id = p.id)
-              else p.guild_id = k.guild_id and quest.can(p, 'quests') end
+   where p.active and p.role in ('player', 'gm')
+     and case when cardinality(k.lim_guilds) > 0 or exists (select 1 from quest.quest_party qp where qp.quest_id = k.id)
+              then p.guild_id = any(k.lim_guilds) or exists (select 1 from quest.quest_party qp where qp.quest_id = k.id and qp.player_id = p.id)
+              else p.role = 'player' and p.guild_id = k.guild_id and quest.can(p, 'quests') end
+$f$;
+-- the whole guilds an admin picked for a limited quest, kept to guilds they run
+create or replace function quest.lim_pick(b jsonb, me quest.players) returns int[] language sql stable as $f$
+  select coalesce(array_agg(distinct g.id order by g.id), '{}') from quest.guilds g
+   where coalesce((b->>'limited')::boolean, false) and quest.runs(me, g.id)
+     and g.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(b->'lim_guilds') = 'array' then b->'lim_guilds' else '[]'::jsonb end))
 $f$;
 -- A date and time from the page, or null if it isn't one.
 create or replace function quest.tots(v text) returns timestamptz language plpgsql stable as $f$
@@ -226,7 +234,7 @@ select jsonb_build_object(
      from quest.quests k
      left join quest.quest_state s on s.quest_id = k.id
      left join quest.quest_state ps on ps.quest_id = k.prereq_id
-     where case when me.role <> 'player' then quest.runs(me, k.guild_id)
+     where case when me.role <> 'player' then quest.runs(me, k.guild_id) or (k.limited and k.active and not k.pending and me.id = any(quest.group_of(k)))
                 else k.active and not k.pending and (((k.guild_id = me.guild_id or (k.org_wide and quest.org_of(k.guild_id) = quest.org_of(me.guild_id))) and quest.can(me, 'quests')) or (k.limited and me.id = any(quest.group_of(k)))) end), '[]'::jsonb),
   'events', coalesce((
      select jsonb_agg(to_jsonb(e) order by e.created_at desc)
@@ -828,7 +836,7 @@ begin
       end if;
       if qid is null then
         insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
-                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, ends_at, org_wide, scribe_draft, pending, posted_by)
+                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, ends_at, org_wide, scribe_draft, pending, posted_by, lim_guilds)
         values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
                 left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
                 v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
@@ -836,7 +844,7 @@ begin
                 coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true),
                 quest.toint(b->>'claim_hours', 1, 168, 6), v_guild, quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
                 (b->>'limited')::boolean, (b->>'ends_at')::timestamptz, coalesce((b->>'org_wide')::boolean, false), quest.scribe_clean(b->'scribe_draft'),
-                me.role = 'gm', me.id)
+                me.role = 'gm', me.id, case when quest.boss(me) then quest.lim_pick(b, me) else '{}' end)
         returning id into qid;
         insert into quest.quest_state(quest_id) values (qid);
         if me.role <> 'gm' then   -- a Guildmaster's quest is announced when the owner approves it
@@ -855,6 +863,7 @@ begin
           elite = coalesce((b->>'elite')::boolean, false), prereq_id = v_pre, sort = quest.toint(b->>'sort', -1000000, 1000000, 0),
           reward_border = quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
           limited = (b->>'limited')::boolean, ends_at = (b->>'ends_at')::timestamptz, org_wide = coalesce((b->>'org_wide')::boolean, false),
+          lim_guilds = case when not coalesce((b->>'limited')::boolean, false) then '{}' when quest.boss(me) then quest.lim_pick(b, me) else lim_guilds end,
           active = coalesce((b->>'active')::boolean, true), claim_hours = quest.toint(b->>'claim_hours', 1, 168, 6)
         where id = qid;
         if not found then raise exception '[404] Quest not found'; end if;
@@ -887,7 +896,7 @@ begin
         delete from quest.quest_party where quest_id = qid;
         insert into quest.quest_party(quest_id, player_id)
           select qid, pl.id from quest.players pl
-           where (pl.guild_id = v_guild or ((b->>'limited')::boolean and pl.role = 'player' and quest.runs(me, pl.guild_id)))
+           where (pl.guild_id = v_guild or ((b->>'limited')::boolean and pl.role in ('player', 'gm') and quest.runs(me, pl.guild_id)))
              and pl.id::text in (select jsonb_array_elements_text(case when jsonb_typeof(b->'party') = 'array' then b->'party' else '[]'::jsonb end));
       end if;
       return jsonb_build_object('ok', true, 'id', qid);
