@@ -610,6 +610,12 @@ begin
   if p_path like '/master/%' then
     if me.role = 'player' then raise exception '[403] Guildmaster only'; end if;
 
+    -- The owner's numbers: what each guild and each player turned in and earned over a stretch of time.
+    if p_method = 'POST' and p_path = '/master/numbers' then
+      if me.role <> 'admin' then raise exception '[403] Only the owner sees the numbers'; end if;
+      return quest.numbers(coalesce(b->>'range', 'today'));
+    end if;
+
     -- the board's settings. What was already turned in keeps the pay it was promised.
     -- A 'gm' decides what counts and who gets the board; what it pays, and how much of it, is only for an admin.
     m := regexp_match(p_path, '^/master/bounties/(\d{1,9})$');
@@ -1103,6 +1109,36 @@ begin
          from quest.quests k join quest.guilds kg on kg.id = k.guild_id
         where kg.org_id = g.org_id and k.scribe_draft is not null order by k.id desc limit 8) t), '[]'::jsonb));
 end $f$;
+-- The owner's numbers for a stretch of time, counted in Eastern time: today, yesterday, week (last 7 days), month, all.
+-- Each player counts toward the guild they're in now, so a guild's total is the sum of its players.
+create or replace function quest.numbers(p_range text) returns jsonb language sql stable as $f$
+  with r as (
+    select case p_range when 'yesterday' then d - interval '1 day' when 'week' then d - interval '6 days' when 'month' then date_trunc('month', d)
+                        when 'all' then timestamp '2000-01-01' else d end at time zone 'America/New_York' as t0,
+           case p_range when 'yesterday' then d when 'all' then timestamp '3000-01-01' else d + interval '1 day' end at time zone 'America/New_York' as t1,
+           case when p_range in ('today', 'yesterday', 'week', 'month', 'all') then p_range else 'today' end as name
+      from (select date_trunc('day', now() at time zone 'America/New_York') as d) x),
+  bt as (select t.player_id, count(*) filter (where t.status <> 'withdrawn') as b_in, count(*) filter (where t.status = 'approved') as b_paid,
+                count(*) filter (where t.status = 'rejected') as b_back, count(*) filter (where t.status = 'pending') as b_wait
+           from quest.bounty_turnins t, r where t.submitted_at >= r.t0 and t.submitted_at < r.t1 group by 1),
+  ev as (select e.player_id, count(*) filter (where e.kind = 'submit') as q_in, count(*) filter (where e.kind = 'reject') as q_back,
+                count(*) filter (where e.kind = 'b_bonus') as b_bonus
+           from quest.events e, r where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
+  xl as (select x.player_id, count(*) filter (where x.quest_id is not null) as q_done, coalesce(sum(x.amount), 0) as xp,
+                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%'), 0) as gold
+           from quest.xp_log x, r where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
+  pl as (select p.id, p.name, p.role, p.active, p.guild_id,
+                coalesce(bt.b_in, 0) b_in, coalesce(bt.b_paid, 0) b_paid, coalesce(bt.b_back, 0) b_back, coalesce(bt.b_wait, 0) b_wait,
+                coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(ev.q_back, 0) q_back,
+                coalesce(xl.xp, 0) xp, coalesce(xl.gold, 0) gold
+           from quest.players p left join bt on bt.player_id = p.id left join ev on ev.player_id = p.id left join xl on xl.player_id = p.id
+          where p.role <> 'admin' and (p.active or bt.player_id is not null or ev.player_id is not null or xl.player_id is not null))
+  select jsonb_build_object('range', r.name, 'from', r.t0, 'to', least(r.t1, now()),
+    'guilds', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name,
+        'players', coalesce((select jsonb_agg(to_jsonb(pl) - 'guild_id' order by pl.b_paid desc, pl.q_done desc, pl.name) from pl where pl.guild_id = g.id), '[]'::jsonb))
+        order by g.id) from quest.guilds g), '[]'::jsonb))
+    from r
+$f$;
 -- a writer draft as the page sends it back with a new quest: only the quest's own fields, at a sane size, or nothing
 create or replace function quest.scribe_clean(d jsonb) returns jsonb language sql immutable as $f$
   select case when jsonb_typeof(d) = 'object' and length(d::text) < 30000 then (

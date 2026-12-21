@@ -278,6 +278,11 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 .crew{max-width:760px;margin:0 auto 26px;padding:14px 22px 16px;border:2px solid #000;border-radius:12px;background:linear-gradient(#35200f,#180e07);box-shadow:0 0 0 2px var(--gold),0 10px 22px #000b}.crew h2{font-size:20px;color:#ffe2a0;margin-bottom:8px}.crew>div{display:grid;grid-template-columns:minmax(80px,150px) 1fr 130px;gap:14px;align-items:center;padding:4px 0}.crew>div>b{overflow-wrap:anywhere}.crew .hbar i{height:13px}.crew span{color:#e0cca0;font-size:16px}.crew p{margin:0}
 .gbar{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 18px;border-bottom:2px solid #5c4027}.gbar button{font:700 17px Cinzel,serif;min-height:44px;padding:6px 2px;margin-bottom:-2px;background:none;border:0;border-bottom:3px solid transparent;color:#cdb68a;cursor:pointer}.gbar button:hover{color:var(--gold2)}.gbar button.on{color:var(--yel);border-color:var(--yel)}
 .gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}.gcard{display:flex;flex-direction:column;gap:12px}.gcard h2{font-size:24px;color:var(--gold2);overflow-wrap:anywhere}.who1{margin:-6px 0 0;color:#e0cca0}
+.numbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}.numbar button{font:700 14px Cinzel,serif;padding:7px 14px;border-radius:20px;border:1px solid #5c4027;background:#2a1b10;color:#e8d6ac;cursor:pointer}.numbar button.on{background:var(--gold);color:#2a1709;border-color:var(--gold)}.numbar .upd{margin-left:auto;color:#bfa77c;font-size:14px}
+.numsum{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:0 0 18px}@media (max-width:1000px){.numsum{grid-template-columns:repeat(3,1fr)}}@media (max-width:560px){.numsum{grid-template-columns:repeat(2,1fr)}}.numsum div{background:#2a1b10;border:1px solid #5c4027;border-radius:10px;padding:10px 14px}.numsum b{display:block;font:700 26px Cinzel,serif;color:var(--gold2)}.numsum span{font-size:14px;color:#cdb68a}
+.numcard{cursor:pointer;text-align:left;font:inherit;color:inherit;transition:transform .12s,border-color .12s}.numcard:hover,.numcard:focus-visible{transform:translateY(-2px);border-color:var(--gold2)}
+.numcard .nrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.numcard .nrow div{background:#00000030;border-radius:8px;padding:8px 10px}.numcard b{display:block;font:700 22px Cinzel,serif;color:#fff3d0}.numcard small{color:#cdb68a;font-size:13px}.numcard .ntop{color:#cdb68a;font-size:14px}
+.numtbl th button{all:unset;cursor:pointer}.numtbl th button:hover,.numtbl th .on{color:var(--gold2)}.numtbl td.n{text-align:right;font-variant-numeric:tabular-nums}.numtbl th.n{text-align:right}.numtbl tr.zero td{color:#8f7b5a}.numtbl tfoot td{font-weight:700;border-top:2px solid #5c4027;color:var(--gold2)}
 .gcard dl{display:flex;gap:22px;margin:0}.gcard dt{font-size:14px;color:#cdb68a}.gcard dd{margin:0;font:700 22px Cinzel,serif}.gacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
 .chips{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.chips li{font-size:14px;font-weight:600;padding:2px 10px;border-radius:20px;border:1px solid #8a6a35;background:#3b2612;color:#ffe2a0}.chips li.off{border:1px dashed #6b543a;background:none;color:#a58f6c;text-decoration:line-through}
 .wholist.parts{grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:6px 18px}.parts .chk{align-items:flex-start;padding:5px 0}.parts small{display:block;color:#cdb68a;font-size:14px}.payline{margin:0;color:#e0cca0}.payline b{color:var(--gold2)}.payline .link,.panel .link{color:var(--gold2)}
@@ -1220,7 +1225,7 @@ async function bountyClick(t, d) {
   if (d.btno) { const x = S.turnins.find(o => o.id === +d.btno), who = pById(x.player_id)?.name || 'the hero';
     modal(`<h2 style="font-size:28px;color:#4a2a0f">Send back ${esc(tgt(x))}?</h2><p>${esc(who)} gets no pay for this one, but can turn it in again. You can still pay it later.</p><label class="field"><span>Tell ${esc(who)} why</span><textarea name="feedback" id="bn-why" maxlength="1000" placeholder="Not the one we are after."></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn red" type="submit">Send back</button></div>`, async fd => { await api('POST', `/master/turnins/${x.id}/review`, { approve: false, feedback: fd.get('feedback') }); toast('Sent back to ' + who); }); return true; }
-  if (d.hall) { if (d.hall === 'all') { hallAll = true; ls.set('mmq-hall', true); gtab = 'guilds'; } else { setG(+d.hall); gtab = d.to || gtab; } editQ = null; newB = false; render(); scrollTo(0, 0); return true; }
+  if (d.hall) { if (d.hall === 'all') { hallAll = true; ls.set('mmq-hall', true); gtab = isOwner() ? 'nums' : 'guilds'; NUM.guild = null; } else { setG(+d.hall); gtab = d.to || gtab; } editQ = null; newB = false; render(); scrollTo(0, 0); return true; }
   if (d.delguild) { if (!d.armed) { d.armed = 1; t.textContent = 'Click again to remove it'; setTimeout(() => { if (t.isConnected) { delete d.armed; t.textContent = 'Remove this guild'; } }, 3500); return true; }
     return run(async () => { await api('DELETE', '/admin/guilds/' + d.delguild); hallAll = true; ls.set('mmq-hall', true); gtab = 'guilds'; }, 'Guild removed'); }
   if (d.rename) { const p = pById(d.rename), me = p.id === S.me.id; modal(`<h2 style="font-size:26px;color:#4a2a0f">Rename ${esc(p.name)}</h2><p>${me ? 'You sign in with this name, so use the new one next time. Your' : 'They sign in with this name, so tell them the new one. Their'} PIN, XP, gold and gear stay the same.</p>
@@ -2049,7 +2054,7 @@ function viewGuild() {
   const pend = qs.filter(q => q.status === 'submitted');
   const claimed = qs.filter(q => q.claimed_by && q.status !== 'complete');
   const owed = S.reward_claims.filter(c => !c.delivered_at);
-  const tabs = all ? [['guilds', 'Guilds'], isOwner() && ['qok', 'Quest approvals', waitQ().length], isOwner() && ['rewardsgh', 'Reward claims', owed.length], isOwner() && ['bonus', 'Bonus XP']].filter(Boolean)
+  const tabs = all ? [isOwner() && ['nums', 'Numbers'], ['guilds', 'Guilds'], isOwner() && ['qok', 'Quest approvals', waitQ().length], isOwner() && ['rewardsgh', 'Reward claims', owed.length], isOwner() && ['bonus', 'Bonus XP']].filter(Boolean)
     : [(on('quests') || pend.length) && ['turnins', 'Quest turn-ins', pend.length], (on('bounties') || waitingIn(g)) && ['bturn', 'Bounty turn-ins', waitingIn(g)], on('quests') && ['claims', 'Claims'], (on('quests') || sendsOut()) && ['quests', 'Quests'],
       on('bounties') && ['blist', 'Bounty Board'], ['players', 'Players'], adm && ['gset', 'Guild settings']].filter(Boolean);
   if (!tabs.some(t => t[0] === gtab)) gtab = tabs[0][0];
@@ -2058,6 +2063,7 @@ function viewGuild() {
   if (gtab === 'blist') body = boardSettings();
   if (gtab === 'guilds') body = guildList();
   if (gtab === 'qok') body = questApprovals();
+  if (gtab === 'nums') body = numbersView();
   if (gtab === 'gset') body = guildSettings();
   if (gtab === 'rewardsgh') {
     const rw = k => S.rewards.find(r => r.key === k) || { title: k, level: '?' };
@@ -2096,6 +2102,37 @@ function viewGuild() {
   return `<h1 class="h1">Guild Hall</h1><p class="sub">${all ? 'Every guild in one place. Start a guild, choose what it gets, and pick who runs it.' : adm ? `You’re managing ${esc(guildName(g))}. Pick another guild, or All guilds to start a new one.` : `Run ${esc(guildName(g))}: approve turn-ins, post quests and manage your players.`}</p>
     ${adm ? `<nav class="gbar" aria-label="Guild"><button type="button" data-hall="all" ${all ? 'class="on" aria-current="true"' : ''}>All guilds${owed.length + waitQ().length ? ` <span class="badge">${owed.length + waitQ().length}</span>` : ''}</button>${S.guilds.map(x => `<button type="button" data-hall="${x.id}" ${!all && x.id === g ? 'class="on" aria-current="true"' : ''}>${esc(x.name)}${toReview(x.id) ? ` <span class="badge">${toReview(x.id)}</span>` : ''}</button>`).join('')}</nav>` : ''}
     <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
+}
+// ---------- the owner's numbers: each guild's turn-ins and earnings over a stretch of time, then each player ----------
+const NUM = { range: 'today', data: null, busy: false, err: '', guild: null, sort: 'b_paid', at: 0 };
+const NRANGE = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month'], ['all', 'All time']];
+const NCOLS = [['b_in', 'Bounties in'], ['b_paid', 'Paid'], ['b_back', 'Sent back'], ['b_wait', 'Waiting'], ['b_bonus', 'Daily bonus'], ['q_in', 'Quests in'], ['q_done', 'Quests done'], ['q_back', 'Sent back'], ['xp', 'XP'], ['gold', 'Gold']];
+const nSum = ps => Object.fromEntries(NCOLS.map(([k]) => [k, ps.reduce((a, p) => a + (+p[k] || 0), 0)]));
+async function loadNums(range = NUM.range) {
+  NUM.range = range; NUM.busy = true; NUM.err = ''; render();
+  try { NUM.data = await api('POST', '/master/numbers', { range }); NUM.at = Date.now(); } catch (err) { NUM.err = err.message; }
+  NUM.busy = false; render();
+}
+function numbersView() {
+  if (!NUM.data && !NUM.busy && !NUM.err) { setTimeout(() => loadNums(), 0); return '<p class="empty">Counting…</p>'; }
+  const d = NUM.data, bar = `<div class="numbar">${NRANGE.map(([k, l]) => `<button type="button" data-numr="${k}" class="${NUM.range === k ? 'on' : ''}">${l}</button>`).join('')}<span class="upd">${NUM.busy ? 'Counting…' : NUM.at ? 'Counted ' + new Date(NUM.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · <button type="button" class="link" data-numr="' + NUM.range + '">Refresh</button>' : ''}</span></div>`;
+  if (NUM.err) return bar + `<p class="empty">${esc(NUM.err)}</p>`;
+  if (!d) return bar;
+  const tile = (n, l) => `<div><b>${fmt(n)}</b><span>${l}</span></div>`;
+  const sumTiles = t => `<div class="numsum">${tile(t.b_paid, `bounties paid of ${fmt(t.b_in)} turned in`)}${tile(t.b_bonus, 'daily bonuses won')}${tile(t.q_done, `quests done of ${fmt(t.q_in)} turned in`)}${tile(t.b_wait, 'bounties waiting to be paid')}${tile(t.xp, 'XP earned')}${tile(t.gold, 'gold from quests and bounties')}</div>`;
+  const g = NUM.guild != null && d.guilds.find(x => x.id === NUM.guild);
+  if (g) {
+    const k = NUM.sort, ps = [...g.players].sort((a, b) => (b[k] - a[k]) || a.name.localeCompare(b.name)), t = nSum(ps);
+    return bar + `<p style="margin:0 0 10px"><button type="button" class="btn sm dark" data-numg="">← Every guild</button></p><h2 style="font-size:26px;color:var(--gold2);margin:0 0 12px">${esc(g.name)}</h2>${sumTiles(t)}
+      ${ps.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>Player</th>${NCOLS.map(([c, l]) => `<th class="n"><button type="button" data-nums="${c}" class="${k === c ? 'on' : ''}">${l}${k === c ? ' ▾' : ''}</button></th>`).join('')}</tr></thead>
+      <tbody>${ps.map(p => `<tr class="${NCOLS.some(([c]) => +p[c]) ? '' : 'zero'}"><td><b>${esc(p.name)}</b>${p.role === 'gm' ? ' <span class="tag">Guildmaster</span>' : p.role === 'orgadmin' ? ' <span class="tag">Org Admin</span>' : ''}${p.active ? '' : ' <small style="color:#bfa77c">(removed)</small>'}</td>${NCOLS.map(([c]) => `<td class="n">${fmt(+p[c] || 0)}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tfoot><tr><td>Whole guild</td>${NCOLS.map(([c]) => `<td class="n">${fmt(t[c])}</td>`).join('')}</tr></tfoot></table></div>` : '<p class="empty">Nobody in this guild yet.</p>'}`;
+  }
+  const all = nSum(d.guilds.flatMap(x => x.players));
+  return bar + sumTiles(all) + `<div class="gcards">${d.guilds.map(x => { const t = nSum(x.players), top = [...x.players].sort((a, b) => b.b_paid - a.b_paid || b.q_done - a.q_done)[0];
+    return `<button type="button" class="panel gcard numcard" data-numg="${x.id}"><h2>${esc(x.name)}</h2><span class="ntop">${((n) => n + ' player' + (n === 1 ? '' : 's'))(x.players.filter(p => p.active).length)}${top && (top.b_paid || top.q_done) ? ` · Top: <b style="display:inline;font:inherit;color:var(--gold2)">${esc(top.name)}</b>` : ''}</span>
+      <div class="nrow"><div><b>${fmt(t.b_paid)}</b><small>bounties paid of ${fmt(t.b_in)}</small></div><div><b>${fmt(t.q_done)}</b><small>quests done of ${fmt(t.q_in)}</small></div><div><b>${fmt(t.xp)}</b><small>XP earned</small></div></div>
+      <span class="ntop">${t.b_wait ? `<span class="badge">${t.b_wait}</span> waiting to be paid · ` : ''}${fmt(t.b_bonus)} daily bonus${t.b_bonus === 1 ? '' : 'es'} · ${fmt(t.gold)} gold · Click for each player</span></button>`; }).join('')}</div>`;
 }
 // Quests Guildmasters posted, waiting for the owner. Approve puts them up; Edit opens them in their guild; Turn down deletes them.
 function questApprovals() {
@@ -2296,6 +2333,9 @@ document.addEventListener('click', async e => {
       async (fd, which) => { await api('POST', `/master/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the hero'); }); return; }
   if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; if (editQ !== 'new' || !DRAFT?.scribe) DRAFT = null; gtab = 'quests'; setG(S.quests.find(q => q.id === editQ)?.guild_id || G());
     if (location.hash !== '#guild') { location.hash = '#guild'; return; } render(); scrollTo(0, 0); return; }
+  if (d.numr) { loadNums(d.numr); return; }
+  if ('numg' in d && t.closest('#app')) { NUM.guild = d.numg === '' ? null : +d.numg; render(); scrollTo(0, 0); return; }
+  if (d.nums) { NUM.sort = d.nums; render(); return; }
   if (d.okq) { try { await api('POST', `/master/quests/${d.okq}/approve`); toast('Quest approved and posted'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.editpend) { const q = S.quests.find(x => x.id === +d.editpend); if (q) { setG(q.guild_id); gtab = 'quests'; editQ = q.id; render(); scrollTo(0, 0); } return; }
   if (d.declq) { if (t.dataset.armed) { try { await api('DELETE', '/master/quests/' + d.declq); toast('Quest turned down'); await load(); } catch (err) { toast(err.message, true); } } else { t.dataset.armed = 1; t.textContent = 'Click again to delete it'; } return; }
