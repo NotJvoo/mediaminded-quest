@@ -386,3 +386,8 @@ do $$ begin
 end $$;
 alter table quest.guilds add column if not exists quest_xp   int not null default 1000 check (quest_xp between 0 and 1000000);
 alter table quest.guilds add column if not exists quest_gold int not null default 100  check (quest_gold between 0 and 100000);
+
+-- Portrait borders (2026-12-21): an elite quest can give the hero who finishes it a border around their portrait.
+-- '' = the normal gold ring. The names are drawn by the site (BORDERS in docs/index.html); quest.border_ok() lists them.
+alter table quest.players add column if not exists border text not null default '';
+alter table quest.quests  add column if not exists reward_border text not null default '';

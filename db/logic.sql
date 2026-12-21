@@ -125,7 +125,11 @@ create or replace function quest.board_ends(at timestamptz default now()) return
 $f$;
 
 create or replace function quest.pub(p quest.players) returns jsonb language sql stable as $f$
-  select jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class, 'title', coalesce(p.title,''), 'guild_id', p.guild_id)
+  select jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class, 'title', coalesce(p.title,''), 'guild_id', p.guild_id, 'border', p.border)
+$f$;
+-- The portrait borders a quest can give (only an elite one). Anything else is saved as no border.
+create or replace function quest.border_ok(v text, elite boolean) returns text language sql immutable as $f$
+  select case when elite and v in ('voidfire') then v else '' end
 $f$;
 
 create or replace function quest.state(me quest.players) returns jsonb language sql stable as $f$
@@ -142,7 +146,7 @@ select jsonb_build_object(
   'players', coalesce((
      select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class,
               'title', coalesce(p.title,''), 'active', p.active,
-              'guild_id', p.guild_id,
+              'guild_id', p.guild_id, 'border', p.border,
               'board', case when me.role in ('admin', 'gm') then p.board end,
               'board_id', case when me.role in ('admin', 'gm') then quest.board_of(p) end,
               'off', case when me.role in ('admin', 'gm') then p.off_parts end,
@@ -695,6 +699,9 @@ begin
         if k.reward_title <> '' then
           update quest.players set title = k.reward_title where id = any(coalesce(ids, '{}'));
         end if;
+        if k.reward_border <> '' then
+          update quest.players set border = k.reward_border where id = any(coalesce(ids, '{}'));
+        end if;
         select string_agg(name, ' & ' order by name) into names from quest.players where id = any(coalesce(ids, '{}'));
         insert into quest.events(kind, quest_id, text)
           values ('complete', qid, coalesce(names, 'A hero') || ' completed ' || k.title || ' (+' || to_char(k.xp, 'FM999,999,999') || ' XP)');
@@ -738,19 +745,19 @@ begin
       -- Pay is only for an admin to set. A 'gm' posts at the guild's own rate, and editing a quest leaves its pay alone.
       if me.role <> 'admin' then
         if qid is null and not quest.has(v_guild, 'quests') then raise exception '[403] Quests are switched off for your guild'; end if;
-        b := b - array['xp', 'gold', 'elite', 'reward_title', 'reward_item'] || case when qid is null
+        b := b - array['xp', 'gold', 'elite', 'reward_title', 'reward_item', 'reward_border'] || case when qid is null
           then (select jsonb_build_object('xp', quest_xp, 'gold', quest_gold) from quest.guilds where id = v_guild)
-          else jsonb_build_object('xp', k.xp, 'gold', k.gold, 'elite', k.elite, 'reward_title', k.reward_title, 'reward_item', k.reward_item) end;
+          else jsonb_build_object('xp', k.xp, 'gold', k.gold, 'elite', k.elite, 'reward_title', k.reward_title, 'reward_item', k.reward_item, 'reward_border', k.reward_border) end;
       end if;
       if qid is null then
         insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
-                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id)
+                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border)
         values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
                 left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
                 v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
                 quest.toint(b->>'gold', 0, 100000, 0), left(coalesce(b->>'reward_title', ''), 120), left(coalesce(b->>'reward_item', ''), 200),
                 coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true),
-                quest.toint(b->>'claim_hours', 1, 168, 6), v_guild)
+                quest.toint(b->>'claim_hours', 1, 168, 6), v_guild, quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)))
         returning id into qid;
         insert into quest.quest_state(quest_id) values (qid);
         insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
@@ -762,6 +769,7 @@ begin
           level = quest.toint(b->>'level', 1, 99, 60), xp = quest.toint(b->>'xp', 0, 1000000, 1000), gold = quest.toint(b->>'gold', 0, 100000, 0),
           reward_title = left(coalesce(b->>'reward_title', ''), 120), reward_item = left(coalesce(b->>'reward_item', ''), 200),
           elite = coalesce((b->>'elite')::boolean, false), prereq_id = v_pre, sort = quest.toint(b->>'sort', -1000000, 1000000, 0),
+          reward_border = quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
           active = coalesce((b->>'active')::boolean, true), claim_hours = quest.toint(b->>'claim_hours', 1, 168, 6)
         where id = qid;
         if not found then raise exception '[404] Quest not found'; end if;

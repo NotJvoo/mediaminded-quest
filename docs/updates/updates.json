@@ -11,7 +11,8 @@
       "A guild can have more than one Bounty Board. Admins can give some heroes their own board, with different work, pay and monsters.",
       "Guildmasters can hunt bounties too, and show up on the leaderboard when they do. An admin approves what they bring in.",
       "When you turn in a bounty, its poster gets a large X and a dagger through it. If it's sent back, the poster goes back to normal and you can try it again.",
-      "Admins can rename players, themselves included, under Players in the Guild Hall."
+      "Admins can rename players, themselves included, under Players in the Guild Hall.",
+      "Elite quests can now give a portrait border. The first one is Voidfire: black and purple flames that burn around your portrait wherever it shows. Finish The Harvest of 110 to earn it."
     ],
     "changed": [
       "Some guilds now only see the first level reward. Unlock the Free Lunch at level 10 to see what comes after it.",

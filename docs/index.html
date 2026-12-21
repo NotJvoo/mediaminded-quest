@@ -46,6 +46,10 @@ textarea{min-height:90px;resize:vertical}
 .hspr i{position:absolute;background-repeat:no-repeat;image-rendering:pixelated;animation:hspr var(--d) steps(var(--n)) infinite}
 @keyframes hspr{to{background-position:var(--to) 0}}
 .por .pin{position:absolute;inset:0;border-radius:50%;overflow:hidden}
+/* portrait borders won from elite quests: flames drawn on a canvas around the ring (fireTick) */
+.por canvas.flame{position:absolute;left:50%;top:50%;width:240%;height:240%;transform:translate(-50%,-60%);pointer-events:none}
+.por.bd-voidfire{border-color:#12031f;box-shadow:0 0 0 2px #a35cff,0 0 14px 3px #6a12c9bb,0 3px 8px #000a}
+.ico.bd{border-color:#a35cff;background:radial-gradient(circle at 50% 70%,#3b0a6b,#12031f);color:#e3c4ff;box-shadow:0 0 10px #6a12c9aa}
 .por .pin .hspr{filter:drop-shadow(0 2px 0 #0008)}
 .herospr{display:flex;justify-content:center;align-items:flex-end;min-height:150px;margin:-4px 0 6px;filter:drop-shadow(0 6px 4px #000a)}
 @media(prefers-reduced-motion:reduce){.hspr i{animation:none}}
@@ -655,11 +659,55 @@ function heroFace(cls, size) {
   return `<div class="hspr" style="width:${size}px;height:${size}px"><i style="left:${r(size / 2 - cx * k)}px;top:${r(size / 2 - cy * k)}px;width:${r(fw * k)}px;height:${r(fh * k)}px;background-image:url(expedition/art/hero_${cls}_idle.png);background-size:${r(fw * n * k)}px ${r(fh * k)}px;--n:${n};--d:${n / 8}s;--to:${r(-fw * n * k)}px"></i></div>`;
 }
 function por(p, size, showLv, sprite) {
-  const c = CLASSES[p && p.class] || { c: '#7d6a52', s: '' };
-  if (sprite && HSPR[p && p.class]) return `<div class="por" style="--c:${c.c};width:${size}px;height:${size}px"><div class="pin">${heroFace(p.class, size)}</div>${showLv ? `<span class="lv">${lvl(p.xp||0)}</span>` : ''}</div>`;
+  const c = CLASSES[p && p.class] || { c: '#7d6a52', s: '' }, bd = BORDERS[p?.border] ? p.border : '', fire = bd ? `<canvas class="flame" data-fire="${bd}" aria-hidden="true"></canvas>` : '', cl = bd ? ' bd-' + bd : '';
+  if (sprite && HSPR[p && p.class]) return `<div class="por${cl}" style="--c:${c.c};width:${size}px;height:${size}px">${fire}<div class="pin">${heroFace(p.class, size)}</div>${showLv ? `<span class="lv">${lvl(p.xp||0)}</span>` : ''}</div>`;
   const glyph = c.s ? `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${c.s}"/></svg>` : `<span class="cz" style="font-size:${size*.42}px;color:#fff">${esc((p&&p.name||'?')[0])}</span>`;
-  return `<div class="por" style="--c:${c.c};width:${size}px;height:${size}px">${glyph}${showLv ? `<span class="lv">${lvl(p.xp||0)}</span>` : ''}</div>`;
+  return `<div class="por${cl}" style="--c:${c.c};width:${size}px;height:${size}px">${fire}${glyph}${showLv ? `<span class="lv">${lvl(p.xp||0)}</span>` : ''}</div>`;
 }
+// ---------- portrait borders: an elite quest can give one (quests.reward_border, the server keeps the list in quest.border_ok) ----------
+// hot: the glowing cores, from the hottest to the dying tip. dark: the black tongues around them.
+const BORDERS = { voidfire: { n: 'Voidfire border', d: 'Black and purple flames burn around your portrait', hot: [[196, 120, 255], [160, 70, 245], [122, 36, 214], [86, 14, 160], [50, 4, 96]], dark: [[16, 2, 28], [10, 0, 18], [6, 0, 12], [3, 0, 6], [1, 0, 2]] } };
+const borderItem = q => BORDERS[q.reward_border] ? `<div class="item"><div class="ico bd" aria-hidden="true">&#128293;</div><span>${BORDERS[q.reward_border].n}: ${BORDERS[q.reward_border].d.toLowerCase()}</span></div>` : '';
+const fireSprites = {}, fireState = new WeakMap(); let fireOn = false, fireLast = 0;
+function fireSprite(bd) {   // one soft blob per colour stage, drawn once and reused
+  const blob = ([r, g, b], a) => { const k = document.createElement('canvas'); k.width = k.height = 64; const x = k.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, `rgba(${r},${g},${b},${a})`); gr.addColorStop(.5, `rgba(${r},${g},${b},${a * .6})`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return k; };
+  return fireSprites[bd] ??= { hot: BORDERS[bd].hot.map(c => blob(c, 1)), dark: BORDERS[bd].dark.map(c => blob(c, .95)) };
+}
+function fireStep(f) {   // tongues lick off the ring and rise: black ones (each with a purple edge) big and tall, hot cores small and quick
+  const { R, cx, cy } = f, u = R / 24;
+  for (const dark of [true, false]) for (let i = 0, n = Math.round(R * (dark ? .22 : .16)); i < n; i++) {
+    const a = Math.random() * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a), out = (.3 + .8 * Math.max(0, ny)) * u, up = (dark ? .55 + Math.random() * .6 : .4 + Math.random() * .4) * u;
+    f.ps.push({ dark, x: cx + nx * R * (dark ? 1.05 : .99), y: cy + ny * R * (dark ? 1.05 : .99), vx: nx * out * (.6 + Math.random() * .6), vy: ny * out * .5 - up,
+      s: R * (dark ? .24 + Math.random() * .2 : .13 + Math.random() * .1), age: 0, life: dark ? 14 + Math.random() * 13 : 8 + Math.random() * 9, w: Math.random() * 6.3 });
+  }
+  f.t++; f.ps = f.ps.filter(q => (q.age += 1 / q.life) < 1);
+  for (const q of f.ps) { q.x += q.vx + Math.sin(f.t * .32 + q.w) * .3 * u; q.y += q.vy; q.vx *= .92; q.vy -= .02 * u; }
+}
+function fireDraw(c, f) {
+  const x = f.x, sp = fireSprite(c.dataset.fire), { R, cx, cy } = f, st = q => Math.min(4, Math.floor(q.age * 5));
+  const tongue = (k, q, g, k2 = 1, lift = 0) => { const s = q.s * k2 * Math.pow(1 - q.age, .5); x.globalAlpha = Math.pow(1 - q.age, 1.2) * g; x.drawImage(k, q.x - s, q.y - s * 1.9 - lift * q.s, s * 2, s * 3.8); };
+  x.setTransform(f.dpr, 0, 0, f.dpr, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, f.w, f.h);
+  x.globalCompositeOperation = 'lighter';   // a low purple glow under everything, breathing slowly
+  const pulse = .3 + .1 * Math.sin(f.t * .21), glow = x.createRadialGradient(cx, cy, R * .9, cx, cy, R * 1.45); glow.addColorStop(0, `rgba(130,40,220,${pulse})`); glow.addColorStop(1, 'rgba(50,8,90,0)'); x.fillStyle = glow; x.beginPath(); x.arc(cx, cy, R * 1.5, 0, 7); x.fill();
+  for (const q of f.ps) if (q.dark) tongue(sp.hot[Math.min(4, st(q) + 1)], q, .42);   // the purple edge of each black tongue
+  x.globalCompositeOperation = 'source-over'; for (const q of f.ps) if (q.dark) tongue(sp.dark[st(q)], q, .92, .72, .3);   // the black flame inside it, a little higher
+  x.globalCompositeOperation = 'lighter'; for (const q of f.ps) if (!q.dark) tongue(sp.hot[st(q)], q, .5);   // hot cores where the fire meets the ring
+  x.globalAlpha = 1; x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(cx, cy, R - 2, 0, 7); x.fill();   // keep the face clear
+}
+function fireTick(t) {
+  const cs = document.querySelectorAll('canvas.flame'); if (!cs.length) { fireOn = false; return; }
+  requestAnimationFrame(fireTick); if (document.hidden || t - fireLast < 32) return; fireLast = t;   // about 30 frames a second is plenty for fire
+  for (const c of cs) {
+    const b = c.getBoundingClientRect(); if (!b.width || b.bottom < 0 || b.top > innerHeight) continue;
+    let f = fireState.get(c); const dpr = Math.min(2, devicePixelRatio || 1);
+    if (!f || f.w !== b.width || f.dpr !== dpr) { c.width = Math.round(b.width * dpr); c.height = Math.round(b.height * dpr);
+      f = { x: c.getContext('2d'), w: b.width, h: b.height, dpr, cx: b.width / 2, cy: b.height * .6, R: b.width / 2.4 / 2 + 2, ps: [], t: 0 }; fireState.set(c, f); for (let i = 0; i < 36; i++) fireStep(f); }
+    else if (RM && f.drawn) continue;   // reduced motion: one still frame
+    if (!RM) fireStep(f); fireDraw(c, f); f.drawn = true;
+  }
+}
+new MutationObserver(() => { if (!fireOn && document.querySelector('canvas.flame')) { fireOn = true; requestAnimationFrame(fireTick); } }).observe(document.documentElement, { childList: true, subtree: true });
 function ranks(mode) {
   const key = mode === 'week' ? 'week' : 'xp';
   return S.players.filter(p => p.active !== false && p.guild_id === G() && (p.role === 'player' || (p.role === 'gm' && p.bounties > 0))).slice().sort((a, b) => b[key] - a[key] || b.quests - a.quests || a.name.localeCompare(b.name));
@@ -758,7 +806,7 @@ function questDoneHtml(q) {
     <div class="gains"><div class="item"><div class="ico xp">XP</div><span>+${fmt(q.xp)} experience</span></div>
     ${q.gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(q.gold)} gold</span></div>` : ''}
     ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
-    ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}</div>
+    ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}${borderItem(q)}</div>
     ${q.feedback ? `<p style="color:#e0cca0;font-style:italic">The Guildmaster says: “${esc(q.feedback)}”</p>` : ''}
     <button class="btn" data-close>Claim rewards</button>`;
 }
@@ -1158,7 +1206,7 @@ function questDetail(q) {
       <div class="rew"><div class="item"><div class="ico xp">XP</div><span>${fmt(q.xp)} experience</span></div>
         ${q.gold ? `<div class="item"><div class="ico co">G</div><span>${fmt(q.gold)} gold</span></div>` : ''}
         ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
-        ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}</div>
+        ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}${borderItem(q)}</div>
     </div></div>
     <div class="foot">${foot}</div></article>`;
 }
@@ -1877,7 +1925,7 @@ function viewGuild() {
 }
 function questEditor() {
   const adm = isAdmin(), gd = guildOf(G()), mates = questsIn(G());
-  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: gd.quest_xp, gold: gd.quest_gold, guild_id: gd.id, reward_title: '', reward_item: '', elite: false, prereq_id: null, sort: (mates.length + 1) * 10, active: true, party: [], claim_hours: 6 } : S.quests.find(x => x.id === editQ);
+  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: gd.quest_xp, gold: gd.quest_gold, guild_id: gd.id, reward_title: '', reward_item: '', reward_border: '', elite: false, prereq_id: null, sort: (mates.length + 1) * 10, active: true, party: [], claim_hours: 6 } : S.quests.find(x => x.id === editQ);
   if (!q) { editQ = null; return ''; }
   const f = (n, l, v, t = 'text', ex = '') => `<label class="field"><span>${l}</span><input type="${t}" name="${n}" id="qe-${n}" value="${esc(v)}" ${ex}></label>`;
   const ta = (n, l, v, wide = true, ex = '') => `<label class="field ${wide ? 'wide' : ''}"><span>${l}</span><textarea name="${n}" id="qe-${n}" ${ex}>${esc(v)}</textarea></label>`;
@@ -1892,7 +1940,8 @@ function questEditor() {
     ${ta('notes', 'Field notes (blank line between paragraphs)', q.notes)}
     ${ta('code', 'Code or snippet to copy (optional)', q.code)}
     ${f('link_url', 'Link (optional)', q.link_url, 'url', 'placeholder="https://"')}${f('link_label', 'Link text', q.link_label)}
-    ${adm ? f('reward_title', 'Title reward (optional)', q.reward_title) + f('reward_item', 'Item reward (optional)', q.reward_item) : ''}
+    ${adm ? f('reward_title', 'Title reward (optional)', q.reward_title) + f('reward_item', 'Item reward (optional)', q.reward_item)
+      + `<label class="field" id="qe-bdbox" ${q.elite ? '' : 'hidden'}><span>Portrait border reward (elite quests only)</span><select name="reward_border" id="qe-border" ${q.elite ? '' : 'disabled'}><option value="">None</option>${Object.entries(BORDERS).map(([k, b]) => `<option value="${k}" ${k === q.reward_border ? 'selected' : ''}>${b.n}</option>`).join('')}</select></label>` : ''}
     <label class="field"><span>Unlocks after</span><select name="prereq_id" id="qe-prereq"><option value="">Nothing, available right away</option>${mates.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
     <div class="field"><span>Options</span>${adm ? `<label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, double gold)</label>` : ''}<label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
     ${(() => { const busy = q.status === 'submitted' || q.status === 'complete';
@@ -1961,6 +2010,8 @@ document.addEventListener('change', async e => {
   if (t.id === 'bsel') { viewB = +t.value; newB = false; t.blur(); render(); return; }
   if (t.id === 'gsel') { viewG = +t.value; ls.set('mmq-guild', viewG); t.blur(); render(); return; }
   if (t.name === 'elite' && t.form?.id === 'questform') {   // elite quests pay double the guild's usual gold (200 instead of 100); a custom amount is left alone
+    const bx = document.getElementById('qe-bdbox'); if (bx) { bx.hidden = !t.checked; bx.querySelector('select').disabled = !t.checked; }   // only an elite quest can give a portrait border
+    if (!t.form.elements.gold) return;
     const g = t.form.elements.gold, base = guildOf(G()).quest_gold; if (+g.value === (t.checked ? base : base * 2)) g.value = t.checked ? base * 2 : base; return;
   }
   if (t.dataset.obj) {
