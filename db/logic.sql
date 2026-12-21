@@ -1132,8 +1132,18 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
                 coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(ev.q_back, 0) q_back,
                 coalesce(xl.xp, 0) xp, coalesce(xl.gold, 0) gold
            from quest.players p left join bt on bt.player_id = p.id left join ev on ev.player_id = p.id left join xl on xl.player_id = p.id
-          where p.role <> 'admin' and (p.active or bt.player_id is not null or ev.player_id is not null or xl.player_id is not null))
+          where p.role <> 'admin' and (p.active or bt.player_id is not null or ev.player_id is not null or xl.player_id is not null)),
+  -- every quest turned in, by whom, and what became of that turn-in: the first approval or send-back after it
+  ti as (select e.id, e.created_at as at, e.player_id, p.name, p.guild_id, e.quest_id, coalesce(k.title, regexp_replace(e.text, '^.*? turned in ', '')) as title, k.xp, coalesce(k.limited, false) as limited,
+                o.kind as outcome, o.created_at as reviewed_at, s.status as now_status
+           from quest.events e cross join r join quest.players p on p.id = e.player_id
+           left join quest.quests k on k.id = e.quest_id left join quest.quest_state s on s.quest_id = e.quest_id
+           left join lateral (select o.kind, o.created_at from quest.events o where o.quest_id = e.quest_id and o.kind in ('complete', 'reject') and o.created_at >= e.created_at order by o.created_at limit 1) o on true
+          where e.kind = 'submit' and e.created_at >= r.t0 and e.created_at < r.t1 order by e.created_at desc limit 500)
   select jsonb_build_object('range', r.name, 'from', r.t0, 'to', least(r.t1, now()),
+    'turnins', coalesce((select jsonb_agg(jsonb_build_object('id', ti.id, 'at', ti.at, 'player_id', ti.player_id, 'name', ti.name, 'guild_id', ti.guild_id, 'quest_id', ti.quest_id,
+        'title', ti.title, 'xp', ti.xp, 'limited', ti.limited, 'reviewed_at', ti.reviewed_at,
+        'result', case ti.outcome when 'complete' then 'approved' when 'reject' then 'back' else case when ti.now_status = 'submitted' then 'waiting' else 'gone' end end) order by ti.at desc) from ti), '[]'::jsonb),
     'guilds', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name,
         'players', coalesce((select jsonb_agg(to_jsonb(pl) - 'guild_id' order by pl.b_paid desc, pl.q_done desc, pl.name) from pl where pl.guild_id = g.id), '[]'::jsonb))
         order by g.id) from quest.guilds g), '[]'::jsonb))
