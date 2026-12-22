@@ -231,6 +231,22 @@ create or replace function quest.ends_text(t timestamptz) returns text language 
   select to_char(t at time zone 'America/New_York', 'FMHH12:MI am') || ' Eastern on ' || to_char(t at time zone 'America/New_York', 'FMMonth FMDD')
 $f$;
 
+-- The Crown of the Beloved: one crown for the most confirmed sets in a day and one for the most confirmed leads, across the org.
+-- What a board hunts is read from its name ("a confirmed set", "a confirmed lead"); a board that hunts something else has no crown.
+create or replace function quest.hunt_kind(title text) returns text language sql immutable as $f$
+  select case when title ~* '\msets?\M' then 'sets' when title ~* '\m(leads?|confirms?|confirmed)\M' then 'confirms' end
+$f$;
+-- Who wears them now: the winners of the last finished board day anyone hunted that kind, for up to a week. Only approved ones
+-- count, so a late approval can still pass a crown on. On a tie it goes to whoever got there first.
+create or replace function quest.crowns(org int) returns jsonb language sql stable as $f$
+  with c as (
+    select quest.hunt_kind(bo.title) as kind, t.board_day as day, h.id as player_id, h.name, h.class, h.border, g.name as guild, count(*)::int as n, max(t.submitted_at) as last
+      from quest.bounty_turnins t join quest.bounties bo on bo.id = t.bounty_id join quest.players h on h.id = t.player_id join quest.guilds g on g.id = h.guild_id
+     where g.org_id = org and h.role <> 'admin' and h.active and t.status = 'approved' and t.board_day < quest.board_day() and t.board_day >= quest.board_day() - 7
+     group by 1, 2, h.id, g.name)
+  select coalesce(jsonb_agg(to_jsonb(w) - 'last' order by w.kind desc), '[]'::jsonb)
+    from (select distinct on (kind) * from c where kind is not null order by kind, day desc, n desc, last, player_id) w
+$f$;
 -- Yesterday's Hunt: the recap a hero gets the first time they're here after a board day ends. It covers the last board day in
 -- the past week on which anyone in their org brought something in, so Monday morning shows Friday if nobody worked the weekend.
 create or replace function quest.recap_day(p quest.players) returns date language sql stable as $f$
@@ -306,6 +322,7 @@ select jsonb_build_object(
               'bounties', coalesce(x.bounties,0), 'streak', quest.streak(p.id)) order by p.created_at)
      from quest.players p left join xp x on x.player_id = p.id
      where (p.active or me.role <> 'player') and quest.sees(me, p.guild_id)), '[]'::jsonb),
+  'crowns', quest.crowns(quest.org_of(me.guild_id)),
   'org', (select jsonb_build_object('id', o.id, 'name', o.name) from quest.orgs o where o.id = quest.org_of(me.guild_id)),
   -- where a Guildmaster can send a new quest: the guilds in their org, and whether each has the Quest Log
   'org_guilds', case when me.role <> 'player' then coalesce((select jsonb_agg(jsonb_build_object('id', og.id, 'name', og.name, 'quests', quest.has(og.id, 'quests'),
