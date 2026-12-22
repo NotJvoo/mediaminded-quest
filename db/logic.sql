@@ -112,6 +112,27 @@ begin
   return jsonb_build_object('name', nm, 'stats', st, 'special', sp);
 end $f$;
 
+-- A quest's item reward, like 'Sickle of the Hundred and Tenth Sheaf (epic)', as a loot box in the hero's Shop. The box holds
+-- that very item: its name is set now and its stats are rolled when it's opened. The rarity is the word in brackets (else epic
+-- for an elite quest, rare for the rest), the slot comes from the item's name, and anything else is carried in the off hand.
+create or replace function quest.give_item(pid uuid, p_item text, p_elite boolean) returns void language plpgsql as $f$
+declare v_name text := trim(regexp_replace(coalesce(p_item, ''), '\s*\([^()]*\)\s*$', '')); v_rar text := lower(substring(p_item from '\(([A-Za-z]+)\)\s*$')); v_slot text;
+begin
+  if v_name = '' then return; end if;
+  if v_rar is null or v_rar not in ('common','uncommon','rare','epic','legendary','radiant','mystique') then v_rar := case when p_elite then 'epic' else 'rare' end; end if;
+  v_slot := case
+    when v_name ~* '\m(sword|blade|axe|mace|staff|dagger|bow|warbow|sickle|scythe|spear|hammer|wand|lance|glaive|halberd|flail|whip|crossbow)\M' then 'weapon'
+    when v_name ~* '\m(rings?|band|signet)\M' then 'ring'
+    when v_name ~* '\m(amulet|pendant|necklace|choker|medallion|locket)\M' then 'neck'
+    when v_name ~* '\m(helm|helmet|hood|crown|cowl|hat|circlet|mask|monocle|goggles)\M' then 'head'
+    when v_name ~* '\m(gauntlets?|gloves?|grips|bracers?)\M' then 'hands'
+    when v_name ~* '\m(boots?|treads|sabatons|sandals)\M' then 'feet'
+    when v_name ~* '\m(legguards|leggings|greaves|trousers)\M' then 'legs'
+    when v_name ~* '\m(chestplate|robes?|hauberk|vest|tabard|cloak|mantle|armou?r|tunic)\M' then 'chest'
+    else 'offhand' end;
+  insert into quest.gear(player_id, slot, rarity, name) values (pid, v_slot, v_rar, v_name);
+end $f$;
+
 -- The raid that is open now, or the next one. 7:30 to 8 am and 9 to 9:30 pm US Eastern, every day. Heroes can only join
 -- and start a fight inside those 30 minutes; a fight that has started may finish.
 create or replace function quest.raid_window(at timestamptz default now()) returns jsonb language sql stable as $f$
@@ -506,7 +527,7 @@ begin
     if m[2] = 'open' then
       if g.opened then raise exception '[400] This loot box is already open'; end if;
       v_roll := quest.roll_gear(g.slot, g.rarity);
-      update quest.gear set opened = true, opened_at = now(), name = v_roll->>'name', stats = v_roll->'stats', special = v_roll->>'special'
+      update quest.gear set opened = true, opened_at = now(), name = coalesce(nullif(g.name, ''), v_roll->>'name'), stats = v_roll->'stats', special = v_roll->>'special'
        where id = g.id returning * into g;
       if g.rarity in ('legendary', 'radiant', 'mystique') then
         insert into quest.events(kind, player_id, text) values ('loot', me.id, me.name || ' looted ' || g.name || ' (' || initcap(g.rarity) || ')!');
@@ -814,6 +835,7 @@ begin
         if k.reward_border <> '' then
           update quest.players set border = k.reward_border where id = any(coalesce(ids, '{}'));
         end if;
+        perform quest.give_item(pid, k.reward_item, k.elite) from unnest(coalesce(ids, '{}')) pid;   -- the item, as a loot box in the Shop
         select string_agg(name, ' & ' order by name) into names from quest.players where id = any(coalesce(ids, '{}'));
         insert into quest.events(kind, quest_id, text)
           values ('complete', qid, coalesce(names, 'A hero') || ' completed ' || k.title || ' (+' || to_char(k.xp, 'FM999,999,999') || ' XP)');

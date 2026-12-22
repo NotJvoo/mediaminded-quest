@@ -685,7 +685,7 @@ document.addEventListener('dragover', e => { if (e.target.closest?.('.scribe')) 
 document.addEventListener('dragleave', e => { if (e.target.closest?.('.scribe') && !e.relatedTarget?.closest?.('.scribe')) e.target.closest('.scribe').classList.remove('drop'); });
 document.addEventListener('drop', e => { const sc = e.target.closest?.('.scribe'); if (!sc) return; e.preventDefault(); sc.classList.remove('drop'); addPics(e.dataTransfer?.files || []); });
 document.addEventListener('change', e => { if (e.target.id === 'sc-file') { addPics(e.target.files || []); e.target.value = ''; } });
-const fromDraft = (gd, own) => !DRAFT ? {} : { ...Object.fromEntries(Object.entries(DRAFT).filter(([, v]) => v !== undefined)), xp: own && DRAFT.xp != null ? DRAFT.xp : gd.quest_xp, gold: own && DRAFT.gold != null ? DRAFT.gold : own && DRAFT.elite ? (gd.quest_gold || 100) * 2 : gd.quest_gold, elite: own && DRAFT.elite };
+const fromDraft = (gd, own) => !DRAFT ? {} : { ...Object.fromEntries(Object.entries(DRAFT).filter(([, v]) => v !== undefined)), xp: own && DRAFT.xp != null ? DRAFT.xp : own && DRAFT.elite ? (gd.quest_xp || 500) * 2 : gd.quest_xp, gold: own && DRAFT.gold != null ? DRAFT.gold : own && DRAFT.elite ? (gd.quest_gold || 100) * 2 : gd.quest_gold, elite: own && DRAFT.elite };
 const sendsOut = () => !isAdmin() && isMaster() && (S.org_guilds || []).some(x => x.quests && x.id !== S.me.guild_id);
 const gmTargets = () => (S.org_guilds || []).filter(x => x.quests);
 const gmNote = v => { const me = guildOf(S.me.guild_id), to = (S.org_guilds || []).find(x => String(x.id) === String(v));
@@ -980,7 +980,7 @@ function questDoneHtml(q) {
     <div class="gains"><div class="item"><div class="ico xp">XP</div><span>+${fmt(q.xp)} experience</span></div>
     ${q.gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(q.gold)} gold</span></div>` : ''}
     ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
-    ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}${borderItem(q)}</div>
+    ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}, in a loot box in the Shop</span></div>` : ''}${borderItem(q)}</div>
     ${q.feedback ? `<p style="color:#e0cca0;font-style:italic">The Guildmaster says: “${esc(q.feedback)}”</p>` : ''}
     <button class="btn" data-close>Claim rewards</button>`;
 }
@@ -1203,7 +1203,7 @@ function accessSync(t) {   // the boxes, the Gets menus and the Everyone row fol
 // ---------- admin tools: every guild at a glance, start one, and what each one gets ----------
 const partChecks = f => `<fieldset class="wide who"><legend>What this guild gets</legend><p>Anything you leave unchecked disappears for everyone in this guild. Nothing they earned is lost, and you can turn it back on any time.</p>
   <div class="wholist parts">${Object.entries(PARTS).map(([k, [n, t]]) => `<label class="chk"><input type="checkbox" data-part="${k}" ${f?.[k] !== false ? 'checked' : ''}> <span><b>${n}</b><small>${t}</small></span></label>`).join('')}</div></fieldset>`;
-const payFields = g => !isOwner() ? `<p class="wide payline">Quests a Guildmaster or Org Admin posts here pay <b>${pay(g?.quest_xp ?? 1000, g?.quest_gold ?? 100) || 'nothing'}</b>. Only the owner changes that.</p>` : `<label class="field"><span>XP for a Guildmaster’s quests</span><input type="number" name="quest_xp" min="0" max="1000000" required value="${g?.quest_xp ?? 1000}"></label><label class="field"><span>Gold for a Guildmaster’s quests</span><input type="number" name="quest_gold" min="0" max="100000" required value="${g?.quest_gold ?? 100}"></label>`;
+const payFields = g => !isOwner() ? `<p class="wide payline">Quests a Guildmaster or Org Admin posts here pay <b>${pay(g?.quest_xp ?? 500, g?.quest_gold ?? 100) || 'nothing'}</b>. Only the owner changes that.</p>` : `<label class="field"><span>XP for a Guildmaster’s quests</span><input type="number" name="quest_xp" min="0" max="1000000" required value="${g?.quest_xp ?? 500}"></label><label class="field"><span>Gold for a Guildmaster’s quests</span><input type="number" name="quest_gold" min="0" max="100000" required value="${g?.quest_gold ?? 100}"></label>`;
 // settings that only matter while their part is checked; hidden and left out of the form when it isn't
 const partBox = (k, on, title, body) => `<fieldset class="wide who" data-for="${k}" ${on ? '' : 'hidden disabled'}><legend>${title}</legend><div class="form">${body}</div></fieldset>`;
 const partsOf = f => Object.fromEntries([...f.querySelectorAll('[data-part]')].map(x => [x.dataset.part, x.checked]));
@@ -2217,10 +2217,10 @@ function questEditor() {
     ${ta('notes', 'Field notes (blank line between paragraphs)', q.notes)}
     ${ta('code', 'Code or snippet to copy (optional)', q.code)}
     ${f('link_url', 'Link (optional)', q.link_url, 'url', 'placeholder="https://"')}${f('link_label', 'Link text', q.link_label)}
-    ${adm ? f('reward_title', 'Title reward (optional)', q.reward_title) + f('reward_item', 'Item reward (optional)', q.reward_item)
+    ${adm ? f('reward_title', 'Title reward (optional)', q.reward_title) + f('reward_item', 'Item reward (optional), like Oak Staff (rare)', q.reward_item)
       + `<label class="field" id="qe-bdbox" ${q.elite ? '' : 'hidden'}><span>Portrait border reward (elite quests only)</span><select name="reward_border" id="qe-border" ${q.elite ? '' : 'disabled'}><option value="">None</option>${Object.entries(BORDERS).map(([k, b]) => `<option value="${k}" ${k === q.reward_border ? 'selected' : ''}>${b.n}</option>`).join('')}</select></label>` : ''}
     <label class="field" ${away ? 'hidden' : ''}><span>Unlocks after</span><select name="prereq_id" id="qe-prereq" ${away ? 'disabled' : ''}><option value="">Nothing, available right away</option>${mates.filter(x => x.id !== q.id).map(x => `<option value="${x.id}" ${x.id === q.prereq_id ? 'selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
-    <div class="field"><span>Options</span>${adm ? `${own ? `<label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, double gold)</label>` : ''}${pickTo ? '' : `<label class="chk"><input type="checkbox" name="org_wide" ${q.org_wide ? 'checked' : ''}> Open to all of ${esc(S.org?.name || 'the org')} (any hero in any of its guilds can claim it)</label>`}<label class="chk"><input type="checkbox" name="limited" ${q.limited ? 'checked' : ''}> Limited quest (a group does it together, with a deadline)</label>` : ''}<label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
+    <div class="field"><span>Options</span>${adm ? `${own ? `<label class="chk"><input type="checkbox" name="elite" ${q.elite ? 'checked' : ''}> Elite quest (bigger job, double XP and gold)</label>` : ''}${pickTo ? '' : `<label class="chk"><input type="checkbox" name="org_wide" ${q.org_wide ? 'checked' : ''}> Open to all of ${esc(S.org?.name || 'the org')} (any hero in any of its guilds can claim it)</label>`}<label class="chk"><input type="checkbox" name="limited" ${q.limited ? 'checked' : ''}> Limited quest (a group does it together, with a deadline)</label>` : ''}<label class="chk"><input type="checkbox" name="active" ${q.active ? 'checked' : ''}> Visible to players</label></div>
     ${adm ? `<label class="field" id="qe-endbox" ${q.limited ? '' : 'hidden'}><span>Limited quest ends (your time)</span><input type="datetime-local" name="ends_at" id="qe-ends" value="${q.ends_at ? localDT(q.ends_at) : ''}" ${q.limited ? 'required' : 'disabled'}></label>` : ''}
     ${(() => { const busy = q.status === 'submitted' || q.status === 'complete';
       if (q.pending || (editQ === 'new' && S.me.role === 'gm')) return '';   // a held quest is handed out once it's approved
@@ -2303,10 +2303,10 @@ document.addEventListener('change', async e => {
   if (t.name === 'lim_guild' && t.form?.id === 'questform') { limSync(t.form); return; }
   if (t.dataset.lg && t.form?.id === 'questform') { limSync(t.form); return;
   }
-  if (t.name === 'elite' && t.form?.id === 'questform') {   // elite quests pay double the guild's usual gold (200 instead of 100); a custom amount is left alone
+  if (t.name === 'elite' && t.form?.id === 'questform') {   // elite quests pay double the guild's usual XP and gold (1,000 and 200 instead of 500 and 100); a custom amount is left alone
     const bx = document.getElementById('qe-bdbox'); if (bx) { bx.hidden = !t.checked; bx.querySelector('select').disabled = !t.checked; }   // only an elite quest can give a portrait border
-    if (!t.form.elements.gold) return;
-    const g = t.form.elements.gold, base = guildOf(G()).quest_gold; if (+g.value === (t.checked ? base : base * 2)) g.value = t.checked ? base * 2 : base; return;
+    for (const k of ['xp', 'gold']) { const g = t.form.elements[k], base = guildOf(G())['quest_' + k]; if (g && +g.value === (t.checked ? base : base * 2)) g.value = t.checked ? base * 2 : base; }
+    return;
   }
   if (t.dataset.obj) {
     const [qid, i] = t.dataset.obj.split(':').map(Number), q = S.quests.find(x => x.id === qid);

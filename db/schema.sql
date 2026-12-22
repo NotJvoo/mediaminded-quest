@@ -444,3 +444,5 @@ create table if not exists quest.streak_rewards (
   created_at timestamptz not null default now(),
   primary key (player_id, run_start, days)
 );
+-- Quest pay (2026-12-22): a regular quest pays 500 XP and an elite one double that, so quests don't outrun the Bounty Board.
+alter table quest.guilds alter column quest_xp set default 500;
