@@ -432,3 +432,15 @@ alter table quest.quests add column if not exists pending boolean not null defau
 alter table quest.quests add column if not exists posted_by uuid references quest.players(id) on delete set null;
 -- Whole guilds picked for a limited quest: everyone in them (heroes and Guildmasters, now and later) is in it, on top of anyone picked by name.
 alter table quest.quests add column if not exists lim_guilds int[] not null default '{}';
+-- Daily streaks (2026-12-21): days in a row a hero wins their Bounty Board bonus. Each milestone (3, 5, 10, 20, then every 10)
+-- pays gold and, from 5 on, a loot box, once per streak. run_start is the first day of the streak it was paid in.
+create table if not exists quest.streak_rewards (
+  player_id  uuid not null references quest.players(id) on delete cascade,
+  run_start  date not null,
+  days       int  not null,
+  board_day  date not null,
+  gold       int  not null default 0,
+  rarity     text,
+  created_at timestamptz not null default now(),
+  primary key (player_id, run_start, days)
+);

@@ -192,7 +192,11 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .feed{display:grid;gap:0;max-height:640px;overflow:auto}
 .ev{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff14;font-size:15px}
 .ev .dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:7px;background:var(--gold)}
-.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.reward,.ev .dot.delivered{background:#ff9d00}.ev .dot.ability,.ev .dot.b_paid{background:#c79bff}.ev .dot.b_bonus{background:#ffd21f}.ev .dot.b_reject{background:#e0533f}.ev .dot.b_submit{background:#7fd65a}.ev .dot.assign{background:#7fd65a}.ev .dot.update,.ev .dot.extend{background:var(--yel)}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
+.ev .dot.complete{background:#c79bff}.ev .dot.reject,.ev .dot.expired{background:#e0533f}.ev .dot.join,.ev .dot.class{background:#5fa8ff}.ev .dot.claim{background:#7fd65a}.ev .dot.reward,.ev .dot.delivered{background:#ff9d00}.ev .dot.ability,.ev .dot.b_paid{background:#c79bff}.ev .dot.b_bonus{background:#ffd21f}.dot.streak{background:#ff7a1f}
+.flm{display:inline-flex;align-items:center;gap:2px;vertical-align:middle;font:800 14px Cinzel,serif;color:#ffb347;white-space:nowrap}.flm svg{width:12px;height:15px;fill:currentColor;filter:drop-shadow(0 0 3px currentColor);transform-origin:50% 100%;animation:flk 1.3s ease-in-out infinite}
+.flm.t2{color:#ff7a1f}.flm.t3{color:#7fd3ff}.flm.t4{color:#c58bff}.flm.big{font-size:22px;gap:4px}.flm.big svg{width:20px;height:25px}
+@keyframes flk{50%{transform:scale(1.07,.93) translateY(1px)}}@media(prefers-reduced-motion:reduce){.flm svg{animation:none}}
+.strk{margin:6px 0 0;color:#e8d6ad;font-size:15px}.strk b{color:#ffe2a0}.strkh{margin:0;color:#e8d6ad;text-align:center}.strkp{margin:10px 0 0;color:#ffe2a0;font-size:17px}.ev .dot.b_reject{background:#e0533f}.ev .dot.b_submit{background:#7fd65a}.ev .dot.assign{background:#7fd65a}.ev .dot.update,.ev .dot.extend{background:var(--yel)}.ev .dot.drop,.ev .dot.release,.ev .dot.unlock,.ev .dot.new{background:var(--yel)}
 .ev time{display:block;font-size:13px;color:#a08a64}
 /* hero */
 .hero{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;align-items:start}
@@ -1068,13 +1072,26 @@ const cnt = (ts, s) => ts.filter(t => t.status === s).length;
 const bonusWon = (pid, day = S.board.day) => S.board_bonuses.some(x => x.player_id === pid && x.board_day === day);
 const nextBoard = () => `New board in ${dur(Math.max(60000, Date.parse(S.board.ends_at) - nowS())).replace(' left', '')}`;
 
+// Daily streaks: days in a row winning the bonus. The server counts them; milestones pay gold and loot boxes.
+const SMS = [[3, 300, ''], [5, 500, 'rare'], [10, 1000, 'epic'], [20, 2000, 'legendary']];
+const sNext = n => SMS.find(x => x[0] > n) || [Math.floor(n / 10) * 10 + 10, 2000, 'legendary'];
+const aBox = r => `${/^[aeiou]/.test(r) ? 'an' : 'a'} ${r[0].toUpperCase() + r.slice(1)} loot box`;
+const sPrize = m => `${fmt(m[1])} gold${m[2] ? ` and ${aBox(m[2])}` : ''}`;
+const streakOf = pid => (pid === S.me.id ? S.me.streak : pById(pid)?.streak) || { now: 0, best: 0, today: false };
+const flame = (n, big) => n > 0 ? `<span class="flm t${n >= 20 ? 4 : n >= 10 ? 3 : n >= 5 ? 2 : 1}${big ? ' big' : ''}" title="${n}-day streak"><svg viewBox="0 0 16 20" aria-hidden="true"><path d="M8 0c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3C7 6 6 3 8 0z"/></svg><b>${n}</b><span class="vh"> day streak</span></span>` : '';
+function streakLine(pid) {
+  const k = streakOf(pid), m = sNext(k.now), soon = m[0] === k.now + 1 ? ` That one pays <b>${sPrize(m)}</b>.` : ` At ${m[0]} days: <b>${sPrize(m)}</b>.`;
+  if (k.today) return `<p class="strk">${flame(k.now)} Day ${k.now} of your streak is in. Win the bonus on your next workday to make it ${k.now + 1}.${soon}</p>`;
+  if (k.now) return `<p class="strk">${flame(k.now)} You’re on a ${k.now}-day streak. Win today’s bonus to make it ${k.now + 1}.${soon}</p>`;
+  return `<p class="strk">Win the bonus on the days you work to start a streak. 3 in a row pays <b>300 gold</b>, and 5 adds a loot box. Days you don’t turn anything in don’t count against you.</p>`;
+}
 // the day's progress: one link of the bar per bounty, with the bonus chest at the end
 function huntBar(b, pid, small) {
   const ts = onDay(pid), done = cnt(ts, 'approved'), wait = cnt(ts, 'pending'), won = bonusWon(pid), full = Math.min(done, b.goal), left = b.goal - done, prize = pay(b.bonus_xp, b.bonus_gold);
   const bar = `<div class="hbar" role="progressbar" aria-label="Paid today" aria-valuemin="0" aria-valuemax="${b.goal}" aria-valuenow="${full}">${Array.from({ length: b.goal }, (_, i) => `<i class="${i < done ? 'on' : i < done + wait ? 'wait' : ''}"></i>`).join('')}</div>`;
   if (small) return bar;
   return `<div class="hunt ${won ? 'won' : ''}"><div class="hmid"><div class="htop"><b>${done} of ${b.goal} paid today</b><span>${wait ? `${wait} waiting for approval` : ''}</span></div>${bar}
-    <p>${won ? `You won today’s bonus: ${prize}. Every one you bring in still pays.` : !prize ? '' : left > 0 ? `${left === b.goal ? `Bring in ${b.goal} before the board resets and win` : `${left} more paid from today’s board wins`} <b>${prize}</b> on top.` : `Bonus: ${prize}`}</p></div>${prize ? '<div class="hchest" aria-hidden="true"></div>' : ''}</div>`;
+    <p>${won ? `You won today’s bonus: ${prize}. Every one you bring in still pays.` : !prize ? '' : left > 0 ? `${left === b.goal ? `Bring in ${b.goal} before the board resets and win` : `${left} more paid from today’s board wins`} <b>${prize}</b> on top.` : `Bonus: ${prize}`}</p>${prize && pid === S.me.id ? streakLine(pid) : ''}</div>${prize ? '<div class="hchest" aria-hidden="true"></div>' : ''}</div>`;
 }
 // turned in or paid: a large X painted over the poster and a dagger through the middle. Sent back: the poster is open again, like it never happened
 const SLAIN = '<span class="slain" aria-hidden="true"><i></i><i></i><img src="bounty/knife.webp" alt="" width="420" height="420"></span>';
@@ -1114,7 +1131,10 @@ const bountyInHtml = (f, b, target, boss) => `<h2>Got them!</h2><p class="what">
     <div class="wp paidp"><span class="wpi"><em>Wanted</em><span class="pic">${foeSpr(f, 92, 150)}</span><b>${esc(f.name)}</b></span>${SLAIN}</div>
     <p style="color:#e0cca0;margin:0 0 18px">You get <b>${bPay(b)}</b> once the ${boss} approves it.</p><button class="btn" data-close>Back to the board</button>`;
 const gains = (xp, gold) => `<div class="gains">${xp ? `<div class="item"><div class="ico xp">XP</div><span>+${fmt(xp)} experience</span></div>` : ''}${gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(gold)} gold</span></div>` : ''}</div>`;
-const bonusHtml = x => `<div class="bchest" aria-hidden="true"></div><h2>Daily bonus!</h2><p class="what">You cleared the hunt${x.board_day === S.board.day ? ' today' : ` on ${new Date(x.board_day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })}`}</p>${gains(x.xp, x.gold)}<button class="btn" data-close>Take the loot</button>`;
+const bonusHtml = x => { const k = S.me.streak || {}, sr = (k.rewards || []).filter(r => r.board_day === x.board_day).sort((a, b) => a.days - b.days);
+  return `<div class="bchest" aria-hidden="true"></div><h2>Daily bonus!</h2><p class="what">You cleared the hunt${x.board_day === S.board.day ? ' today' : ` on ${new Date(x.board_day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })}`}</p>${gains(x.xp, x.gold)}
+  ${sr.map(r => `<p class="strkp">${flame(r.days, true)} ${r.days}-day streak! +${fmt(r.gold)} gold${r.rarity ? ` and ${aBox(r.rarity)}, waiting in the Shop` : ''}.</p>`).join('')}
+  ${!sr.length && k.now >= 2 && x.board_day === S.board.day ? `<p class="strkp">${flame(k.now, true)} That’s ${k.now} days in a row. ${sNext(k.now)[0] - k.now} more for ${sPrize(sNext(k.now))}.</p>` : ''}<button class="btn" data-close>Take the loot</button>`; };
 
 // Guild Hall: what heroes brought in, waiting for a yes or no. The server points out when the same one was turned in before.
 const tLink = t => t.link_url ? `<p><a href="${esc(t.link_url)}" target="_blank" rel="noopener noreferrer">${esc(t.link_url.length > 90 ? t.link_url.slice(0, 90) + '…' : t.link_url)}</a></p>` : '';
@@ -1130,7 +1150,7 @@ const boardWords = b => `<label class="field wide"><span>What heroes bring in</s
     <label class="field wide"><span>What counts as proof</span><textarea name="proof" id="be-proof" maxlength="1000">${esc(b.proof)}</textarea></label>`;
 const boardNums = b => [['posters', 'Posters a day for each hero', 1, 40], ['xp', 'XP for each', 0, 10000], ['gold', 'Gold for each', 0, 10000], ['goal', 'Paid in a day to win the bonus', 1, 40], ['bonus_xp', 'Bonus XP', 0, 10000], ['bonus_gold', 'Bonus gold', 0, 10000]]
   .map(([k, label, lo, hi]) => `<label class="field"><span>${label}${lo ? ` <small>(up to ${hi})</small>` : ''}</span><input type="number" name="${k}" id="be-${k}" min="${lo}" max="${hi}" required value="${b[k]}"></label>`).join('');
-const NEWBOARD = { title: 'A confirmed set', proof: 'The customer’s name, and a link to the set once it’s confirmed.', posters: 20, xp: 200, gold: 100, goal: 10, bonus_xp: 2000, bonus_gold: 500 };   // what a new guild starts with
+const NEWBOARD = { title: 'A confirmed set', proof: 'The customer’s name, and a link to the set once it’s confirmed.', posters: 20, xp: 75, gold: 100, goal: 10, bonus_xp: 600, bonus_gold: 500 };   // what a new guild starts with
 function boardSettings() {
   const adm = isAdmin(), bs = boardsOf(G()), many = bs.length > 1; if (!bs.length) return '<p class="empty">This guild has no board yet.</p>'; if (!adm) newB = false;
   const b = newB ? { ...bs[0], id: 0, main: false, name: '', title: '', proof: '' } : boardOf(G());   // a new one starts with the main board's numbers
@@ -1398,7 +1418,7 @@ function viewBoard() {
   const pod = [r[1], r[0], r[2]].map((p, i) => p ? `<div class="pd">${por(p, i === 1 ? 84 : 66, true)}<div class="nm">${esc(p.name)}</div><div class="x">${fmt(p[key])} XP</div>
       <div class="ped ${['s2', 's1', 's3'][i]}" style="height:${[90, 130, 70][i]}px">${[2, 1, 3][i]}</div></div>` : '<div></div>').join('');
   const rows = r.map((p, i) => `<div class="row ${p.id === S.me.id ? 'me' : ''}"><div class="rk">${i + 1}</div>${por(p, 44, true)}
-     <div><div class="nm">${esc(p.name)}</div><div class="tt">${abMini(p)}${esc([p.title, CLASSES[p.class] ? CLASSES[p.class].n + ' · ' + CLASSES[p.class].role : 'No class yet'].filter(Boolean).join(' · '))}</div>
+     <div><div class="nm">${esc(p.name)}${(p.streak?.now || 0) >= 2 ? ' ' + flame(p.streak.now) : ''}</div><div class="tt">${abMini(p)}${esc([p.title, CLASSES[p.class] ? CLASSES[p.class].n + ' · ' + CLASSES[p.class].role : 'No class yet'].filter(Boolean).join(' · '))}</div>
        <div class="bar"><i data-w="${Math.round(p[key] / top * 100)}%"></i></div></div>
      <div class="pts"><b>${fmt(p[key])}</b><span>Lv ${lvl(p.xp)} · ${[p.quests || !p.bounties ? `${p.quests} quest${p.quests === 1 ? '' : 's'}` : '', p.bounties ? `${p.bounties} bount${p.bounties === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(' · ')}</span></div></div>`).join('');
   const ev = S.events.filter(e => !e.guild_id || e.guild_id === G()).map(e => `<div class="ev"><span class="dot ${esc(e.kind)}"></span><div>${esc(e.text)}<time datetime="${esc(e.created_at)}">${rel(e.created_at)}</time></div></div>`).join('');
@@ -1419,7 +1439,8 @@ function viewHero() {
      <div class="cz" style="font-size:22px;color:var(--gold2)">Level ${L}</div>
      <div style="color:#cdb68a">${L >= 60 ? 'Max level' : fmt(b - p.xp) + ' XP to level ' + (L + 1)}</div>
      <div class="stats"><div class="stat"><b>${fmt(p.xp)}</b><span>Total XP</span></div><div class="stat"><b>${fmt(p.gold)}g</b><span>Gold</span></div>
-       ${p.quests || !p.bounties ? `<div class="stat"><b>${p.quests}</b><span>Quests done</span></div>` : ''}${p.bounties ? `<div class="stat"><b>${p.bounties}</b><span>Bounties paid</span></div>` : ''}<div class="stat"><b>#${rank || '-'}</b><span>Guild rank</span></div></div>
+       ${p.quests || !p.bounties ? `<div class="stat"><b>${p.quests}</b><span>Quests done</span></div>` : ''}${p.bounties ? `<div class="stat"><b>${p.bounties}</b><span>Bounties paid</span></div>` : ''}${hasBoard() ? (() => { const k = streakOf(p.id); return `<div class="stat"><b>${flame(k.now, true) || '0'}</b><span>Day streak · best ${k.best}</span></div>`; })() : ''}<div class="stat"><b>#${rank || '-'}</b><span>Guild rank</span></div></div>
+     ${hasBoard() ? (() => { const k = streakOf(p.id), m = sNext(k.now); return `<p class="strkh">${k.today ? 'Today’s bonus is in.' : k.now ? 'Win today’s bonus to keep your streak going.' : 'Win the Bounty Board bonus on the days you work to start a streak.'} ${m[0] - k.now} more day${m[0] - k.now === 1 ? '' : 's'} in a row for ${sPrize(m)}.</p>`; })() : ''}
      <p style="margin:4px 0 0;color:#e8d6ad;font-style:italic">${esc(C?.d || '')}</p>
      <button class="btn dark" type="button" data-pick>Change class</button>
    </section><section>
@@ -2130,7 +2151,7 @@ function numbersView() {
   const table = g => { const k = NUM.sort, ps = [...g.players].sort((a, b) => (b[k] - a[k]) || a.name.localeCompare(b.name)), t = nSum(ps);
     return `<section class="panel numopen" id="numopen"><h2 style="font-size:24px;color:var(--gold2);margin:0 0 10px">${esc(g.name)} <small style="font:400 15px Alegreya,serif;color:#cdb68a">· each player · click a heading to sort</small></h2>
       ${ps.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>Player</th>${NCOLS.map(([c, l]) => `<th class="n"><button type="button" data-nums="${c}" class="${k === c ? 'on' : ''}">${l}${k === c ? ' ▾' : ''}</button></th>`).join('')}</tr></thead>
-      <tbody>${ps.map(p => `<tr class="${NCOLS.some(([c]) => +p[c]) ? '' : 'zero'}"><td><b>${esc(p.name)}</b>${p.role === 'gm' ? ' <span class="tag">Guildmaster</span>' : p.role === 'orgadmin' ? ' <span class="tag">Org Admin</span>' : ''}${p.active ? '' : ' <small style="color:#bfa77c">(removed)</small>'}</td>${NCOLS.map(([c]) => `<td class="n">${fmt(+p[c] || 0)}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tbody>${ps.map(p => `<tr class="${NCOLS.some(([c]) => +p[c]) ? '' : 'zero'}"><td><b>${esc(p.name)}</b>${(p.streak?.now || 0) >= 2 ? ' ' + flame(p.streak.now) : ''}${p.role === 'gm' ? ' <span class="tag">Guildmaster</span>' : p.role === 'orgadmin' ? ' <span class="tag">Org Admin</span>' : ''}${p.active ? '' : ' <small style="color:#bfa77c">(removed)</small>'}</td>${NCOLS.map(([c]) => `<td class="n">${fmt(+p[c] || 0)}</td>`).join('')}</tr>`).join('')}</tbody>
       <tfoot><tr><td>Whole guild</td>${NCOLS.map(([c]) => `<td class="n">${fmt(t[c])}</td>`).join('')}</tr></tfoot></table></div>` : '<p class="empty">Nobody in this guild yet.</p>'}</section>`; };
   return bar + sumTiles(all) + `<div class="gcards">${d.guilds.map(x => { const t = nSum(x.players), top = [...x.players].sort((a, b) => b.b_paid - a.b_paid || b.q_done - a.q_done)[0];
     return `<button type="button" class="panel gcard numcard ${g && g.id === x.id ? 'on' : ''}" data-numg="${x.id}" aria-expanded="${!!(g && g.id === x.id)}"><h2>${esc(x.name)}</h2><span class="ntop">${((n) => n + ' player' + (n === 1 ? '' : 's'))(x.players.filter(p => p.active).length)}${top && (top.b_paid || top.q_done) ? ` · Top: <b style="display:inline;font:inherit;color:var(--gold2)">${esc(top.name)}</b>` : ''}</span>

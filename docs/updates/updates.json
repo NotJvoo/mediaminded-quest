@@ -37,7 +37,8 @@
       "New for the owner: a Reports page. It shows what each guild turned in and earned today, yesterday, this week, this month or all time. Click a guild and its players open right below, and under that is every quest turned in, who turned it in and what happened to it. It keeps itself up to date like the rest of the site, so new turn-ins show up without a refresh. It also counts the quests made, how many by the owner and how many by each other guild's Guildmasters, with a list of each one.",
       "When a Guildmaster writes a new quest, it now starts out going to the owner's guild. They can still pick another guild.",
       "The Legendary Sannin's confirmed leads now give 75 XP each, still with 100 gold, and the 500 XP bonus for 8 in a day stays. Level 10 now takes at least 100 confirmed leads. Leads already turned in keep the XP they were promised.",
-      "Confirmed sets now give 75 XP each, still with 100 gold, and hitting 10 in a day gives a 600 XP bonus. Level 10 now takes at least 100 confirmed sets, the same as confirmed leads. Sets already turned in keep the XP they were promised."
+      "Confirmed sets now give 75 XP each, still with 100 gold, and hitting 10 in a day gives a 600 XP bonus. Level 10 now takes at least 100 confirmed sets, the same as confirmed leads. Sets already turned in keep the XP they were promised.",
+      "Daily streaks: win your Bounty Board bonus day after day and a flame starts counting. Days you don't turn anything in don't count against you, but a day you work and fall short starts it over. 3 days in a row pays 300 gold, 5 days 500 gold and a Rare loot box, 10 days 1,000 gold and an Epic one, and 20 days (then every 10 more) 2,000 gold and a Legendary one. Your streak shows on the Bounty Board and your Hero page, and the flame shows by your name on the Leaderboard."
     ]
   },
   {

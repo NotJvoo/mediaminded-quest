@@ -140,6 +140,43 @@ $f$;
 create or replace function quest.board_ends(at timestamptz default now()) returns timestamptz language sql stable as $f$
   select ((quest.board_day(at) + 1) + time '07:30') at time zone 'America/New_York'
 $f$;
+-- A hero's daily streak. Every board day they turn something in counts: winning the bonus adds one, falling short ends it.
+-- Days they turn in nothing (weekends, days off) count neither way, and a day still being decided (today, or one with
+-- turn-ins still waiting for approval) can't end it. now = the streak going now, start = its first day, best = the longest ever.
+create or replace function quest.streak(pid uuid) returns jsonb language sql stable as $f$
+  with d as (
+    select t.board_day as d, bool_or(t.status = 'pending') as pend,
+           exists (select 1 from quest.board_bonuses bb where bb.player_id = pid and bb.board_day = t.board_day) as hit
+      from quest.bounty_turnins t where t.player_id = pid and t.status <> 'withdrawn' group by t.board_day),
+  c as (select d, hit from d where hit or not (pend or d >= quest.board_day())),
+  g as (select d, hit, count(*) filter (where not hit) over (order by d) as grp from c),
+  runs as (select grp, count(*) filter (where hit) as n, min(d) filter (where hit) as start from g group by grp),
+  cur as (select * from runs where grp = (select coalesce(max(grp), 0) from g))
+  select jsonb_build_object('now', coalesce((select n from cur), 0), 'start', (select start from cur), 'best', coalesce((select max(n) from runs), 0),
+    'today', exists (select 1 from quest.board_bonuses bb where bb.player_id = pid and bb.board_day = quest.board_day()))
+$f$;
+-- Pays the streak milestones a hero has reached and not been paid for in this streak: 3 days 300 gold, 5 days 500 gold and a
+-- rare loot box, 10 days 1,000 gold and an epic one, 20 days and every 10 after that 2,000 gold and a legendary one.
+-- A late approval can join two streaks into one; what was paid in either half isn't paid again.
+create or replace function quest.streak_pay(pid uuid, pname text, gid int, day date) returns void language plpgsql as $f$
+declare s jsonb := quest.streak(pid); n int := (s->>'now')::int; st date := (s->>'start')::date; m int; v_gold int; v_rar text;
+begin
+  if n < 3 or st is null then return; end if;
+  for m in select x from unnest(array[3, 5, 10, 20]) x where x <= n union select x from generate_series(30, n, 10) x order by 1 loop
+    continue when exists (select 1 from quest.streak_rewards where player_id = pid and days = m and run_start >= st);
+    v_gold := case m when 3 then 300 when 5 then 500 when 10 then 1000 else 2000 end;
+    v_rar := case m when 3 then null when 5 then 'rare' when 10 then 'epic' else 'legendary' end;
+    insert into quest.streak_rewards(player_id, run_start, days, board_day, gold, rarity) values (pid, st, m, day, v_gold, v_rar) on conflict do nothing;
+    continue when not found;
+    insert into quest.xp_log(player_id, amount, gold, reason) values (pid, 0, v_gold, 'Daily streak: ' || m || ' days');
+    if v_rar is not null then
+      insert into quest.gear(player_id, slot, rarity) values (pid, (array['weapon','offhand','head','chest','legs','hands','feet','neck','ring'])[1 + floor(random() * 9)::int], v_rar);
+    end if;
+    insert into quest.events(kind, player_id, guild_id, text) values ('streak', pid, gid,
+      pname || ' hit a ' || m || '-day streak (+' || to_char(v_gold, 'FM999,999') || ' gold' || coalesce(' and a ' || initcap(v_rar) || ' loot box', '') || ')');
+  end loop;
+end
+$f$;
 
 create or replace function quest.pub(p quest.players) returns jsonb language sql stable as $f$
   select jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class, 'title', coalesce(p.title,''), 'guild_id', p.guild_id, 'border', p.border)
@@ -183,7 +220,9 @@ with xp as (
   from quest.xp_log x left join quest.quests k on k.id = x.quest_id
   group by x.player_id)
 select jsonb_build_object(
-  'me', quest.pub(me) || jsonb_build_object('board', me.board, 'off', me.off_parts),
+  'me', quest.pub(me) || jsonb_build_object('board', me.board, 'off', me.off_parts,
+          'streak', quest.streak(me.id) || jsonb_build_object('rewards', coalesce((select jsonb_agg(to_jsonb(sr) - 'player_id' order by sr.created_at desc)
+             from quest.streak_rewards sr where sr.player_id = me.id and sr.created_at > now() - interval '30 days'), '[]'::jsonb))),
   'players', coalesce((
      select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', p.role, 'class', p.class,
               'title', coalesce(p.title,''), 'active', p.active,
@@ -194,7 +233,7 @@ select jsonb_build_object(
               'last_seen', case when me.role <> 'player' then p.last_seen end,
               'xp', coalesce(x.xp,0), 'gold', coalesce(x.gold,0), 'week', coalesce(x.week,0),
               'quests', coalesce(x.quests,0), 'elites', coalesce(x.elites,0),
-              'bounties', coalesce(x.bounties,0)) order by p.created_at)
+              'bounties', coalesce(x.bounties,0), 'streak', quest.streak(p.id)) order by p.created_at)
      from quest.players p left join xp x on x.player_id = p.id
      where (p.active or me.role <> 'player') and quest.sees(me, p.guild_id)), '[]'::jsonb),
   'org', (select jsonb_build_object('id', o.id, 'name', o.name) from quest.orgs o where o.id = quest.org_of(me.guild_id)),
@@ -673,6 +712,7 @@ begin
             insert into quest.xp_log(player_id, amount, gold, reason) values (bt.player_id, bo.bonus_xp, bo.bonus_gold, 'Bounty Board: ' || bo.goal || ' in one day');
             insert into quest.events(kind, player_id, guild_id, text) values ('b_bonus', bt.player_id, bo.guild_id,
               p.name || ' brought in ' || bo.goal || ' bounties in one day and won the bonus (+' || to_char(bo.bonus_xp, 'FM999,999') || ' XP and ' || to_char(bo.bonus_gold, 'FM999,999') || ' gold)');
+            perform quest.streak_pay(bt.player_id, p.name, bo.guild_id, bt.board_day);
           end if;
         end if;
       else
@@ -945,7 +985,8 @@ begin
     if exists (select 1 from quest.guilds where quest.name_key(name) = quest.name_key(v_name) and id is distinct from v_guild) then raise exception '[400] There is already a guild with that name'; end if;
     if v_guild is null then
       insert into quest.guilds(name, org_id) values (v_name, quest.org_of(me.guild_id)) returning id into v_guild;   -- a new guild joins its maker's org
-      insert into quest.bounties(guild_id, title, proof, created_by) values (v_guild, 'A confirmed set', 'The customer''s name, and a link to the set once it''s confirmed.', me.id) returning * into bo;
+      insert into quest.bounties(guild_id, title, proof, created_by, xp, gold, goal, bonus_xp, bonus_gold)
+        values (v_guild, 'A confirmed set', 'The customer''s name, and a link to the set once it''s confirmed.', me.id, 75, 100, 10, 600, 500) returning * into bo;   -- the owner's pace: level 10 takes at least 100
       -- its Bounty Board, if given: checked and saved the same way as the board's own settings
       if jsonb_typeof(b->'board') = 'object' then
         perform quest.api(p_token, 'PUT', '/master/bounties/' || bo.id, jsonb_build_object('title', bo.title, 'proof', bo.proof) || (b->'board'));
@@ -1126,12 +1167,12 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
                 count(*) filter (where e.kind = 'b_bonus') as b_bonus
            from quest.events e, r where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
   xl as (select x.player_id, count(*) filter (where x.quest_id is not null) as q_done, coalesce(sum(x.amount), 0) as xp,
-                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%'), 0) as gold
+                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%'), 0) as gold
            from quest.xp_log x, r where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
   pl as (select p.id, p.name, p.role, p.active, p.guild_id,
                 coalesce(bt.b_in, 0) b_in, coalesce(bt.b_paid, 0) b_paid, coalesce(bt.b_back, 0) b_back, coalesce(bt.b_wait, 0) b_wait,
                 coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(ev.q_back, 0) q_back,
-                coalesce(xl.xp, 0) xp, coalesce(xl.gold, 0) gold
+                coalesce(xl.xp, 0) xp, coalesce(xl.gold, 0) gold, quest.streak(p.id) as streak
            from quest.players p left join bt on bt.player_id = p.id left join ev on ev.player_id = p.id left join xl on xl.player_id = p.id
           where p.role <> 'admin' and (p.active or bt.player_id is not null or ev.player_id is not null or xl.player_id is not null)),
   -- every quest turned in, by whom, and what became of that turn-in: the first approval or send-back after it
