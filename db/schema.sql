@@ -461,3 +461,5 @@ insert into quest.titles(player_id, title, quest_id, seen, earned_at)
   select distinct on (x.player_id, k.reward_title) x.player_id, k.reward_title, k.id, true, x.created_at
     from quest.xp_log x join quest.quests k on k.id = x.quest_id where k.reward_title <> '' order by x.player_id, k.reward_title, x.created_at
   on conflict do nothing;
+-- Yesterday's Hunt (2026-12-22): the last board day whose recap this hero has seen. See quest.recap().
+alter table quest.players add column if not exists recap_seen date;

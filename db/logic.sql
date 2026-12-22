@@ -231,6 +231,51 @@ create or replace function quest.ends_text(t timestamptz) returns text language 
   select to_char(t at time zone 'America/New_York', 'FMHH12:MI am') || ' Eastern on ' || to_char(t at time zone 'America/New_York', 'FMMonth FMDD')
 $f$;
 
+-- Yesterday's Hunt: the recap a hero gets the first time they're here after a board day ends. It covers the last board day in
+-- the past week on which anyone in their org brought something in, so Monday morning shows Friday if nobody worked the weekend.
+create or replace function quest.recap_day(p quest.players) returns date language sql stable as $f$
+  select max(d) from (
+    select t.board_day as d from quest.bounty_turnins t join quest.players h on h.id = t.player_id join quest.guilds g on g.id = h.guild_id
+     where g.org_id = quest.org_of(p.guild_id) and h.role <> 'admin' and t.status in ('pending', 'approved')
+    union all
+    select quest.board_day(x.created_at) from quest.xp_log x join quest.players h on h.id = x.player_id join quest.guilds g on g.id = h.guild_id
+     where g.org_id = quest.org_of(p.guild_id) and h.role <> 'admin' and x.quest_id is not null and x.created_at > now() - interval '9 days') z
+   where d < quest.board_day() and d >= quest.board_day() - 7
+$f$;
+-- One board day: the hero's own results and the leaderboard for the whole org. Bounties count on the day they were turned in,
+-- even if they were approved the next morning; quests on the day they were approved. The leaderboard goes by paid bounties, then
+-- quests. It leaves out XP on purpose: what someone earned is only for them and whoever runs their guild.
+create or replace function quest.recap(p quest.players, p_day date) returns jsonb language sql stable as $f$
+  with hs as (select h.*, g.name as guild from quest.players h join quest.guilds g on g.id = h.guild_id where g.org_id = quest.org_of(p.guild_id) and h.role <> 'admin' and h.active),
+  bt as (select t.player_id, count(*) filter (where t.status = 'approved')::int as n, count(*) filter (where t.status = 'pending')::int as wait,
+                coalesce(sum(t.xp) filter (where t.status = 'approved'), 0)::int as xp, coalesce(sum(t.gold) filter (where t.status = 'approved'), 0)::int as gold
+           from quest.bounty_turnins t where t.board_day = p_day and t.status in ('approved', 'pending') group by 1),
+  qs as (select x.player_id, count(*)::int as n, sum(x.amount)::int as xp, sum(x.gold)::int as gold, jsonb_agg(k.title order by x.created_at) as titles
+           from quest.xp_log x join quest.quests k on k.id = x.quest_id
+          where x.created_at > p_day::timestamptz - interval '1 day' and x.created_at < p_day::timestamptz + interval '3 days' and quest.board_day(x.created_at) = p_day group by 1),
+  lb as (select hs.id, hs.name, hs.guild, hs.class, hs.border, coalesce(bt.n, 0) as bounties, coalesce(bt.wait, 0) as waiting, coalesce(qs.n, 0) as quests, bb.player_id is not null as bonus,
+                rank() over (order by coalesce(bt.n, 0) desc, coalesce(qs.n, 0) desc)::int as rank
+           from hs left join bt on bt.player_id = hs.id left join qs on qs.player_id = hs.id
+           left join quest.board_bonuses bb on bb.player_id = hs.id and bb.board_day = p_day
+          where bt.player_id is not null or qs.player_id is not null)
+  select jsonb_build_object('day', p_day, 'yesterday', p_day = quest.board_day() - 1,
+    'board', coalesce((select jsonb_agg(to_jsonb(lb) order by lb.rank, lb.name) from lb), '[]'::jsonb),
+    'bounties', (select coalesce(sum(lb.bounties), 0) from lb), 'quests', (select coalesce(sum(lb.quests), 0) from lb),
+    'me', case when p.role <> 'admin' then jsonb_build_object(
+      'rank', (select lb.rank from lb where lb.id = p.id),
+      'bounties', coalesce((select bt.n from bt where bt.player_id = p.id), 0), 'waiting', coalesce((select bt.wait from bt where bt.player_id = p.id), 0),
+      'quests', coalesce((select qs.titles from qs where qs.player_id = p.id), '[]'::jsonb),
+      'bonus', exists (select 1 from quest.board_bonuses bb where bb.player_id = p.id and bb.board_day = p_day),
+      -- more paid bounties than on any day before it, once there is a day to beat
+      'best', coalesce((select bt.n from bt where bt.player_id = p.id), 0) > (select max(z.n) from (select count(*) as n from quest.bounty_turnins t
+                 where t.player_id = p.id and t.status = 'approved' and t.board_day < p_day group by t.board_day) z),
+      'xp', coalesce((select bt.xp from bt where bt.player_id = p.id), 0) + coalesce((select qs.xp from qs where qs.player_id = p.id), 0)
+          + coalesce((select bb.xp from quest.board_bonuses bb where bb.player_id = p.id and bb.board_day = p_day), 0),
+      'gold', coalesce((select bt.gold from bt where bt.player_id = p.id), 0) + coalesce((select qs.gold from qs where qs.player_id = p.id), 0)
+          + coalesce((select bb.gold from quest.board_bonuses bb where bb.player_id = p.id and bb.board_day = p_day), 0)
+          + coalesce((select sum(sr.gold) from quest.streak_rewards sr where sr.player_id = p.id and sr.board_day = p_day), 0)) end)
+$f$;
+
 create or replace function quest.state(me quest.players) returns jsonb language sql stable as $f$
 with xp as (
   select x.player_id, sum(x.amount)::int as xp, sum(x.gold)::int as gold,
@@ -242,6 +287,8 @@ with xp as (
   group by x.player_id)
 select jsonb_build_object(
   'me', quest.pub(me) || jsonb_build_object('board', me.board, 'off', me.off_parts,
+          -- the day a recap can be shown for, and whether this hero still has to see it (not for a day before they joined)
+          'recap', (select jsonb_build_object('day', d, 'due', d > coalesce(me.recap_seen, quest.board_day(me.created_at) - 1)) from quest.recap_day(me) d where d is not null),
           'titles', coalesce((select jsonb_agg(jsonb_build_object('title', ti.title, 'seen', ti.seen, 'at', ti.earned_at, 'quest', tk.title) order by ti.earned_at desc, ti.title)
              from quest.titles ti left join quest.quests tk on tk.id = ti.quest_id where ti.player_id = me.id), '[]'::jsonb),
           'streak', quest.streak(me.id) || jsonb_build_object('rewards', coalesce((select jsonb_agg(to_jsonb(sr) - 'player_id' order by sr.created_at desc)
@@ -415,6 +462,17 @@ begin
   end if;
   if p_method = 'POST' and p_path = '/me/titles/seen' then
     update quest.titles set seen = true where player_id = me.id and not seen;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  -- ---------- Yesterday's Hunt ----------
+  if p_method = 'GET' and p_path = '/recap' then
+    v_day := quest.recap_day(me);
+    if v_day is null then raise exception '[404] No hunts in the past week'; end if;
+    return quest.recap(me, v_day);
+  end if;
+  if p_method = 'POST' and p_path = '/me/recap/seen' then
+    update quest.players set recap_seen = greatest(recap_seen, quest.recap_day(me)) where id = me.id;
     return jsonb_build_object('ok', true);
   end if;
 
