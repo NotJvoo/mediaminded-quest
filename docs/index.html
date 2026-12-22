@@ -214,6 +214,8 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .ac.off{opacity:.45;filter:grayscale(1)}
 .ac b{display:block;font-family:Cinzel,serif;font-size:15px;color:var(--gold2)}
 .ac span{font-size:14px;color:#cdb68a}
+.ttls{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.ttl{justify-content:space-between}.ttl.on{border-color:var(--gold2)}.ttl .btn,.ttl .tag{flex:none}.ttl b .badge{color:#fff;font-size:12px}
 /* class pick */
 .classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .cc{position:relative;text-align:left;cursor:pointer;border-radius:12px;padding:16px;background:linear-gradient(color-mix(in srgb,var(--c) 22%,#24170d),#1b120b);border:2px solid #5c4027;color:var(--parch);display:grid;gap:8px;justify-items:start;transition:transform .15s,border-color .15s,box-shadow .15s;min-height:200px}
@@ -874,7 +876,7 @@ async function load(quiet) {
   try {
     const prev = S; S = await api('GET', '/state');
     SKEW = new Date(S.now) - Date.now();
-    if (location.hash !== '#raid') celebrate(prev); notify(); limAlert();   // never cover a raid fight; it shows on the next tab
+    if (location.hash !== '#raid') celebrate(prev); notify(); limAlert(); titleAlert();   // never cover a raid fight; it shows on the next tab
     if (quiet && (ovOpen || document.querySelector('#questform,#bountyform,#guildset,#scribeform') || [...document.querySelectorAll('#guildform input,#guildform textarea,#addplayer input,#accessform input')].some(x => x.value !== x.defaultValue || x.checked !== x.defaultChecked) || shopBusy || picking || ['#expedition', '#raid'].includes(location.hash) || document.activeElement?.matches('input,textarea,select'))) { refreshTop(); return; }
     render();
     if (quiet) loadNums(NUM.range, true);   // the Reports page counts again with everything else
@@ -962,13 +964,39 @@ function notify() {
     if (!ls.get(wk, false)) { ls.set(wk, true); alertNote('Hurry, hero!', `Less than 30 minutes left on ${q.title}. Turn it in or it goes back on the board.`, q); }
   }
 }
-function alertNote(title, text, q, go) {
+// a title a hero earned: it waits in their titles until they put it on. The pop-up stays until it's clicked or dismissed,
+// and the Hero tab keeps its number until they open their titles.
+const myTitles = () => S?.me?.titles || [], newTitles = () => myTitles().filter(t => !t.seen), titleTold = new Set(), titleNew = new Set();
+let titleWait = 0;
+function titleAlert() {
+  clearTimeout(titleWait);
+  const nt = newTitles().filter(t => !titleTold.has(t.title));
+  if (!nt.length || location.hash === '#raid' || (location.hash === '#hero' && heroTab === 'titles')) return;
+  if (ovOpen) { titleWait = setTimeout(titleAlert, 1500); return; }   // after the quest's own celebration
+  nt.forEach(t => titleTold.add(t.title));
+  alertNote(nt.length > 1 ? `You earned ${nt.length} new titles!` : 'You earned a new title!', `${nt.map(t => `“${t.title}”`).join(', ')} ${nt.length > 1 ? 'are' : 'is'} yours to wear. ${S.me.title ? `You’re still wearing “${S.me.title}”.` : 'You aren’t wearing a title yet.'}`, null, null, 'titles');
+}
+// opening the titles clears the notification; the ones that were new keep their mark until the page is reloaded
+function seeTitles() {
+  const nt = newTitles(); if (!nt.length) return;
+  nt.forEach(t => { t.seen = true; titleNew.add(t.title); titleTold.add(t.title); });
+  document.querySelectorAll('.note.keep').forEach(n => n.remove());
+  api('POST', '/me/titles/seen').catch(() => {});
+}
+function titlesView(p) {
+  const list = myTitles(), row = (v, name, sub) => { const on = (p.title || '') === v;
+    return `<div class="ac ttl ${on ? 'on' : ''}"><div><b>${esc(name)}${titleNew.has(v) ? ' <span class="badge">New</span>' : ''}</b><span>${esc(sub)}</span></div>${on ? '<span class="tag">Wearing</span>' : `<button class="btn sm" type="button" data-wear="${esc(v)}" aria-label="${v ? 'Wear ' + esc(name) : 'Wear no title'}">Wear</button>`}</div>`; };
+  if (!list.length) return '<p class="empty">No titles yet. Some quests give you one when they’re approved.</p>';
+  return `<p style="margin:0 0 16px;color:#cdb68a">Every title you’ve earned. The one you wear shows next to your name for the whole guild.</p>
+    <div class="ach ttls">${list.map(t => row(t.title, t.title, (t.quest ? `From ${t.quest} · ` : '') + new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))).join('')}${row('', 'No title', 'Show your class instead')}</div>`;
+}
+function alertNote(title, text, q, go, stay) {
   let box = document.querySelector('.notes');
   if (!box) { box = document.createElement('div'); box.className = 'notes'; box.setAttribute('aria-live', 'polite'); document.body.appendChild(box); }
   const n = document.createElement('div'); n.className = 'note'; n.setAttribute('role', 'status');
-  n.innerHTML = `<b>${esc(title)}</b><p>${esc(text)}</p><div class="acts">${q ? `<button class="btn sm" type="button" data-goq="${q.id}" data-dismiss>View quest</button>` : go ? `<a class="btn sm" href="#${go}" data-dismiss>Go there</a>` : ''}<button class="link" type="button" data-dismiss>Dismiss</button></div>`;
+  n.innerHTML = `<b>${esc(title)}</b><p>${esc(text)}</p><div class="acts">${q ? `<button class="btn sm" type="button" data-goq="${q.id}" data-dismiss>View quest</button>` : stay ? `<button class="btn sm" type="button" data-titles data-dismiss>See my titles</button>` : go ? `<a class="btn sm" href="#${go}" data-dismiss>Go there</a>` : ''}<button class="link" type="button" data-dismiss>Dismiss</button></div>`;
   box.appendChild(n); while (box.children.length > 4) box.firstChild.remove();
-  setTimeout(() => n.remove(), 15000);
+  if (stay) n.classList.add('keep'); else setTimeout(() => n.remove(), 15000);
   chime();
   if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
     try { const dn = new Notification(title, { body: text, tag: 'mmq-' + (q ? q.id : title), icon: document.querySelector('link[rel=icon]').href });
@@ -979,7 +1007,7 @@ function questDoneHtml(q) {
   return `<h2>Quest complete!</h2><p class="what">${esc(q.title)}</p>
     <div class="gains"><div class="item"><div class="ico xp">XP</div><span>+${fmt(q.xp)} experience</span></div>
     ${q.gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(q.gold)} gold</span></div>` : ''}
-    ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
+    ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>New title: ${esc(q.reward_title)}. Put it on from your Hero page.</span></div>` : ''}
     ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}, in a loot box in the Shop</span></div>` : ''}${borderItem(q)}</div>
     ${q.feedback ? `<p style="color:#e0cca0;font-style:italic">The Guildmaster says: “${esc(q.feedback)}”</p>` : ''}
     <button class="btn" data-close>Claim rewards</button>`;
@@ -1287,6 +1315,7 @@ function render() {
   if (!S.me.class || picking) return renderPick();
   let v = (location.hash || '#' + homeTab()).slice(1);
   if (!['quests', 'bounties', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild', 'reports'].includes(v) || !canOpen(v)) v = homeTab();
+  if (v === 'hero' && heroTab === 'titles') seeTitles();   // before the tabs are drawn, so the Hero number clears right away
   const pending = isMaster() ? S.guilds.reduce((n, g) => n + (myJob(g.id) ? toReview(g.id) : S.turnins.filter(t => t.guild_id === g.id && t.status === 'pending' && byGm(t)).length), 0) + (isOwner() ? S.reward_claims.filter(c => !c.delivered_at).length + waitQ().length : 0) : 0;
   const rwReady = S.rewards.filter(rewardReady).length;
   const mineReady = S.quests.filter(q => claimableByMe(q) || (q.claimed_by === S.me.id && working(q))).length;
@@ -1294,7 +1323,7 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#${homeTab()}">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${hasBoard() ? tab('bounties', 'Bounty Board') : ''}${has('expedition') ? tab('expedition', 'Expedition') : ''}${has('raid') ? tab('raid', 'Raid') : ''}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length)}${has('rewards') ? tab('rewards', 'Rewards', rwReady) : ''}${!has('shop') ? '' : `<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>`}${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}${isOwner() ? tab('reports', 'Reports') : ''}</nav>
+      <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${hasBoard() ? tab('bounties', 'Bounty Board') : ''}${has('expedition') ? tab('expedition', 'Expedition') : ''}${has('raid') ? tab('raid', 'Raid') : ''}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length + newTitles().length)}${has('rewards') ? tab('rewards', 'Rewards', rwReady) : ''}${!has('shop') ? '' : `<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>`}${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}${isOwner() ? tab('reports', 'Reports') : ''}</nav>
       <a class="me" id="mebar" href="#hero" title="Open your hero"></a>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest is posted, a new Bounty Board goes up or a raid opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
@@ -1446,8 +1475,8 @@ function viewHero() {
    </section><section>
      ${(() => { const earned = ACH.filter(x => x.t(p, rank)).length, ready = readyTiers().length;
        const ht = (k, l, extra) => `<button type="button" role="tab" id="htab-${k}" aria-controls="hpanel" aria-selected="${heroTab === k}" class="${heroTab === k ? 'on' : ''}" data-htab="${k}">${l}${extra}</button>`;
-       return `<div class="gtabs" role="tablist" aria-label="Hero">${ht('skills', 'Skill Tree', ready ? ` <span class="badge">${ready}</span>` : '')}${ht('ach', 'Achievements', ` <span style="font:600 13px Alegreya,serif;opacity:.8">${earned}/${ACH.length}</span>`)}</div>
-       <div id="hpanel" role="tabpanel" aria-labelledby="htab-${heroTab}">${heroTab === 'ach'
+       return `<div class="gtabs" role="tablist" aria-label="Hero">${ht('skills', 'Skill Tree', ready ? ` <span class="badge">${ready}</span>` : '')}${ht('ach', 'Achievements', ` <span style="font:600 13px Alegreya,serif;opacity:.8">${earned}/${ACH.length}</span>`)}${ht('titles', 'Titles', newTitles().length ? ` <span class="badge">${newTitles().length}</span>` : ` <span style="font:600 13px Alegreya,serif;opacity:.8">${myTitles().length}</span>`)}</div>
+       <div id="hpanel" role="tabpanel" aria-labelledby="htab-${heroTab}">${heroTab === 'titles' ? titlesView(p) : heroTab === 'ach'
          ? `<div class="ach">${ACH.map(x => { const on = x.t(p, rank); return `<div class="ac ${on ? '' : 'off'}"><div class="ico">${esc(x.ic)}</div><div><b>${esc(x.n)}</b><span>${esc(x.d)}</span></div></div>`; }).join('')}</div>`
          : skillTree(p) || '<p class="empty">Pick a class to start your skill tree.</p>'}</div>`; })()}
      <p style="margin-top:26px"><button class="btn dark" type="button" data-signout>Sign out</button></p>
@@ -2359,6 +2388,9 @@ document.addEventListener('click', async e => {
   if (d.extend) { try { await api('POST', `/master/quests/${d.extend}/extend`); toast('Timer reset'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.q) { selQ = +d.q; render(); if (innerWidth < 900) document.querySelector('.qd')?.scrollIntoView({ behavior: 'smooth' }); return; }
   if (d.board) { boardMode = d.board; render(); return; }
+  if ('titles' in d) { heroTab = 'titles'; if (location.hash === '#hero') render(); else location.hash = '#hero';
+    setTimeout(() => { const el = document.getElementById('htab-titles'); if (el && el.getBoundingClientRect().bottom > innerHeight * .7) el.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 80); return; }
+  if ('wear' in d) { t.disabled = true; try { await api('POST', '/me/title', { title: d.wear }); toast(d.wear ? `You are now ${d.wear}` : 'Title taken off'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
   if (d.htab) { heroTab = d.htab; render(); document.querySelector(`[data-htab="${d.htab}"]`)?.focus(); return; }
   if (d.gtab) { gtab = d.gtab; editQ = null; newB = false; render(); return; }
   if (d.goq) { selQ = +d.goq; setG(S.quests.find(q => q.id === selQ)?.guild_id); if (location.hash === '#quests' || !location.hash) render(); else location.hash = '#quests'; return; }

@@ -242,6 +242,8 @@ with xp as (
   group by x.player_id)
 select jsonb_build_object(
   'me', quest.pub(me) || jsonb_build_object('board', me.board, 'off', me.off_parts,
+          'titles', coalesce((select jsonb_agg(jsonb_build_object('title', ti.title, 'seen', ti.seen, 'at', ti.earned_at, 'quest', tk.title) order by ti.earned_at desc, ti.title)
+             from quest.titles ti left join quest.quests tk on tk.id = ti.quest_id where ti.player_id = me.id), '[]'::jsonb),
           'streak', quest.streak(me.id) || jsonb_build_object('rewards', coalesce((select jsonb_agg(to_jsonb(sr) - 'player_id' order by sr.created_at desc)
              from quest.streak_rewards sr where sr.player_id = me.id and sr.created_at > now() - interval '30 days'), '[]'::jsonb))),
   'players', coalesce((
@@ -400,6 +402,19 @@ begin
       update quest.players set class = b->>'class' where id = me.id;
       insert into quest.events(kind, player_id, text) values ('class', me.id, me.name || ' became a ' || initcap(b->>'class'));
     end if;
+    return jsonb_build_object('ok', true);
+  end if;
+
+  -- ---------- titles: wear any one you've earned, or none ----------
+  if p_method = 'POST' and p_path = '/me/title' then
+    v_name := coalesce(b->>'title', '');
+    if v_name <> '' and not exists (select 1 from quest.titles where player_id = me.id and title = v_name) then raise exception '[403] You have not earned that title'; end if;
+    update quest.players set title = v_name where id = me.id;
+    update quest.titles set seen = true where player_id = me.id and title = v_name;
+    return jsonb_build_object('ok', true);
+  end if;
+  if p_method = 'POST' and p_path = '/me/titles/seen' then
+    update quest.titles set seen = true where player_id = me.id and not seen;
     return jsonb_build_object('ok', true);
   end if;
 
@@ -830,7 +845,7 @@ begin
         insert into quest.xp_log(player_id, amount, gold, reason, quest_id)
           select pid, k.xp, k.gold, 'Quest: ' || k.title, qid from unnest(coalesce(ids, '{}')) pid;
         if k.reward_title <> '' then
-          update quest.players set title = k.reward_title where id = any(coalesce(ids, '{}'));
+          insert into quest.titles(player_id, title, quest_id) select pid, k.reward_title, qid from unnest(coalesce(ids, '{}')) pid on conflict do nothing;   -- theirs to put on; it never replaces the one they wear
         end if;
         if k.reward_border <> '' then
           update quest.players set border = k.reward_border where id = any(coalesce(ids, '{}'));

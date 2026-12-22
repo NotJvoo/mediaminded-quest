@@ -446,3 +446,18 @@ create table if not exists quest.streak_rewards (
 );
 -- Quest pay (2026-12-22): a regular quest pays 500 XP and an elite one double that, so quests don't outrun the Bounty Board.
 alter table quest.guilds alter column quest_xp set default 500;
+-- Titles (2026-12-22): every title a hero has earned. players.title is the one they chose to wear; earning one never changes it.
+-- seen turns true when the hero opens their titles, which clears the notification.
+create table if not exists quest.titles (
+  player_id uuid not null references quest.players(id) on delete cascade,
+  title     text not null,
+  quest_id  int references quest.quests(id) on delete set null,
+  seen      boolean not null default false,
+  earned_at timestamptz not null default now(),
+  primary key (player_id, title)
+);
+-- titles earned before this table existed
+insert into quest.titles(player_id, title, quest_id, seen, earned_at)
+  select distinct on (x.player_id, k.reward_title) x.player_id, k.reward_title, k.id, true, x.created_at
+    from quest.xp_log x join quest.quests k on k.id = x.quest_id where k.reward_title <> '' order by x.player_id, k.reward_title, x.created_at
+  on conflict do nothing;
