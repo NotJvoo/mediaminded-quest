@@ -1023,7 +1023,8 @@ begin
           reward_border = quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
           limited = (b->>'limited')::boolean, ends_at = (b->>'ends_at')::timestamptz, org_wide = coalesce((b->>'org_wide')::boolean, false),
           lim_guilds = case when not coalesce((b->>'limited')::boolean, false) then '{}' when quest.boss(me) then quest.lim_pick(b, me) else lim_guilds end,
-          active = coalesce((b->>'active')::boolean, true), claim_hours = quest.toint(b->>'claim_hours', 1, 168, 6)
+          active = coalesce((b->>'active')::boolean, true), claim_hours = quest.toint(b->>'claim_hours', 1, 168, 6),
+          scribe_draft = coalesce(quest.scribe_clean(b->'scribe_draft'), scribe_draft)   -- rewritten with Claude: the writer learns from the newest draft
         where id = qid;
         if not found then raise exception '[404] Quest not found'; end if;
         -- made limited (or given a new end): nobody holds it any more, and the guild hears about it. What was ticked stays ticked.
@@ -1031,10 +1032,13 @@ begin
           update quest.quest_state set claimed_by = null, claimed_at = null, claim_expires_at = null, updated_at = now() where quest_id = qid and claimed_by is not null;
           insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. Everyone in it has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
         end if;
-        n := jsonb_array_length(objs);
+        -- ticks stay with their objective when others are added, moved or removed. One reworded in place by hand keeps its tick too,
+        -- but one that Claude rewrote has to be ticked again.
         update quest.quest_state set checked = (
-          select jsonb_agg(to_jsonb(coalesce((checked->>indices.objective_index)::boolean, false)) order by indices.objective_index)
-            from generate_series(0, n - 1) as indices(objective_index))
+          select jsonb_agg(to_jsonb(coalesce(case when same.i is not null then (checked->>(same.i - 1)::int)::boolean
+                   when quest.scribe_clean(b->'scribe_draft') is null and not objs ? (k.objectives->>(nw.i - 1)::int) then (checked->>(nw.i - 1)::int)::boolean end, false)) order by nw.i)
+            from jsonb_array_elements_text(objs) with ordinality nw(t, i)
+            left join lateral (select o.i from jsonb_array_elements_text(k.objectives) with ordinality o(t, i) where o.t = nw.t order by o.i <> nw.i, o.i limit 1) same on true)
         where quest_id = qid;
         -- New time limit applies to a hero already working it: their deadline moves (at least an hour left).
         i := quest.toint(b->>'claim_hours', 1, 168, 6);
@@ -1048,6 +1052,10 @@ begin
             values ('update', (select claimed_by from quest.quest_state where quest_id = qid), qid,
                     'The Guildmaster updated ' || left(trim(b->>'title'), 200) || ': ' || to_char(v_amt, 'FM999,999,999') || ' XP'
                     || case when v_gold > 0 then ' and ' || v_gold || ' gold' else '' end || ', ' || i || 'h to finish');
+        elsif objs <> k.objectives then   -- whoever is working on it hears that there's something new to do
+          insert into quest.events(kind, player_id, quest_id, text)
+            select 'update', claimed_by, qid, 'The Guildmaster changed the objectives of ' || left(trim(b->>'title'), 200)
+              from quest.quest_state where quest_id = qid and claimed_by is not null and status in ('active', 'rejected');
         end if;
       end if;
       -- who can claim it, or for a limited quest who is in it: then heroes from any guild, picked only by an admin
@@ -1262,6 +1270,17 @@ begin
               'reward_title', k.reward_title, 'reward_item', k.reward_item) as posted
          from quest.quests k join quest.guilds kg on kg.id = k.guild_id
         where kg.org_id = g.org_id and k.scribe_draft is not null order by k.id desc limit 8) t), '[]'::jsonb));
+end $f$;
+-- The same, to rewrite a quest that's already posted: the writer also gets that quest in full, as it stands now.
+create or replace function quest.scribe_rewrite(p_token text, p_quest int) returns jsonb language plpgsql as $f$
+declare k quest.quests; j jsonb;
+begin
+  select * into k from quest.quests where id = p_quest;
+  if k.id is null then raise exception '[404] Quest not found'; end if;
+  j := quest.scribe_begin(p_token, k.guild_id);   -- says no to anyone who doesn't run its guild
+  return j || jsonb_build_object('rewrite', jsonb_build_object('title', k.title, 'giver', k.giver, 'flavor', k.flavor, 'objectives', k.objectives, 'notes', k.notes,
+    'level', k.level, 'claim_hours', k.claim_hours, 'elite', k.elite, 'reward_title', k.reward_title, 'reward_item', k.reward_item, 'limited', k.limited,
+    'claimed', exists (select 1 from quest.quest_state where quest_id = k.id and claimed_by is not null and status <> 'complete')));
 end $f$;
 -- The owner's numbers for a stretch of time, counted in Eastern time: today, yesterday, week (last 7 days), month, all.
 -- Each player counts toward the guild they're in now, so a guild's total is the sum of its players.

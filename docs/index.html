@@ -708,7 +708,11 @@ function limSync(f) {   // a ticked guild covers its people (their own boxes loc
 }
 // ---------- the quest writer: a chat with Claude (function "scribe") that drafts a quest for the usual form ----------
 const SCRIBE = API.includes('-api.') ? API.replace('-api.', '-scribe.') : API + '/scribe';
-let SC = { open: false, msgs: [], busy: false, err: '', keep: '', pics: [] }, DRAFT = null;
+// Each quest being rewritten has its own chat (SC.quest), apart from the one for new quests, so switching between them loses nothing.
+const scFresh = (quest, open) => ({ open, quest, msgs: [], busy: false, err: '', keep: '', pics: [] }), SCS = {};
+let SC = scFresh(null, false), DRAFT = null;
+const scGo = quest => { SCS[SC.quest || 'new'] = SC; SC = SCS[quest || 'new'] || scFresh(quest, true); SC.open = true; };
+const rewriteBtn = (q, sm = true) => `<button class="btn ${sm ? 'sm ' : ''}claude" type="button" data-rewrite="${q.id}">✦ ${DRAFT?.rewrite === q.id && editQ === q.id ? 'Ask Claude for more changes' : 'Rewrite with Claude'}</button>`;
 // screenshots for the writer: shrunk on this device to a JPEG of at most 1568px a side (what Claude reads anyway), never saved anywhere
 const PIC_MAX = 6, picsUsed = () => SC.msgs.reduce((n, m) => n + (m.imgs?.length || 0), 0) + SC.pics.length;
 async function shrinkPic(file) {
@@ -765,33 +769,36 @@ document.addEventListener('change', e => {
   setG(g); render();
 });
 async function scribeSend(text) {
-  const mine = { role: 'user', text, imgs: SC.pics }; SC.pics = [];
-  SC.msgs.push(mine); SC.busy = true; SC.err = ''; SC.keep = ''; render(); scribeScroll();
+  const sc = SC, mine = { role: 'user', text, imgs: sc.pics }; sc.pics = [];   // the answer goes to the chat that asked, even if another one is open by then
+  sc.msgs.push(mine); sc.busy = true; sc.err = ''; sc.keep = ''; render(); scribeScroll();
   try {
     const r = await fetch(SCRIBE, { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + TOKEN },
-      body: JSON.stringify({ guild_id: G(), messages: SC.msgs.map(m => m.role === 'user' ? { role: 'user', text: m.text, ...(m.imgs?.length ? { images: m.imgs.map(p => ({ media_type: p.media_type, data: p.data })) } : {}) } : { role: 'assistant', text: m.raw }) }) });
+      body: JSON.stringify({ guild_id: G(), ...(sc.quest ? { quest_id: sc.quest } : {}), messages: sc.msgs.map(m => m.role === 'user' ? { role: 'user', text: m.text, ...(m.imgs?.length ? { images: m.imgs.map(p => ({ media_type: p.media_type, data: p.data })) } : {}) } : { role: 'assistant', text: m.raw }) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'The quest writer didn’t answer. Try again in a minute');
-    SC.msgs.push({ role: 'assistant', text: j.message || 'Here’s a draft.', raw: j.raw, draft: j.draft }); if (S && j.left != null) S.scribe_left = j.left;
-  } catch (e) { SC.msgs.pop(); SC.pics = mine.imgs; SC.err = e.message === 'Failed to fetch' ? 'Couldn’t reach the quest writer. Check your connection and try again' : e.message; SC.keep = text; }
-  SC.busy = false; render(); scribeScroll(); document.getElementById('sc-text')?.focus();
+    sc.msgs.push({ role: 'assistant', text: j.message || 'Here’s a draft.', raw: j.raw, draft: j.draft }); if (S && j.left != null) S.scribe_left = j.left;
+  } catch (e) { sc.msgs.pop(); sc.pics = mine.imgs; sc.err = e.message === 'Failed to fetch' ? 'Couldn’t reach the quest writer. Check your connection and try again' : e.message; sc.keep = text; }
+  sc.busy = false; if (SC !== sc || !SC.open || editQ !== null) return; render(); scribeScroll(); document.getElementById('sc-text')?.focus();
 }
 const scribeScroll = () => { const l = document.getElementById('sclog'); if (l) l.scrollTop = l.scrollHeight; };
 const draftCard = (d, i) => `<div class="scdraft parch"><h3>${esc(d.title)}</h3><p class="meta">Given by ${esc(d.giver)} · Level ${d.level} · ${d.claim_hours}h to finish${d.elite ? ' · Elite' + (isOwner() ? '' : ' (only the owner can make it elite)') : ''}</p>
   ${d.flavor ? `<p class="flav">${esc(d.flavor)}</p>` : ''}<h4>Objectives</h4><ul>${d.objectives.map(o => `<li>${esc(o)}</li>`).join('')}</ul>
   ${d.notes ? `<h4>Field notes</h4><p>${esc(d.notes).replace(/\n/g, '<br>')}</p>` : ''}${d.reward_title || d.reward_item ? `<h4>Rewards</h4><p>${[d.reward_title && 'Title: ' + d.reward_title, d.reward_item].filter(Boolean).map(esc).join(' · ')}</p>` : ''}
-  <button class="btn sm" type="button" data-usedraft="${i}">Use this draft</button></div>`;
+  <button class="btn sm" type="button" data-usedraft="${i}">${SC.quest ? 'Use this rewrite' : 'Use this draft'}</button></div>`;
 function scribeView() {
-  const left = S.scribe_left ?? 0, off = SC.busy || left <= 0;
-  return `<div class="panel dark-in scribe"><div class="schead"><h2>Quest writer</h2><span class="scleft">${left} message${left === 1 ? '' : 's'} left today</span><span style="flex:1"></span>
-      ${SC.msgs.length ? '<button class="btn sm dark" type="button" data-scnew>Start over</button>' : ''}<button class="btn sm dark" type="button" data-scx>Close</button></div>
-    <div class="sclog" id="sclog" aria-live="polite">${!SC.msgs.length ? `<p class="schint">Describe a problem you’ve seen, the way you’d tell a coworker. Claude writes a quest for <b>${esc(guildName(G()))}</b> that says what’s wrong and that it needs fixing, never how. It may ask a question first. You can paste or drop screenshots in too. You check the draft in the quest form and post it yourself.</p>` : ''}
+  const rq = SC.quest ? S.quests.find(x => x.id === SC.quest) : null; if (SC.quest && !rq) { delete SCS[SC.quest]; SC = SCS.new || scFresh(null, true); SC.open = true; }
+  const left = S.scribe_left ?? 0, off = SC.busy || left <= 0, by = rq && pById(rq.claimed_by)?.name;
+  const now = !rq ? '' : rq.status === 'complete' ? 'This quest is already finished. Saving a rewrite changes its words but doesn’t put it back on the board.' : rq.status === 'submitted' ? `${by || 'A hero'} turned this in and it’s waiting for review. Approve it or send it back before you add more.`
+    : by ? `${by} has this quest claimed. They keep it when you save, and get a note that the objectives changed.` : '';
+  return `<div class="panel dark-in scribe"><div class="schead"><h2>${rq ? `Rewrite “${esc(rq.title)}”` : 'Quest writer'}</h2><span class="scleft">${left} message${left === 1 ? '' : 's'} left today</span><span style="flex:1"></span>
+      ${SC.msgs.length ? '<button class="btn sm dark" type="button" data-scnew>Start over</button>' : ''}<button class="btn sm dark" type="button" data-scx>Close</button></div>${now ? `<p class="payline" style="margin:0 0 12px">${esc(now)}</p>` : ''}
+    <div class="sclog" id="sclog" aria-live="polite">${!SC.msgs.length && rq ? `<p class="schint">Say what to add or change. Claude already has the whole quest, so just give it the new part. It works that into the story, the objectives and the field notes. The posted quest stays as it is until you check the rewrite and save it.</p>` : !SC.msgs.length ? `<p class="schint">Describe a problem you’ve seen, the way you’d tell a coworker. Claude writes a quest for <b>${esc(guildName(G()))}</b> that says what’s wrong and that it needs fixing, never how. It may ask a question first. You can paste or drop screenshots in too. You check the draft in the quest form and post it yourself.</p>` : ''}
       ${SC.msgs.map((m, i) => m.role === 'user' ? `<div class="scm me">${(m.imgs || []).map((p, j) => `<img src="${p.url}" alt="Screenshot ${j + 1}">`).join('')}${esc(m.text).replace(/\n/g, '<br>')}</div>` : `<div class="scm cl">${esc(m.text)}${m.draft ? draftCard(m.draft, i) : ''}</div>`).join('')}
       ${SC.busy ? '<div class="scm cl busy">Claude is writing<span class="dots"></span></div>' : ''}</div>
     ${SC.err ? `<div class="banner r" style="margin:0 0 12px">${esc(SC.err)}</div>` : ''}
     ${left <= 0 && !SC.busy ? '<p class="payline">That’s all of today’s messages. They come back at midnight Eastern.</p>' : ''}
     <div class="scpics" id="sc-pics">${picsRow()}</div>
-    <form id="scribeform" class="scform"><label class="btn sm dark scadd" title="Add a screenshot" ${off ? 'aria-disabled="true"' : ''}><input type="file" id="sc-file" accept="image/*" multiple hidden ${off ? 'disabled' : ''}>+ Picture</label><textarea name="text" id="sc-text" maxlength="4000" rows="3" aria-label="Message to the quest writer" placeholder="${SC.msgs.length ? 'Ask for changes, or answer the question' : 'Example: canvass calls are mixed in with every other call in the Phone Booth, so they get lost'}" ${off ? 'disabled' : ''}>${esc(SC.keep || '')}</textarea><button class="btn" type="submit" ${off ? 'disabled' : ''}>Send</button></form></div>`;
+    <form id="scribeform" class="scform"><label class="btn sm dark scadd" title="Add a screenshot" ${off ? 'aria-disabled="true"' : ''}><input type="file" id="sc-file" accept="image/*" multiple hidden ${off ? 'disabled' : ''}>+ Picture</label><textarea name="text" id="sc-text" maxlength="4000" rows="3" aria-label="Message to the quest writer" placeholder="${SC.msgs.length ? 'Ask for changes, or answer the question' : rq ? 'Example: it should also cover missed calls, and everyone needs to be able to search it' : 'Example: canvass calls are mixed in with every other call in the Phone Booth, so they get lost'}" ${off ? 'disabled' : ''}>${esc(SC.keep || '')}</textarea><button class="btn" type="submit" ${off ? 'disabled' : ''}>Send</button></form></div>`;
 }
 document.addEventListener('keydown', e => { if (e.target.id === 'sc-text' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); e.target.form.requestSubmit(); } });
 const localDT = iso => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
@@ -1541,7 +1548,7 @@ function questDetail(q) {
     : `<span class="state">Reserved for ${esc(allowed.map(p => p.name).join(', '))}</span>`;
   else if (mine) foot = `<div class="claimbox">${timer(q)}${prog}</div><div class="claimbox"><button class="link" type="button" data-drop="${q.id}">Drop quest</button><button class="btn" data-turnin="${q.id}" type="button" ${done < n ? 'disabled' : ''}>Complete Quest</button></div>`;
   else foot = `<div class="claimbox"><span class="state">Claimed by ${esc(who?.name || 'someone')} ${rel(q.claimed_at)} ·</span>${timer(q)}${prog}</div>${adm ? `<div class="claimbox"><button class="btn sm dark" type="button" data-extend="${q.id}">Reset to ${q.claim_hours}h</button><button class="btn sm red" type="button" data-release="${q.id}">Free it up</button></div>` : ''}`;
-  if (adm) foot += `<div class="claimbox"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit or assign quest</button></div>`;
+  if (adm) foot += `<div class="claimbox"><button class="btn sm dark" type="button" data-editq="${q.id}">Edit or assign quest</button>${rewriteBtn(q)}</div>`;
   const paras = t => t.split(/\n{2,}/).map(x => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('');
   return `<article class="parch qd" aria-live="polite">
     <div class="head"><span class="mk ${s.cls}" aria-hidden="true">${s.mk}</span><h2>${esc(q.title)}</h2>
@@ -2273,7 +2280,7 @@ function viewGuild() {
        <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-goq="${q.id}">Open quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
   if (gtab === 'quests') body = (!on('quests') && !adm && editQ === null ? `<p class="payline" style="margin:0 0 14px">${esc(guildOf(g)?.name || "Your guild")} doesn’t have the Quest Log, but you can still write quests and send them to another guild in ${esc(S.org?.name || 'the org')}.</p>` : '') + (editQ !== null ? questEditor() : SC.open ? scribeView() : `<p class="gacts" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-editq="new">Post a new quest</button><button class="btn claude" type="button" data-scribe>✦ Write one with Claude</button>${S.scribe_left != null ? `<span style="color:#cdb68a">${S.scribe_left} message${S.scribe_left === 1 ? '' : 's'} left today</span>` : ''}</p>
     <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>Pays</th><th></th></tr></thead><tbody>${qs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.pending ? ` <span class="tag wait">${isOwner() ? 'Needs your approval' : 'Waiting for approval'}</span>` : ''}${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${q.pending ? 'Not posted yet' : esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
-      <td style="white-space:nowrap">${q.pending && isOwner() ? `<button class="btn sm" type="button" data-okq="${q.id}">Approve</button> ` : ''}<button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button>${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
+      <td style="white-space:nowrap">${q.pending && isOwner() ? `<button class="btn sm" type="button" data-okq="${q.id}">Approve</button> ` : ''}<button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button> ${rewriteBtn(q)}${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
   if (gtab === 'players') body = guildPlayers();
   if (gtab === 'bonus') body = `<form class="form dark-in panel" id="bonusform"><label class="field"><span>Player</span><select name="player_id" id="bx-player" required><option value="">Choose a player</option>${S.guilds.map(x => `<optgroup label="${esc(x.name)}">${S.players.filter(p => p.active && p.guild_id === x.id).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label class="field"><span>XP (negative to remove)</span><input type="number" name="amount" id="bx-amount" step="1" value="250"></label>
@@ -2346,14 +2353,14 @@ function questApprovals() {
     <p class="meta" style="margin:0">From ${esc(pById(q.posted_by)?.name || 'a Guildmaster')} for ${q.org_wide ? 'every guild in ' + esc(S.org?.name || 'the org') : esc(guildName(q.guild_id))} · ${rel(q.created_at)} · Pays ${pay(q.xp, q.gold) || 'nothing'}${q.reward_title || q.reward_item ? ' · ' + esc([q.reward_title, q.reward_item].filter(Boolean).join(', ')) : ''}</p>
     <p style="margin:8px 0 0"><i>${esc(q.giver)}</i></p>${q.flavor ? `<p style="margin:6px 0 0">${esc(q.flavor).replace(/\n/g, '<br>')}</p>` : ''}
     <ul style="margin:8px 0 0 18px">${q.objectives.map(o => `<li>${esc(o)}</li>`).join('')}</ul>${q.notes ? `<p style="margin:8px 0 0;color:#5b4128">${esc(q.notes).replace(/\n/g, '<br>')}</p>` : ''}
-    <div class="acts"><button class="btn" type="button" data-okq="${q.id}">Approve</button><button class="btn dark" type="button" data-editpend="${q.id}">Edit first</button><button class="link" type="button" data-declq="${q.id}" style="color:#8a2a1a">Turn down</button></div></div>`).join('')}</div>`;
+    <div class="acts"><button class="btn" type="button" data-okq="${q.id}">Approve</button><button class="btn dark" type="button" data-editpend="${q.id}">Edit first</button>${rewriteBtn(q, false)}<button class="link" type="button" data-declq="${q.id}" style="color:#8a2a1a">Turn down</button></div></div>`).join('')}</div>`;
 }
 function questEditor() {
   const adm = isAdmin(), own = isOwner(), gd = guildOf(G()), mates = questsIn(G()), pickTo = adm && S.guilds.length > 1;
   const gmT = !adm && editQ === 'new' ? gmTargets() : [], ownOn = gmT.some(x => x.id === S.me.guild_id), gmPick = gmT.some(x => x.id !== S.me.guild_id);
   // a Guildmaster's new quest starts out going to the owner's guild, the one that runs quests
   const ownerG = gmT.find(x => x.owner), gmTo = ownerG ? String(ownerG.id) : ownOn ? String(S.me.guild_id) : String(gmT[0]?.id ?? S.me.guild_id), away = gmPick && +gmTo !== S.me.guild_id;
-  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: gd.quest_xp, gold: gd.quest_gold, guild_id: gd.id, reward_title: '', reward_item: '', reward_border: '', elite: false, limited: false, ends_at: null, prereq_id: null, sort: (mates.length + 1) * 10, active: true, party: [], claim_hours: 6, org_wide: false, ...fromDraft(gd, own) } : S.quests.find(x => x.id === editQ);
+  const q = editQ === 'new' ? { title: '', giver: 'The Guildmaster', flavor: '', objectives: [], notes: '', code: '', link_url: '', link_label: '', level: 60, xp: gd.quest_xp, gold: gd.quest_gold, guild_id: gd.id, reward_title: '', reward_item: '', reward_border: '', elite: false, limited: false, ends_at: null, prereq_id: null, sort: (mates.length + 1) * 10, active: true, party: [], claim_hours: 6, org_wide: false, ...fromDraft(gd, own) } : (x => x && DRAFT?.rewrite === editQ ? { ...x, ...DRAFT } : x)(S.quests.find(x => x.id === editQ));
   if (!q) { editQ = null; return ''; }
   const f = (n, l, v, t = 'text', ex = '') => `<label class="field"><span>${l}</span><input type="${t}" name="${n}" id="qe-${n}" value="${esc(v)}" ${ex}></label>`;
   const ta = (n, l, v, wide = true, ex = '') => `<label class="field ${wide ? 'wide' : ''}"><span>${l}</span><textarea name="${n}" id="qe-${n}" ${ex}>${esc(v)}</textarea></label>`;
@@ -2361,6 +2368,7 @@ function questEditor() {
     <h2 class="wide" style="font-size:24px;color:var(--gold2)">${editQ === 'new' ? 'Post a new quest' : 'Edit quest'}${adm && !pickTo && S.guilds.length > 1 ? ' for ' + esc(gd.name) : ''}</h2>
     ${q.pending ? `<p class="wide payline" style="color:var(--gold2)"><b>${own ? `${esc(pById(q.posted_by)?.name || 'A Guildmaster')} posted this. Heroes won’t see it until you approve it.` : 'Waiting for the owner’s approval. Heroes won’t see it until then, and you can still change it.'}</b></p>` : editQ === 'new' && S.me.role === 'gm' ? '<p class="wide payline">The owner approves new quests before heroes see them.</p>' : ''}
     ${editQ === 'new' && DRAFT?.scribe ? '<p class="wide payline">Filled in from the quest writer. Check it over, change anything you like, then post it. Claude learns from what you change.</p>' : ''}
+    ${editQ !== 'new' && DRAFT?.rewrite === editQ ? '<p class="wide payline" style="color:var(--gold2)"><b>This is Claude’s rewrite. The posted quest doesn’t change until you save.</b></p>' : ''}
     ${pickTo ? `<label class="field wide"><span>Send to</span><select name="send_to" id="qe-send">${(editQ === 'new' ? S.guilds : [gd]).map(g => `<option value="${g.id}" ${!q.org_wide && g.id === gd.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}<option value="org" ${q.org_wide ? 'selected' : ''}>Every guild in ${esc(S.org?.name || 'the org')}</option></select></label>
       <p class="wide payline" id="qe-sendnote" style="margin-top:-6px">${sendNote(q.org_wide, gd)}</p>` : ''}
     ${gmPick ? `<label class="field wide"><span>Send to</span><select name="send_to" id="qe-send">${gmT.map(g => `<option value="${g.id}" ${String(g.id) === gmTo ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}${ownOn ? `<option value="org">Every guild in ${esc(S.org?.name || 'the org')}</option>` : ''}</select></label>
@@ -2386,7 +2394,7 @@ function questEditor() {
     <fieldset class="wide" id="qe-party" style="border:1px solid #5c4027;border-radius:8px;padding:10px 14px" ${q.limited ? 'data-lim="1"' : ''} ${q.limited || away ? 'hidden disabled' : ''}><legend style="padding:0 6px;font-weight:600">Who can claim it (leave all unticked so any hero can)</legend>
       <div style="display:flex;flex-wrap:wrap;gap:4px 18px">${S.players.filter(p => p.active && p.guild_id === q.guild_id && (pGets(p, 'quests') || q.party.includes(p.id))).map(p => `<label class="chk"><input type="checkbox" name="party" value="${p.id}" ${q.party.includes(p.id) ? 'checked' : ''}> ${esc(p.name)}</label>`).join('')}</div></fieldset>
     ${adm ? limPicker(q) : q.limited ? '<p class="wide payline">Only an admin picks who is in a limited quest.</p>' : ''}
-    <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? (S.me.role === 'gm' ? 'Send for approval' : 'Post quest') : 'Save changes'}</button>${q.pending && own ? '<button class="btn" type="submit" name="andok" value="1">Save and approve</button>' : ''}<button class="btn dark" type="button" data-editq="">Cancel</button>
+    <div class="wide" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="submit">${editQ === 'new' ? (S.me.role === 'gm' ? 'Send for approval' : 'Post quest') : 'Save changes'}</button>${q.pending && own ? '<button class="btn" type="submit" name="andok" value="1">Save and approve</button>' : ''}<button class="btn dark" type="button" data-editq="">Cancel</button>${editQ !== 'new' ? rewriteBtn(q, false) : ''}
       ${editQ !== 'new' ? '<span style="flex:1"></span><button class="btn red" type="button" data-delq>Delete quest</button>' : ''}</div></form>`;
 }
 
@@ -2426,7 +2434,7 @@ document.addEventListener('submit', async e => {
     if (f.id === 'bonusform') { await api('POST', '/admin/bonus', d); toast('Reward granted'); chime(); await load(); }
     if (f.id === 'questform') {
       const fd = new FormData(f);
-      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), org_wide: fd.has('send_to') ? fd.get('send_to') === 'org' : fd.has('org_wide'), limited: fd.has('limited'), ends_at: fd.get('ends_at') ? new Date(fd.get('ends_at')).toISOString() : null, active: fd.has('active'), party: fd.getAll('party'), lim_guilds: fd.getAll('lim_guild'), prereq_id: d.prereq_id || null, guild_id: !isAdmin() && /^\d+$/.test(d.send_to || '') ? +d.send_to : G(), ...(editQ === 'new' && DRAFT?.orig ? { scribe_draft: DRAFT.orig } : {}) };
+      const body = { ...d, objectives: String(d.objectives || '').split('\n'), elite: fd.has('elite'), org_wide: fd.has('send_to') ? fd.get('send_to') === 'org' : fd.has('org_wide'), limited: fd.has('limited'), ends_at: fd.get('ends_at') ? new Date(fd.get('ends_at')).toISOString() : null, active: fd.has('active'), party: fd.getAll('party'), lim_guilds: fd.getAll('lim_guild'), prereq_id: d.prereq_id || null, guild_id: !isAdmin() && /^\d+$/.test(d.send_to || '') ? +d.send_to : G(), ...(DRAFT?.orig && (editQ === 'new' || DRAFT.rewrite === editQ) ? { scribe_draft: DRAFT.orig } : {}) };
       const was = editQ === 'new' ? null : S.quests.find(x => x.id === editQ), to = fd.has('assign') ? fd.get('assign') : null;
       delete body.assign; delete body.send_to; delete body.lim_guild;
       const id = editQ === 'new' ? (await api('POST', '/master/quests', body)).id : (await api('PUT', '/master/quests/' + editQ, body), editQ);
@@ -2436,7 +2444,8 @@ document.addEventListener('submit', async e => {
         else if (was?.claimed_by) { await api('POST', `/master/quests/${id}/release`); extra = ' and put up for grabs'; }
       }
       if (e.submitter?.name === 'andok') await api('POST', `/master/quests/${id}/approve`);
-      if (editQ === 'new') DRAFT = null;
+      if (DRAFT?.rewrite === editQ) { delete SCS[editQ]; if (SC.quest === editQ) SC = SCS.new || scFresh(null, false); SC.open = false; }   // that chat is about the old version now
+      DRAFT = null;
       const went = !isAdmin() && /^\d+$/.test(d.send_to || '') && +d.send_to !== S.me.guild_id ? (S.org_guilds || []).find(x => x.id === +d.send_to)?.name : '';
       toast((editQ === 'new' ? (S.me.role === 'gm' ? (went ? 'Quest sent to ' + went : 'Quest sent') + ' for approval' : 'Quest posted') : e.submitter?.name === 'andok' ? 'Quest approved and posted' : 'Quest saved') + extra); editQ = null; await load();
     }
@@ -2478,10 +2487,14 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return;
   const d = t.dataset;
   if ('dismiss' in d) t.closest('.note')?.remove();
-  if ('scribe' in d) { SC.open = true; render(); document.getElementById('sc-text')?.focus(); return; }
+  if (d.rewrite) { const q = S.quests.find(x => x.id === +d.rewrite); if (!q) return; scGo(q.id); setG(q.guild_id); gtab = 'quests'; editQ = null; DRAFT = null;
+    if (location.hash !== '#guild') location.hash = '#guild'; else { render(); scrollTo(0, 0); } setTimeout(() => document.getElementById('sc-text')?.focus({ preventScroll: true }), 60); return; }
+  if ('scribe' in d) { scGo(null); render(); document.getElementById('sc-text')?.focus(); return; }
   if ('scx' in d) { SC.open = false; render(); return; }
   if ('scpicx' in d) { SC.pics.splice(+d.scpicx, 1); picsShow(); return; }
-  if ('scnew' in d) { SC = { open: true, msgs: [], busy: false, err: '', keep: '', pics: [] }; render(); document.getElementById('sc-text')?.focus(); return; }
+  if ('scnew' in d) { SC = scFresh(SC.quest, true); render(); document.getElementById('sc-text')?.focus(); return; }
+  if (d.usedraft && SC.quest) { const w = SC.msgs[+d.usedraft]?.draft; if (!w) return; const { elite, ...rest } = w;   // what it pays stays as it is
+    DRAFT = { ...rest, rewrite: SC.quest, orig: w }; SC.open = false; editQ = SC.quest; render(); scrollTo(0, 0); return; }
   if (d.usedraft) { DRAFT = SC.msgs[+d.usedraft]?.draft ? { ...SC.msgs[+d.usedraft].draft, scribe: true, orig: SC.msgs[+d.usedraft].draft } : null; SC.open = false; editQ = 'new'; render(); scrollTo(0, 0); return; }
   if (d.golim) { selQ = +d.golim; if (location.hash === '#quests') { e.preventDefault(); render(); } return; }
   if (S && await bountyClick(t, d)) return;
@@ -2547,7 +2560,7 @@ document.addEventListener('click', async e => {
     const o = document.getElementById('numopen'); if (o && o.getBoundingClientRect().top > innerHeight - 120) o.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (d.nums) { NUM.sort = d.nums; render(); return; }
   if (d.okq) { try { await api('POST', `/master/quests/${d.okq}/approve`); toast('Quest approved and posted'); await load(); } catch (err) { toast(err.message, true); } return; }
-  if (d.editpend) { const q = S.quests.find(x => x.id === +d.editpend); if (q) { setG(q.guild_id); gtab = 'quests'; editQ = q.id; render(); scrollTo(0, 0); } return; }
+  if (d.editpend) { const q = S.quests.find(x => x.id === +d.editpend); if (q) { DRAFT = null; setG(q.guild_id); gtab = 'quests'; editQ = q.id; render(); scrollTo(0, 0); } return; }
   if (d.declq) { if (t.dataset.armed) { try { await api('DELETE', '/master/quests/' + d.declq); toast('Quest turned down'); await load(); } catch (err) { toast(err.message, true); } } else { t.dataset.armed = 1; t.textContent = 'Click again to delete it'; } return; }
   if ('delq' in d) { if (t.dataset.armed) { try { await api('DELETE', '/master/quests/' + editQ); editQ = null; toast('Quest deleted'); await load(); } catch (err) { toast(err.message, true); } }
     else { t.dataset.armed = 1; t.textContent = 'Click again to delete for good'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Delete quest'; } }, 3500); } return; }

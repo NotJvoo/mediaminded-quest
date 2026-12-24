@@ -156,7 +156,18 @@ function lessons(c) {
   return `\n\nWhat managers did with your recent drafts. They edit and post instead of explaining, so their edits are your feedback. Notice what they keep changing (wording, length, tone, objectives, rewards) and write that way from the start. Don't copy these quests.`
     + (same ? `\n${same} of your last ${list.length} drafts were posted without changes.` : '') + (out.length ? '\n\n' + out.join('\n\n') : '');
 }
-const context = c => `About this conversation: you're talking with ${c.name}, ${({ admin: 'the owner', orgadmin: 'an admin of ' + (c.org || 'the company'), gm: 'a Guildmaster' })[c.role] || 'a manager'}. The quest is for the guild "${c.guild}"${c.org ? ' in ' + c.org : ''}. Today is ${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (Eastern time).${c.titles?.length ? ` Quest titles already used on this board, so don't repeat one: ${c.titles.join('; ')}.` : ''}${examples(c)}${lessons(c)}`;
+// Rewriting a quest that's already posted: the quest as it stands now, and how to treat it.
+const rewriting = c => !c.rewrite ? '' : `\n\nThis conversation is about a quest that is already posted. The manager wants it rewritten, usually because there is more to add. Here it is as it stands now:\n\n${JSON.stringify(c.rewrite, null, 1)}\n
+How to rewrite it:
+- Work what the manager adds or changes into the whole quest: the story, the objectives and the field notes. It should read as one quest written in one go, not the old one with a list stuck on the end.
+- Keep every fact, detail, date, number, link and objective that's already there and still true, unless the manager tells you to drop it.
+- An objective that doesn't need to change keeps exactly the same words, because heroes have already ticked some of them. Put new objectives before the last one, which stays the report back to the Guildmaster. Go past 5 objectives if the additions need it.
+- Keep the title, giver, level, claim_hours, elite, reward_title and reward_item exactly as they are, unless the manager asks to change them.
+- If the quest as it stands says how to fix something, state only the problem and the finished result instead.
+- Draft right away when the manager says what to add. If they only say to rewrite it, make it clearer without changing what it asks for.${c.rewrite.claimed ? '\n- A hero is already working on this quest, so don\'t change what it asks for beyond what the manager says.' : ''}
+- In message, say in a few words what you added or changed.`;
+const titles = c => (c.titles || []).filter(t => t !== c.rewrite?.title);
+const context = c => `About this conversation: you're talking with ${c.name}, ${({ admin: 'the owner', orgadmin: 'an admin of ' + (c.org || 'the company'), gm: 'a Guildmaster' })[c.role] || 'a manager'}. The quest is for the guild "${c.guild}"${c.org ? ' in ' + c.org : ''}. Today is ${new Date().toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })} (Eastern time).${titles(c).length ? ` Quest titles already used on this board, so don't repeat one: ${titles(c).join('; ')}.` : ''}${examples(c)}${lessons(c)}${rewriting(c)}`;
 
 // The chat as the page sends it: [{role: 'user' | 'assistant', text, images?}], starting and ending with the manager.
 // A manager's message may carry screenshots: [{media_type, data}] with base64 data, already shrunk by the page.
@@ -209,7 +220,8 @@ export default {
       const body = await req.json().catch(() => ({}));
       const messages = chat(body.messages);
       const guild = Number.isInteger(body.guild_id) ? body.guild_id : null;
-      ctx = await sql('select quest.scribe_begin($1, $2)', [token, guild]);   // checks who is asking and books one of today's messages
+      // checks who is asking and books one of today's messages; with a quest_id it's a rewrite of that quest
+      ctx = Number.isInteger(body.quest_id) ? await sql('select quest.scribe_rewrite($1, $2)', [token, body.quest_id]) : await sql('select quest.scribe_begin($1, $2)', [token, guild]);
       client ??= new Anthropic();
       const res = await client.beta.messages.create({
         model: MODEL, max_tokens: 8000,

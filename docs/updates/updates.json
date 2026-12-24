@@ -17,7 +17,8 @@
       "Quest writer: Guildmasters and admins can describe a problem in a chat and Claude drafts the quest for them, in the house style. It says what's wrong and that it needs fixing, never how. Ask for changes, then press Use this draft and post it from the usual quest form. Guildmasters get 20 messages a day.",
       "Orgs: guilds now belong to an org. The Soul Reaper Society and The Legendary Sannin are both part of Install America.",
       "New role: Org Admin. They run every guild in their org (quests, players, boards, guild settings) but not money. They can't change what anything pays, give bonus XP, deliver real rewards, or make other admins.",
-      "Org-wide quests: an admin can open a quest to the whole org, so any hero in any of its guilds can claim it."
+      "Org-wide quests: an admin can open a quest to the whole org, so any hero in any of its guilds can claim it.",
+      "Rewrite with Claude: Guildmasters and admins can open any quest already posted, tell Claude what to add or change, and get the whole quest rewritten with it worked in. Nothing changes until it’s checked and saved. A hero who has the quest keeps it, keeps the ticks on objectives that stayed the same, and gets a note that the objectives changed."
     ],
     "changed": [
       "Fixed: some settings in the quest editor showed even when they didn't apply.",
