@@ -879,7 +879,7 @@ function por(p, size, showLv, sprite) {
 // animation is started at the clock's own point (--ct) and carries on instead of jumping. Their lengths all divide 60 seconds.
 const CROWNS = { sets: { best: 'Most sets', one: 'set', many: 'sets' }, confirms: { best: 'Most confirms', one: 'confirm', many: 'confirms' } };
 const crownOf = id => (S?.crowns || []).find(c => c.player_id === id && CROWNS[c.kind]), ct = () => `--ct:-${(performance.now() / 1000 % 60).toFixed(2)}s`;
-const who = p => crownOf(p.id) ? `<span class="gname" style="${ct()}">${esc(p.name)}</span>` : esc(p.name);
+const goldName = p => crownOf(p.id) ? `<span class="gname" style="${ct()}">${esc(p.name)}</span>` : esc(p.name);
 const crownTop = (c, size) => `<span class="crn" style="${ct()}" title="Crown of the Beloved: ${CROWNS[c.kind].best.toLowerCase()}"><i class="cbeam"></i><i class="cglow"></i><i class="chalo"></i><img src="crown/${c.kind}${size > 70 ? '' : '_s'}.webp" alt="Crown of the Beloved" width="640" height="446"></span>`;
 const skyBack = opening => `<div class="skyb ${opening ? 'opening' : ''}" style="${ct()}" aria-hidden="true"><i class="sun"></i><i class="ray r1"></i><i class="ray r2"></i><i class="cl c1"></i><i class="cl c2"></i></div>`;
 const crownDay = c => new Date(c.day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' });
@@ -887,7 +887,7 @@ let skyShown = false;   // the clouds part when the page is opened, not every ti
 function crownSky() {
   const cs = (S.crowns || []).filter(c => CROWNS[c.kind]); if (!cs.length) return '';
   const first = !skyShown; skyShown = true;
-  return `<section class="csky" aria-labelledby="csky-h">${skyBack(first)}<h2 id="csky-h">Crown of the Beloved</h2><div class="champs">${cs.map(c => `<div class="champ">${por({ ...c, id: c.player_id }, 104)}<b>${who({ id: c.player_id, name: c.name })}</b>
+  return `<section class="csky" aria-labelledby="csky-h">${skyBack(first)}<h2 id="csky-h">Crown of the Beloved</h2><div class="champs">${cs.map(c => `<div class="champ">${por({ ...c, id: c.player_id }, 104)}<b>${goldName({ id: c.player_id, name: c.name })}</b>
       <span>${CROWNS[c.kind].best} on ${crownDay(c)}:&nbsp;${c.n}</span><small>${esc(c.guild)}</small></div>`).join('')}</div><p>For the most sets and the most confirms in a day, across the whole company. After a day of hunting, new winners are crowned at 7:30 the next morning.</p></section>`;
 }
 // the winner sees their own crowning once, before anything else that day
@@ -1109,7 +1109,7 @@ function recapHtml(r) {
   const mine = m && (did || m.waiting) ? `<div class="rcstats">${stat(fmt(m.bounties), m.bounties === 1 ? 'lead or set' : 'leads and sets')}${stat(m.quests.length, m.quests.length === 1 ? 'quest' : 'quests')}${did ? stat('#' + m.rank, `of ${r.board.length} in the company`) : ''}</div>
     ${m.xp || m.gold ? gains(m.xp, m.gold) : ''}
     <ul class="rcnotes">${m.best && m.rank === 1 ? '<li>Your best day yet</li>' : ''}${m.bonus ? '<li>Daily bonus won</li>' : ''}${m.bonus && k.now >= 2 ? `<li>${flame(k.now)} ${k.now} days in a row</li>` : ''}${m.quests.map(t => `<li>Finished ${esc(t)}</li>`).join('')}${m.waiting && did ? `<li>${m.waiting} more waiting for approval</li>` : ''}</ul>` : '';
-  const rows = r.board.map(x => `<div class="rcrow ${x.id === S.me.id ? 'me' : ''}" role="listitem"><span class="rcrk r${x.rank}">${x.rank}</span>${por(x, 36)}<div class="rcnm"><b>${who(x)}${x.id === S.me.id ? ' <small>(you)</small>' : ''}</b><span>${esc(x.guild)}</span></div>
+  const rows = r.board.map(x => `<div class="rcrow ${x.id === S.me.id ? 'me' : ''}" role="listitem"><span class="rcrk r${x.rank}">${x.rank}</span>${por(x, 36)}<div class="rcnm"><b>${goldName(x)}${x.id === S.me.id ? ' <small>(you)</small>' : ''}</b><span>${esc(x.guild)}</span></div>
       <div class="rcn"><b>${x.bounties}</b><span>${x.bounties === 1 ? 'lead or set' : 'leads and sets'}</span><small>${[x.quests ? nOf(x.quests, 'quest', 'quests') : '', crownOf(x.id) ? CROWNS[crownOf(x.id).kind].best.toLowerCase() : '', x.bonus ? 'bonus won' : '', x.waiting ? x.waiting + ' waiting' : ''].filter(Boolean).join(' · ')}</small></div></div>`).join('');
   return `<p class="rcday">${r.yesterday ? 'Yesterday’s Hunt' : `${day}’s Hunt`}</p><h2>${head}</h2><p class="what">${line}</p>
     <div class="rcgrid ${mine ? '' : 'solo'}">${mine ? `<section class="rcmine" aria-label="Your day">${mine}</section>` : ''}<section class="rcall"><h3>Company leaderboard</h3>
@@ -1264,7 +1264,7 @@ function viewBounties() {
     <div class="bbin"><h1 class="vh">Bounty Board</h1><p class="bbname">${esc(guildName(g))}</p>
       <p class="bbsay">${!up ? (m ? 'The Bounty Board is off for this guild. Turn it on in the Guild Hall, under Guild settings.' : 'The board is down right now. Check back later.') : `${mine ? 'Bring in' : 'Heroes bring in'} <b class="want">${esc(b.title.charAt(0).toLowerCase() + b.title.slice(1))}</b> ${mine ? 'and claim any poster you like' : 'to claim a poster'}. ${nextBoard()}.`}</p>
       ${m ? `<div class="bbacts">${guildPick()}${up ? boardPick(g) : ''}${w ? `<button class="btn" type="button" data-gobt>Review ${w} turn-in${w === 1 ? '' : 's'}</button>` : ''}<button class="btn dark" type="button" data-gobs>Board settings</button></div>` : ''}
-      ${up && mine ? huntBar(b, S.me.id) : ''}${up && m ? `<div class="crew"><h2>Today’s hunt</h2>${crew.map(({ p, n }) => `<div><b>${who(p)}</b>${huntBar(b, p.id, true)}<span>${n} of ${b.goal}${bonusWon(p.id) ? ', bonus won' : ''}</span></div>`).join('') || '<p>Nobody has this board yet. Pick who gets it in the board settings.</p>'}</div>` : ''}
+      ${up && mine ? huntBar(b, S.me.id) : ''}${up && m ? `<div class="crew"><h2>Today’s hunt</h2>${crew.map(({ p, n }) => `<div><b>${goldName(p)}</b>${huntBar(b, p.id, true)}<span>${n} of ${b.goal}${bonusWon(p.id) ? ', bonus won' : ''}</span></div>`).join('') || '<p>Nobody has this board yet. Pick who gets it in the board settings.</p>'}</div>` : ''}
       <div class="bbgrid">${foes.map((f, i) => poster(b, f, i + 1, mine)).join('')}</div></div></div></section>${old.length ? `<section class="parch" style="padding:18px 22px;margin-top:22px"><h2 style="font-size:22px;color:#4a2a0f;margin-bottom:10px">From earlier boards</h2>${turninList(old)}</section>` : ''}`;
 }
 // what a bounty turn-in is called: the prospect if the hero gave one, else the link's page
@@ -1471,7 +1471,7 @@ function refreshTop() {
   if (rt && up !== rt.classList.contains('pinged')) { rt.classList.toggle('pinged', up); rt.innerHTML = 'Raid' + (up ? '<span class="ping" aria-hidden="true"></span>' : ''); if (up) rt.setAttribute('aria-label', 'Raid, open now'); else rt.removeAttribute('aria-label'); }
   const el = document.getElementById('mebar'); if (!el || !S) return;
   const p = meP(), L = lvl(p.xp), a = need(L), b = need(L + 1), pct = L >= 60 ? 100 : Math.round((p.xp - a) / (b - a) * 100);
-  el.innerHTML = `${por(p, 48, true, true)}<div class="meta2"><div class="nm">${who(p)}</div><div class="tt">${esc(p.title || CLASSES[p.class]?.n || '')}</div>
+  el.innerHTML = `${por(p, 48, true, true)}<div class="meta2"><div class="nm">${goldName(p)}</div><div class="tt">${esc(p.title || CLASSES[p.class]?.n || '')}</div>
     <div class="xpbar" title="${fmt(p.xp)} XP"><i data-w="${pct}%" style="width:${pct}%"></i></div><div class="xpt"><span>Lv ${L} · ${fmt(p.gold)}g</span><span>${L >= 60 ? 'Max' : fmt(b - p.xp) + ' to Lv ' + (L + 1)}</span></div></div>`;
 }
 
@@ -1554,7 +1554,7 @@ function questDetail(q) {
       ${q.flavor ? `<p class="flav">${esc(q.flavor)}</p>` : ''}
       <h3>Objectives</h3>
       <ul class="obj">${q.objectives.map((o, i) => `<li><label><input type="checkbox" data-obj="${q.id}:${i}" ${q.checked[i] ? 'checked' : ''} ${canWork ? '' : 'disabled'}><span>${esc(o)}</span></label></li>`).join('')}</ul>
-      <h3>${q.limited ? 'Who’s in it' : q.claimed_by ? (q.status === 'complete' ? 'Completed by' : 'Claimed by') : 'Who can claim it'}</h3><div class="party">${q.limited ? ((q.group || []).map(pById).filter(Boolean).map(p => `<span class="pm">${por(p, 34)}${who(p)}</span>`).join('') + ((n => n ? `<span class="empty" style="padding:0">and ${n} from other guild${n > 1 ? 's' : ''}</span>` : '')((q.group || []).filter(id => !pById(id)).length)) || '<span class="empty" style="padding:0">Nobody yet</span>') : who ? `<span class="pm">${por(who, 34)}${esc(who.name)}</span>` : allowed.length ? allowed.map(p => `<span class="pm">${por(p, 34)}${esc(p.name)}</span>`).join('') : `<span class="empty" style="padding:0">${q.org_wide ? 'Any hero in ' + esc(S.org?.name || 'the org') : 'Any hero in the guild'}</span>`}</div>
+      <h3>${q.limited ? 'Who’s in it' : q.claimed_by ? (q.status === 'complete' ? 'Completed by' : 'Claimed by') : 'Who can claim it'}</h3><div class="party">${q.limited ? ((q.group || []).map(pById).filter(Boolean).map(p => `<span class="pm">${por(p, 34)}${goldName(p)}</span>`).join('') + ((n => n ? `<span class="empty" style="padding:0">and ${n} from other guild${n > 1 ? 's' : ''}</span>` : '')((q.group || []).filter(id => !pById(id)).length)) || '<span class="empty" style="padding:0">Nobody yet</span>') : who ? `<span class="pm">${por(who, 34)}${goldName(who)}</span>` : allowed.length ? allowed.map(p => `<span class="pm">${por(p, 34)}${goldName(p)}</span>`).join('') : `<span class="empty" style="padding:0">${q.org_wide ? 'Any hero in ' + esc(S.org?.name || 'the org') : 'Any hero in the guild'}</span>`}</div>
     </div><div>
       ${q.notes || q.link_url ? `<h3>Field notes</h3>${paras(q.notes)}${q.link_url ? `<p><a href="${esc(q.link_url)}" target="_blank" rel="noopener">${esc(q.link_label || q.link_url)}</a></p>` : ''}` : ''}
       <div class="askc"><a class="btn sm claude" href="${TOUCH ? claudeWeb(q) : 'claude://claude.ai/new?q=' + claudeQ(q)}" ${TOUCH ? 'target="_blank" rel="noopener"' : ''} data-claude="${q.id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l1.9 6.1L20 10l-6.1 1.9L12 18l-1.9-6.1L4 10l6.1-1.9zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Open in Claude</a>
@@ -1572,10 +1572,10 @@ function questDetail(q) {
 
 function viewBoard() {
   const r = ranks(boardMode), key = boardMode === 'week' ? 'week' : 'xp', top = Math.max(1, ...r.map(p => p[key]));
-  const pod = [r[1], r[0], r[2]].map((p, i) => p ? `<div class="pd">${por(p, i === 1 ? 84 : 66, true)}<div class="nm">${who(p)}</div><div class="x">${fmt(p[key])} XP</div>
+  const pod = [r[1], r[0], r[2]].map((p, i) => p ? `<div class="pd">${por(p, i === 1 ? 84 : 66, true)}<div class="nm">${goldName(p)}</div><div class="x">${fmt(p[key])} XP</div>
       <div class="ped ${['s2', 's1', 's3'][i]}" style="height:${[90, 130, 70][i]}px">${[2, 1, 3][i]}</div></div>` : '<div></div>').join('');
   const rows = r.map((p, i) => `<div class="row ${p.id === S.me.id ? 'me' : ''}"><div class="rk">${i + 1}</div>${por(p, 44, true)}
-     <div><div class="nm">${who(p)}${(p.streak?.now || 0) >= 2 ? ' ' + flame(p.streak.now) : ''}</div><div class="tt">${abMini(p)}${esc([p.title, CLASSES[p.class] ? CLASSES[p.class].n + ' · ' + CLASSES[p.class].role : 'No class yet'].filter(Boolean).join(' · '))}</div>
+     <div><div class="nm">${goldName(p)}${(p.streak?.now || 0) >= 2 ? ' ' + flame(p.streak.now) : ''}</div><div class="tt">${abMini(p)}${esc([p.title, CLASSES[p.class] ? CLASSES[p.class].n + ' · ' + CLASSES[p.class].role : 'No class yet'].filter(Boolean).join(' · '))}</div>
        <div class="bar"><i data-w="${Math.round(p[key] / top * 100)}%"></i></div></div>
      <div class="pts"><b>${fmt(p[key])}</b><span>Lv ${lvl(p.xp)} · ${[p.quests || !p.bounties ? `${p.quests} quest${p.quests === 1 ? '' : 's'}` : '', p.bounties ? `${p.bounties} bount${p.bounties === 1 ? 'y' : 'ies'}` : ''].filter(Boolean).join(' · ')}</span></div></div>`).join('');
   const ev = S.events.filter(e => !e.guild_id || e.guild_id === G()).map(e => `<div class="ev"><span class="dot ${esc(e.kind)}"></span><div>${esc(e.text)}<time datetime="${esc(e.created_at)}">${rel(e.created_at)}</time></div></div>`).join('');
@@ -1589,7 +1589,7 @@ function viewHero() {
   const p = meP(), L = lvl(p.xp), a = need(L), b = need(L + 1), pct = L >= 60 ? 1 : (p.xp - a) / (b - a);
   const rank = ranks('all').findIndex(x => x.id === p.id) + 1, C = CLASSES[p.class];
   const R = 92, circ = 2 * Math.PI * R;
-  return `<h1 class="h1">${who(p)}</h1><p class="sub">${esc(p.title ? p.title + ' · ' : '')}Level ${L} ${esc(C?.n || '')} · ${esc(C?.role || '')}</p>
+  return `<h1 class="h1">${goldName(p)}</h1><p class="sub">${esc(p.title ? p.title + ' · ' : '')}Level ${L} ${esc(C?.n || '')} · ${esc(C?.role || '')}</p>
    <div class="hero"><section class="panel sheet ${crownOf(p.id) ? 'skied' : ''}">${crownOf(p.id) ? skyBack(false) : ''}
      ${HSPR[p.class] ? `<div class="herospr">${heroSpr(p.class, 140)}</div>` : ''}
      <div class="ring"><svg class="arc" viewBox="0 0 200 200"><circle cx="100" cy="100" r="${R}" fill="none" stroke="#140c06" stroke-width="12"/><circle cx="100" cy="100" r="${R}" fill="none" stroke="#b77cff" stroke-width="12" stroke-linecap="round" stroke-dasharray="${circ}" stroke-dashoffset="${circ * (1 - pct)}"/></svg>${por(p, 156, false)}</div>
@@ -2201,7 +2201,7 @@ function viewCasino() {
   const goal = need(10), racers = S.players.filter(x => x.role === 'player' && x.active !== false && x.guild_id === G()).sort((a, b) => b.xp - a.xp);
   const race = `<h2 class="shoph">Race to Level 10</h2><p class="shops">Level 10 unlocks the vault for good: gold spins whenever you like, as many as your gold allows.${!vault ? ` You need <b style="color:var(--gold2)">${fmt(goal - p.xp)} more XP</b>.` : ''}</p>
     <div class="race">${racers.map(x => { const pc = Math.min(100, (x.xp || 0) / goal * 100), done = lvl(x.xp || 0) >= 10;
-      return `<div class="rr${x.id === S.me.id ? ' me' : ''}${done ? ' done' : ''}"><span class="rn">${who(x)}</span><div class="track" role="img" aria-label="${esc(x.name)}: ${done ? 'vault unlocked' : 'level ' + lvl(x.xp || 0) + ' of 10'}"><i style="width:${pc}%"></i><span class="runner" style="left:${pc}%">${por(x, 30, false, true)}</span><span class="flag" aria-hidden="true">10</span></div><span class="rv">${done ? 'Unlocked' : 'Lv ' + lvl(x.xp || 0)}</span></div>`; }).join('')}</div>`;
+      return `<div class="rr${x.id === S.me.id ? ' me' : ''}${done ? ' done' : ''}"><span class="rn">${goldName(x)}</span><div class="track" role="img" aria-label="${esc(x.name)}: ${done ? 'vault unlocked' : 'level ' + lvl(x.xp || 0) + ' of 10'}"><i style="width:${pc}%"></i><span class="runner" style="left:${pc}%">${por(x, 30, false, true)}</span><span class="flag" aria-hidden="true">10</span></div><span class="rv">${done ? 'Unlocked' : 'Lv ' + lvl(x.xp || 0)}</span></div>`; }).join('')}</div>`;
   return `<h1 class="h1">Shop</h1><p class="sub">Spin the guild casino. Every spin wins a loot box: the first reel picks the gear, the second picks the rarity. Everyone gets a free spin every 8 hours.</p>
     <div class="casino" id="casino"${lastSpin ? ` style="--nc:${RC[lastSpin.rarity]}"` : ''}><div class="sm"><img class="sbase" src="shop/machine.webp" alt="The Gilded Gamble, a brass and red slot machine" width="1440" height="1311">
         <canvas id="reels" role="img" aria-label="Two reels: gear and rarity"></canvas>

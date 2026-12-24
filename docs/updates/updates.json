@@ -44,6 +44,9 @@
       "Titles are yours to choose. Earning a new title no longer replaces the one you’re wearing. You get a notification instead, and the new Titles tab on your Hero page lists every title you’ve earned so you can put on any of them.",
       "Yesterday’s Hunt: the first time you sign in each day, a recap shows how you did the day before: your leads, sets and quests, the XP and gold you earned, and where you placed. Next to it is a leaderboard for the whole company, every guild together. After a weekend or a day off, it shows the last day anyone was hunting. You can open it again from the Leaderboard page.",
       "Crown of the Beloved: each morning at 7:30, whoever got the most sets the day before and whoever got the most confirms are crowned, across the whole company. The sky opens over them on the Leaderboard, their name turns gold everywhere, and their portrait wears the crown in the light until the next winners are crowned."
+    ],
+    "fixed": [
+      "The Quest Log came up blank with an error if you opened a limited quest."
     ]
   },
   {
