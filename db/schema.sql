@@ -463,3 +463,5 @@ insert into quest.titles(player_id, title, quest_id, seen, earned_at)
   on conflict do nothing;
 -- Yesterday's Hunt (2026-12-22): the last board day whose recap this hero has seen. See quest.recap().
 alter table quest.players add column if not exists recap_seen date;
+-- The Guildmaster's share (2026-12-26): percent of the XP their guild's heroes earn that its Guildmaster also gets. See quest.share_xp().
+alter table quest.guilds add column if not exists gm_share int not null default 0 check (gm_share between 0 and 100);

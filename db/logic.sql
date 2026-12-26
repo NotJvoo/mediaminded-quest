@@ -247,6 +247,14 @@ create or replace function quest.crowns(org int) returns jsonb language sql stab
   select coalesce(jsonb_agg(to_jsonb(w) - 'last' order by w.kind desc), '[]'::jsonb)
     from (select distinct on (kind) * from c where kind is not null order by kind, day desc, n desc, last, player_id) w
 $f$;
+-- The Guildmaster's share: when a hero earns XP, their guild's Guildmaster gets gm_share percent of it on top. The hero's own pay
+-- never changes, and gold isn't shared. skip = people already paid for the same thing (a limited quest pays its whole group).
+create or replace function quest.share_xp(pid uuid, amt int, skip uuid[] default '{}') returns void language sql as $f$
+  insert into quest.xp_log(player_id, amount, gold, reason)
+    select m.id, round(amt * g.gm_share / 100.0)::int, 0, 'Guild share: ' || h.name
+      from quest.players h join quest.guilds g on g.id = h.guild_id join quest.players m on m.guild_id = g.id
+     where h.id = pid and h.role = 'player' and m.role = 'gm' and m.active and not m.id = any(coalesce(skip, '{}')) and round(amt * g.gm_share / 100.0) > 0
+$f$;
 -- Yesterday's Hunt: the recap a hero gets the first time they're here after a board day ends. It covers the last board day in
 -- the past week on which anyone in their org brought something in, so Monday morning shows Friday if nobody worked the weekend.
 create or replace function quest.recap_day(p quest.players) returns date language sql stable as $f$
@@ -305,6 +313,9 @@ select jsonb_build_object(
   'me', quest.pub(me) || jsonb_build_object('board', me.board, 'off', me.off_parts,
           -- the day a recap can be shown for, and whether this hero still has to see it (not for a day before they joined)
           'recap', (select jsonb_build_object('day', d, 'due', d > coalesce(me.recap_seen, quest.board_day(me.created_at) - 1)) from quest.recap_day(me) d where d is not null),
+          -- a Guildmaster's cut of what their guild earns: the percent, and what it has brought them so far
+          'share', (select jsonb_build_object('pct', gs.gm_share, 'xp', (select coalesce(sum(x.amount), 0) from quest.xp_log x where x.player_id = me.id and x.reason like 'Guild share:%'))
+             from quest.guilds gs where gs.id = me.guild_id and me.role = 'gm' and gs.gm_share > 0),
           'titles', coalesce((select jsonb_agg(jsonb_build_object('title', ti.title, 'seen', ti.seen, 'at', ti.earned_at, 'quest', tk.title) order by ti.earned_at desc, ti.title)
              from quest.titles ti left join quest.quests tk on tk.id = ti.quest_id where ti.player_id = me.id), '[]'::jsonb),
           'streak', quest.streak(me.id) || jsonb_build_object('rewards', coalesce((select jsonb_agg(to_jsonb(sr) - 'player_id' order by sr.created_at desc)
@@ -328,7 +339,8 @@ select jsonb_build_object(
   'org_guilds', case when me.role <> 'player' then coalesce((select jsonb_agg(jsonb_build_object('id', og.id, 'name', og.name, 'quests', quest.has(og.id, 'quests'),
       'owner', exists (select 1 from quest.players a where a.guild_id = og.id and a.role = 'admin' and a.active)) order by og.id)
      from quest.guilds og where og.org_id = quest.org_of(me.guild_id)), '[]'::jsonb) end,
-  'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'org_id', gu.org_id, 'name', gu.name, 'features', gu.features, 'quest_xp', gu.quest_xp, 'quest_gold', gu.quest_gold) order by gu.id) from quest.guilds gu
+  'guilds', (select jsonb_agg(jsonb_build_object('id', gu.id, 'org_id', gu.org_id, 'name', gu.name, 'features', gu.features, 'quest_xp', gu.quest_xp, 'quest_gold', gu.quest_gold)
+             || case when me.role <> 'player' then jsonb_build_object('gm_share', gu.gm_share) else '{}'::jsonb end order by gu.id) from quest.guilds gu
              where quest.sees(me, gu.id)),
   -- a hero sees the one board they're on, unless their access is switched off; Guildmasters see all of their guild's boards; what was turned in is only for the hero who brought it and the Guildmasters.
   -- dups: for a Guildmaster, who else turned in the same one (by name or link), at any time
@@ -813,6 +825,7 @@ begin
         end if;
         update quest.bounty_turnins set status = 'approved', slot = bt.slot, feedback = left(trim(coalesce(b->>'feedback', '')), 1000), reviewed_at = now(), reviewed_by = me.id where id = bt.id;
         insert into quest.xp_log(player_id, amount, gold, reason, bounty_id) values (bt.player_id, bt.xp, bt.gold, 'Bounty: ' || bo.title, bo.id);
+        perform quest.share_xp(bt.player_id, bt.xp);
         insert into quest.events(kind, player_id, guild_id, text)
           values ('b_paid', bt.player_id, bo.guild_id, p.name || ' got paid for a bounty (+' || to_char(bt.xp, 'FM999,999') || ' XP and ' || to_char(bt.gold, 'FM999,999') || ' gold)');
         -- the day's bonus, once. It counts by the day a set was turned in, so a late approval still counts for that day.
@@ -821,6 +834,7 @@ begin
           insert into quest.board_bonuses(player_id, board_day, xp, gold) values (bt.player_id, bt.board_day, bo.bonus_xp, bo.bonus_gold) on conflict do nothing;
           if found then
             insert into quest.xp_log(player_id, amount, gold, reason) values (bt.player_id, bo.bonus_xp, bo.bonus_gold, 'Bounty Board: ' || bo.goal || ' in one day');
+            perform quest.share_xp(bt.player_id, bo.bonus_xp);
             insert into quest.events(kind, player_id, guild_id, text) values ('b_bonus', bt.player_id, bo.guild_id,
               p.name || ' brought in ' || bo.goal || ' bounties in one day and won the bonus (+' || to_char(bo.bonus_xp, 'FM999,999') || ' XP and ' || to_char(bo.bonus_gold, 'FM999,999') || ' gold)');
             perform quest.streak_pay(bt.player_id, p.name, bo.guild_id, bt.board_day);
@@ -919,6 +933,7 @@ begin
         ids := case when k.limited then quest.group_of(k) else array_remove(array[coalesce(s.claimed_by, s.submitted_by)], null) end;   -- a limited quest pays its whole group
         insert into quest.xp_log(player_id, amount, gold, reason, quest_id)
           select pid, k.xp, k.gold, 'Quest: ' || k.title, qid from unnest(coalesce(ids, '{}')) pid;
+        perform quest.share_xp(pid, k.xp, ids) from unnest(coalesce(ids, '{}')) pid;
         if k.reward_title <> '' then
           insert into quest.titles(player_id, title, quest_id) select pid, k.reward_title, qid from unnest(coalesce(ids, '{}')) pid on conflict do nothing;   -- theirs to put on; it never replaces the one they wear
         end if;
@@ -1099,7 +1114,7 @@ begin
       delete from quest.guilds where id = v_guild;
       return jsonb_build_object('ok', true);
     end if;
-    if me.role <> 'admin' then b := b - array['quest_xp', 'quest_gold']; end if;   -- what a guild's quests pay is the owner's
+    if me.role <> 'admin' then b := b - array['quest_xp', 'quest_gold', 'gm_share']; end if;   -- what a guild's quests pay is the owner's, and so is its Guildmaster's share
     v_name := case when p_method = 'PUT' and b->>'name' is null then names else left(trim(coalesce(b->>'name', '')), 40) end;
     if v_name = '' then raise exception '[400] Give the guild a name'; end if;
     if exists (select 1 from quest.guilds where quest.name_key(name) = quest.name_key(v_name) and id is distinct from v_guild) then raise exception '[400] There is already a guild with that name'; end if;
@@ -1119,7 +1134,8 @@ begin
       end if;
     end if;
     update quest.guilds set name = v_name, features = quest.features(b->'features', features),
-      quest_xp = quest.toint(b->>'quest_xp', 0, 1000000, quest_xp), quest_gold = quest.toint(b->>'quest_gold', 0, 100000, quest_gold) where id = v_guild;
+      quest_xp = quest.toint(b->>'quest_xp', 0, 1000000, quest_xp), quest_gold = quest.toint(b->>'quest_gold', 0, 100000, quest_gold),
+      gm_share = quest.toint(b->>'gm_share', 0, 100, gm_share) where id = v_guild;
     return jsonb_build_object('ok', true, 'id', v_guild);
   end if;
 
