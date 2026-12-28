@@ -400,6 +400,7 @@ update quest.players set borders = array_prepend(border, borders) where border <
 -- when it's approved. See quest.group_of().
 alter table quest.quests add column if not exists limited boolean not null default false;
 alter table quest.quests add column if not exists ends_at timestamptz;
+alter table quest.quests add column if not exists starts_at timestamptz;   -- a limited quest can be announced before it opens (2026-12-28); null = open right away
 
 -- Orgs and Org Admins (2026-12-21). An org holds guilds. An 'orgadmin' runs every guild in their own guild's org: everything an
 -- admin does there except money (what quests and bounties pay, bonus XP, delivering real rewards) and making other admins.

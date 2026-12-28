@@ -263,7 +263,13 @@ create or replace function quest.tots(v text) returns timestamptz language plpgs
 begin return nullif(trim(coalesce(v, '')), '')::timestamptz; exception when others then return null; end $f$;
 -- When a limited quest ends, the way the site says it: "12:01 am Eastern on December 22".
 create or replace function quest.ends_text(t timestamptz) returns text language sql stable as $f$
-  select to_char(t at time zone 'America/New_York', 'FMHH12:MI am') || ' Eastern on ' || to_char(t at time zone 'America/New_York', 'FMMonth FMDD')
+  select case when to_char(t at time zone 'America/New_York', 'HH24:MI') = '00:00' then 'midnight Eastern at the end of ' || to_char((t - interval '1 minute') at time zone 'America/New_York', 'FMMonth FMDD')
+    else to_char(t at time zone 'America/New_York', 'FMHH12:MI am') || ' Eastern on ' || to_char(t at time zone 'America/New_York', 'FMMonth FMDD') end
+$f$;
+-- What the guild hears about a limited quest: until when, and from when if it hasn't opened yet.
+create or replace function quest.lim_text(title text, s timestamptz, e timestamptz) returns text language sql stable as $f$
+  select case when s > now() then 'Upcoming limited quest: ' || left(trim(title), 200) || '. It opens at ' || quest.ends_text(s) || ', and everyone in it has until ' || quest.ends_text(e) || ' to finish it together.'
+    else 'Limited quest: ' || left(trim(title), 200) || '. Everyone in it has until ' || quest.ends_text(e) || ' to finish it together.' end
 $f$;
 
 -- The Crown of the Beloved: one crown for the most confirmed sets in a day and one for the most confirmed leads, across the org.
@@ -856,6 +862,7 @@ begin
       if m[2] in ('claim', 'drop') then raise exception '[400] Nobody claims a limited quest. Everyone in it works on it together'; end if;
       if not (me.id = any(quest.group_of(k))) then raise exception '[403] This limited quest is for other heroes'; end if;
       if k.ends_at <= now() then raise exception '[400] Time ran out on this limited quest'; end if;
+      if k.starts_at > now() then raise exception '[400] This quest opens at %', quest.ends_text(k.starts_at); end if;
     end if;
     if m[2] = 'claim' then
       if me.role <> 'player' then raise exception '[400] The Guildmaster hands out quests; heroes claim them'; end if;
@@ -1180,10 +1187,10 @@ begin
         if qid is null and not quest.has(v_guild, 'quests') then
           raise exception '[403] %', case when v_guild = me.guild_id then 'Quests are switched off for your guild' else 'That guild doesn''t have the Quest Log' end;
         end if;
-        b := b - array['xp', 'gold', 'elite', 'reward_title', 'reward_item', 'reward_border', 'limited', 'ends_at', 'org_wide'] || case when qid is null
+        b := b - array['xp', 'gold', 'elite', 'reward_title', 'reward_item', 'reward_border', 'limited', 'starts_at', 'ends_at', 'org_wide'] || case when qid is null
           then (select jsonb_build_object('xp', quest_xp, 'gold', quest_gold, 'org_wide', coalesce((b->>'org_wide')::boolean, false)) from quest.guilds where id = v_guild)
           else jsonb_build_object('xp', k.xp, 'gold', k.gold, 'elite', k.elite, 'reward_title', k.reward_title, 'reward_item', k.reward_item, 'reward_border', k.reward_border,
-                                  'limited', k.limited, 'ends_at', k.ends_at, 'org_wide', k.org_wide) end;
+                                  'limited', k.limited, 'starts_at', k.starts_at, 'ends_at', k.ends_at, 'org_wide', k.org_wide) end;
       elsif me.role = 'orgadmin' then
         b := b - array['xp', 'gold', 'elite'] || case when qid is null
           then (select jsonb_build_object('xp', quest_xp, 'gold', quest_gold) from quest.guilds where id = v_guild)
@@ -1193,20 +1200,21 @@ begin
       if coalesce((b->>'limited')::boolean, false) then
         if quest.tots(b->>'ends_at') is null then raise exception '[400] Pick when the limited quest ends'; end if;
         if quest.tots(b->>'ends_at') <= now() and (qid is null or quest.tots(b->>'ends_at') is distinct from k.ends_at) then raise exception '[400] A limited quest has to end in the future'; end if;
-        b := b || jsonb_build_object('ends_at', quest.tots(b->>'ends_at'));
+        b := b || jsonb_build_object('ends_at', quest.tots(b->>'ends_at'), 'starts_at', case when b ? 'starts_at' then quest.tots(b->>'starts_at') when qid is not null then k.starts_at end);
+        if (b->>'starts_at')::timestamptz >= (b->>'ends_at')::timestamptz then raise exception '[400] A limited quest has to start before it ends'; end if;
       else
-        b := b || jsonb_build_object('limited', false, 'ends_at', null);
+        b := b || jsonb_build_object('limited', false, 'starts_at', null, 'ends_at', null);
       end if;
       if qid is null then
         insert into quest.quests(title, giver, flavor, objectives, notes, code, link_url, link_label, level, xp, gold,
-                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, ends_at, org_wide, scribe_draft, pending, posted_by, lim_guilds)
+                                 reward_title, reward_item, elite, prereq_id, sort, active, claim_hours, guild_id, reward_border, limited, starts_at, ends_at, org_wide, scribe_draft, pending, posted_by, lim_guilds)
         values (left(trim(b->>'title'), 200), coalesce(nullif(left(trim(coalesce(b->>'giver', '')), 200), ''), 'The Guildmaster'),
                 left(coalesce(b->>'flavor', ''), 4000), objs, left(coalesce(b->>'notes', ''), 4000), left(coalesce(b->>'code', ''), 8000),
                 v_url, left(coalesce(b->>'link_label', ''), 200), quest.toint(b->>'level', 1, 99, 60), quest.toint(b->>'xp', 0, 1000000, 1000),
                 quest.toint(b->>'gold', 0, 100000, 0), left(coalesce(b->>'reward_title', ''), 120), left(coalesce(b->>'reward_item', ''), 200),
                 coalesce((b->>'elite')::boolean, false), v_pre, quest.toint(b->>'sort', -1000000, 1000000, 0), coalesce((b->>'active')::boolean, true),
                 quest.toint(b->>'claim_hours', 1, 168, 6), v_guild, quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
-                (b->>'limited')::boolean, (b->>'ends_at')::timestamptz, coalesce((b->>'org_wide')::boolean, false), quest.scribe_clean(b->'scribe_draft'),
+                (b->>'limited')::boolean, (b->>'starts_at')::timestamptz, (b->>'ends_at')::timestamptz, coalesce((b->>'org_wide')::boolean, false), quest.scribe_clean(b->'scribe_draft'),
                 me.role = 'gm', me.id, case when quest.boss(me) then quest.lim_pick(b, me) else '{}' end)
         returning id into qid;
         insert into quest.quest_state(quest_id) values (qid);
@@ -1214,7 +1222,7 @@ begin
           insert into quest.events(kind, quest_id, text) values ('new', qid, 'New quest posted: ' || left(trim(b->>'title'), 200));
         end if;
         if (b->>'limited')::boolean then
-          insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. Everyone in it has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
+          insert into quest.events(kind, quest_id, text) values ('limited', qid, quest.lim_text(b->>'title', (b->>'starts_at')::timestamptz, (b->>'ends_at')::timestamptz));
         end if;
       else
         update quest.quests set title = left(trim(b->>'title'), 200),
@@ -1225,16 +1233,16 @@ begin
           reward_title = left(coalesce(b->>'reward_title', ''), 120), reward_item = left(coalesce(b->>'reward_item', ''), 200),
           elite = coalesce((b->>'elite')::boolean, false), prereq_id = v_pre, sort = quest.toint(b->>'sort', -1000000, 1000000, 0),
           reward_border = quest.border_ok(b->>'reward_border', coalesce((b->>'elite')::boolean, false)),
-          limited = (b->>'limited')::boolean, ends_at = (b->>'ends_at')::timestamptz, org_wide = coalesce((b->>'org_wide')::boolean, false),
+          limited = (b->>'limited')::boolean, starts_at = (b->>'starts_at')::timestamptz, ends_at = (b->>'ends_at')::timestamptz, org_wide = coalesce((b->>'org_wide')::boolean, false),
           lim_guilds = case when not coalesce((b->>'limited')::boolean, false) then '{}' when quest.boss(me) then quest.lim_pick(b, me) else lim_guilds end,
           active = coalesce((b->>'active')::boolean, true), claim_hours = quest.toint(b->>'claim_hours', 1, 168, 6),
           scribe_draft = coalesce(quest.scribe_clean(b->'scribe_draft'), scribe_draft)   -- rewritten with Claude: the writer learns from the newest draft
         where id = qid;
         if not found then raise exception '[404] Quest not found'; end if;
         -- made limited (or given a new end): nobody holds it any more, and the guild hears about it. What was ticked stays ticked.
-        if (b->>'limited')::boolean and (not k.limited or (b->>'ends_at')::timestamptz is distinct from k.ends_at) then
+        if (b->>'limited')::boolean and (not k.limited or (b->>'ends_at')::timestamptz is distinct from k.ends_at or (b->>'starts_at')::timestamptz is distinct from k.starts_at) then
           update quest.quest_state set claimed_by = null, claimed_at = null, claim_expires_at = null, updated_at = now() where quest_id = qid and claimed_by is not null;
-          insert into quest.events(kind, quest_id, text) values ('limited', qid, 'Limited quest: ' || left(trim(b->>'title'), 200) || '. Everyone in it has until ' || quest.ends_text((b->>'ends_at')::timestamptz) || ' to finish it together.');
+          insert into quest.events(kind, quest_id, text) values ('limited', qid, quest.lim_text(b->>'title', (b->>'starts_at')::timestamptz, (b->>'ends_at')::timestamptz));
         end if;
         -- ticks stay with their objective when others are added, moved or removed. One reworded in place by hand keeps its tick too,
         -- but one that Claude rewrote has to be ticked again.
