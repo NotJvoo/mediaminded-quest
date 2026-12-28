@@ -190,6 +190,12 @@ input[type=datetime-local]{width:100%;font-size:16px;padding:10px 12px;border-ra
 .celeb .limtag{display:inline-block;font:800 13px Cinzel,serif;letter-spacing:.14em;text-transform:uppercase;color:#f0dcff;background:linear-gradient(90deg,#3b0a6b,#7a1fd6,#3b0a6b);border:1px solid #c79bff;border-radius:20px;padding:5px 16px;box-shadow:0 0 18px #7a1fd6aa}
 .celeb .bdprev{display:flex;flex-direction:column;align-items:center;gap:14px;margin:34px 0 6px}
 .celeb .bdprev p{margin:0;color:#d9b3ff;font-weight:600}
+.ov.strike{background:#02040b;outline:none}.skybolt{position:fixed;inset:0;width:100%;height:100%;cursor:pointer}.ov.strike:not(.hit) .box{visibility:hidden}
+.ov.strike .limtag{color:#e2f3ff;background:linear-gradient(90deg,#04122b,#1259b8,#04122b);border-color:#6fc2ff;box-shadow:0 0 18px #1273e6aa}.ov.strike h2{color:#fff;text-shadow:0 0 5px #bfe4ff,0 0 22px #2f97ff,0 0 60px #1273e6,0 3px 0 #04122b}.ov.strike .what,.ov.strike .limclock{color:#cfe9ff;text-shadow:0 1px 3px #000,0 0 8px #000}
+.ov.strike.hit .box{animation:quake .5s linear}.ov.strike.hit .box>*{animation:stormin .6s .95s ease-out both}.ov.strike.hit .bdprev{animation:none}.ov.strike.hit .bdprev .por{animation:struck .9s ease-out both}.ov.strike.hit .bdprev p{animation:stormin .6s .95s ease-out both}.ov.strike.hit .box>h2{animation:slam .55s .4s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes struck{from{filter:brightness(7) saturate(.2)}to{filter:none}}@keyframes stormin{from{opacity:0;transform:translateY(12px)}}@keyframes slam{from{opacity:0;transform:scale(1.7);filter:brightness(3)}}
+@keyframes quake{0%{transform:translate(0,14px)}15%{transform:translate(-9px,-7px)}30%{transform:translate(8px,5px)}50%{transform:translate(-5px,3px)}70%{transform:translate(3px,-2px)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.ov.strike.hit .box,.ov.strike.hit .box>*,.ov.strike.hit .bdprev .por,.ov.strike.hit .bdprev p,.ov.strike.hit .box>h2{animation:none}}
 .celeb .limclock{font:700 18px Cinzel,serif;color:#f0dcff;margin:6px 0 0}
 .celeb .limclock .timer{color:#fff}
 .banner.g{background:#3f7a2a1a;border:1px solid #3f7a2a;color:#2b5a1c}
@@ -1033,12 +1039,79 @@ async function load(quiet) {
     if (quiet) loadNums(NUM.range, true);   // the Reports page counts again with everything else
   } catch (e) { if (!quiet) toast(e.message, true); if (!S) render(); }
 }
+// A quest with a lightning border arrives on a lightning strike: the sky darkens, a thin crack reaches down, then one huge bolt hits the
+// portrait and the quest burns in from there. One bright flash only (never a strobe), and with reduced motion a still sky and no flash.
+const sNow = () => performance.now();
+function thunder() {
+  if (!sound) return;
+  try {
+    const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()); if (A.state !== 'running') return;   // no click on the page yet: the browser keeps it quiet
+    const n = A.sampleRate * 4, buf = A.createBuffer(1, n, A.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const t = A.currentTime, out = A.createDynamicsCompressor(), vol = A.createGain(); vol.gain.value = .55; out.connect(vol).connect(A.destination);
+    const noise = (type, f0, f1, at, peak, len, soft = 0) => { const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = buf; f.type = type; f.frequency.setValueAtTime(f0, t + at); f.frequency.exponentialRampToValueAtTime(f1, t + at + len);
+      g.gain.setValueAtTime(.0001, t + at); g.gain.exponentialRampToValueAtTime(peak, t + at + .008 + len * soft); if (soft) g.gain.linearRampToValueAtTime(peak * .5, t + at + len * .6); g.gain.exponentialRampToValueAtTime(soft ? .004 : .0001, t + at + len); s.connect(f).connect(g).connect(out); s.start(t + at, Math.random()); s.stop(t + at + len); };
+    noise('highpass', 1400, 500, 0, .8, .3); noise('bandpass', 2400, 700, .07, .5, .22); noise('bandpass', 1700, 500, .16, .4, .28);   // the crack
+    noise('lowpass', 500, 110, 0, 2.6, 1.6, .02); noise('lowpass', 240, 90, .5, 3, 1.5, .25); noise('lowpass', 200, 70, 1.3, 2.4, 2.2, .3);   // the roll
+    const o = A.createOscillator(), g = A.createGain(); o.frequency.setValueAtTime(78, t); o.frequency.exponentialRampToValueAtTime(30, t + 1.1); g.gain.setValueAtTime(.8, t); g.gain.exponentialRampToValueAtTime(.0001, t + 1.2); o.connect(g).connect(out); o.start(t); o.stop(t + 1.2);
+  } catch (e) {}
+}
+function stormStrike(o) {
+  const HIT = 1100, c = document.createElement('canvas'), x = c.getContext('2d'), rnd = Math.random, TAU = Math.PI * 2, mark = o.querySelector('.bdprev .por');
+  c.className = 'skybolt'; c.setAttribute('aria-hidden', 'true'); o.classList.add('strike'); o.prepend(c); o.tabIndex = -1; o.focus({ preventScroll: true }); o.scrollTop = 0;
+  let W, H, K, at, bolts, sparks = [], t0 = sNow(), last = 0, hit = false, far = null, farNext = 0;
+  // clouds: soft noise worked out once, small, and stretched over the sky. One dark copy, one lit from inside.
+  const cw = 256, ch = 144, field = new Float32Array(cw * ch);
+  for (let oct = 0, sz = 72, amp = .5; oct < 5; oct++, sz /= 2, amp /= 2) { const gw = Math.ceil(cw / sz) + 2, g = Float32Array.from({ length: gw * (Math.ceil(ch / sz * 1.8) + 2) }, rnd), sm = v => v * v * (3 - 2 * v);
+    for (let y = 0; y < ch; y++) for (let i = 0; i < cw; i++) { const fx = i / sz, fy = y * 1.8 / sz, gx = fx | 0, gy = fy | 0, u = sm(fx - gx), v = sm(fy - gy), p = gy * gw + gx; field[y * cw + i] += amp * ((g[p] * (1 - u) + g[p + 1] * u) * (1 - v) + (g[p + gw] * (1 - u) + g[p + gw + 1] * u) * v); } }
+  const sky = (lo, hi, pow) => { const k = document.createElement('canvas'); k.width = cw; k.height = ch; const q = k.getContext('2d'), im = q.createImageData(cw, ch);
+    for (let i = 0; i < cw * ch; i++) { const v = Math.pow(Math.min(1, Math.max(0, (field[i] - .3) * 2.3)), pow) * (1 - .55 * (i / cw / ch)); for (let j = 0; j < 3; j++) im.data[i * 4 + j] = lo[j] + (hi[j] - lo[j]) * v; im.data[i * 4 + 3] = 255; } q.putImageData(im, 0, 0); return k; };
+  const dark = sky([2, 4, 11], [38, 52, 86], 1.2), lit = sky([8, 22, 66], [176, 212, 255], 1.5);
+  // a bolt: a jagged path split again and again, with forks that split too. Drawn once to its own canvas.
+  const jag = (a, b, rough) => { let p = [a, b], d = Math.hypot(b[0] - a[0], b[1] - a[1]) * rough; while (Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) > 11 * K) { const n = [p[0]]; for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay) || 1, o = (rnd() - .5) * d; n.push([(ax + bx) / 2 - (by - ay) / l * o, (ay + by) / 2 + (bx - ax) / l * o], p[i]); } p = n; d *= .53; } return p; };
+  const bolt = (a, b, w, forks, arms = []) => { const k = document.createElement('canvas'); k.width = W; k.height = H; const q = k.getContext('2d'), paths = [[jag(a, b, .2), w]], dir = Math.atan2(b[1] - a[1], b[0] - a[0]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const fork = (p, wd, from, n, l) => { for (let i = 0; i < n; i++) { const f = .08 + rnd() * .78, s = p[Math.floor(f * (p.length - 1))], g = dir + (rnd() < .5 ? -1 : 1) * (.35 + rnd() * .75), r = l * (.35 + rnd() * .65) * (1 - f * .55), np = jag(s, [s[0] + Math.cos(g) * r, s[1] + Math.sin(g) * r], .24); paths.push([np, wd]); if (from) fork(np, wd * .55, from - 1, 2, r * .6); } };
+    fork(paths[0][0], w * .42, 1, forks, len * .5);
+    for (const [f, to, wd] of arms) { const m = paths[0][0], np = jag(m[Math.floor(f * (m.length - 1))], to, .2); paths.push([np, w * wd]); fork(np, w * wd * .5, 1, 5, H * .3); }   // great arms that reach across the whole screen
+    q.globalCompositeOperation = 'lighter'; q.lineCap = q.lineJoin = 'round';
+    for (const [lw, col, al, blur] of [[15, '#0a45ff', .13, 0], [7.5, '#2a86ff', .28, 0], [3.4, '#7cc8ff', .75, 26], [1.5, '#ffffff', 1, 8]]) for (const [p, wd] of paths) { q.lineWidth = Math.max(.7, lw * wd * K); q.strokeStyle = col; q.globalAlpha = al; q.shadowBlur = wd > w * .3 ? blur * K : 0; q.shadowColor = '#3c98ff'; q.beginPath(); p.forEach(([px, py], i) => i ? q.lineTo(px, py) : q.moveTo(px, py)); q.stroke(); }
+    return k; };
+  const size = () => { W = c.width = innerWidth; H = c.height = innerHeight; K = Math.min(1.5, Math.max(.6, H / 900)); const r = mark.getBoundingClientRect(); at = [r.left + r.width / 2, r.top + r.height * .12];
+    const top = [at[0] + (rnd() - .5) * Math.min(W * .4, 420), -30]; const y = v => H * (v + rnd() * .14), arms = [[.16, [W * (.02 + rnd() * .12), y(.72)], .5], [.3, [W * (.86 + rnd() * .12), y(.8)], .55], [.55, [W * (.24 + rnd() * .08), y(.9)], .38], [.7, [W * (.7 + rnd() * .08), y(.92)], .36]];
+    bolts = { a: bolt(top, at, 6, 10, arms), b: bolt([top[0] + 30 * K, -30], at, 4, 8, [[.25, [W * (.1 + rnd() * .1), y(.45)], .45], [.4, [W * (.8 + rnd() * .1), y(.5)], .45]]), l: bolt([W * .12, -30], [W * (.04 + rnd() * .1), H * .8], 1.5, 6), r: bolt([W * .86, -30], [W * (.88 + rnd() * .1), H * .72], 1.7, 6) }; };
+  const show = () => { if (hit) return; hit = true; c.style.pointerEvents = 'none'; o.classList.add('hit'); if (!RM) thunder(); setTimeout(() => { if (o.isConnected && (document.activeElement === o || document.activeElement === document.body)) o.querySelector('button')?.focus({ preventScroll: true }); }, RM ? 0 : 900);
+    if (!RM) for (let i = 0; i < 130; i++) { const a = rnd() * TAU, v = (.15 + Math.pow(rnd(), 2) * 1.15) * K; sparks.push({ x: at[0], y: at[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v - .18 * K, age: 0, life: 420 + rnd() * 1100, w: (1 + rnd() * 2.2) * K }); } };
+  const glow = (r, al, col) => { const g = x.createRadialGradient(at[0], at[1], 0, at[0], at[1], r); g.addColorStop(0, `rgba(${col},${al})`); g.addColorStop(.35, `rgba(${col},${al * .35})`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(at[0] - r, at[1] - r, r * 2, r * 2); };
+  const put = (k, al) => { if (al > .01) { x.globalAlpha = Math.min(1, al); x.drawImage(k, 0, 0); } }, fade = (s, len) => s < 0 ? 0 : Math.exp(-s / len);
+  const draw = (t, dt) => {
+    const s = t - HIT, drift = Math.min(.24, t * .0000045); let light = s < 0 ? .1 + .09 * Math.sin(t * .011) * Math.sin(t * .0043) + .1 * Math.max(0, t / HIT) : .9 * fade(s, 460) + .3 * fade(s - 520, 260) + .26 * fade(s - 980, 260) + .07;
+    if (far && t > far.at) { const f = t - far.at; light += .22 * Math.min(1, f / 90) * fade(f - 90, 420); }
+    x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(dark, -W * drift, 0, W * 1.25, H); x.globalAlpha = Math.min(1, light); x.drawImage(lit, -W * drift, 0, W * 1.25, H); x.globalCompositeOperation = 'lighter';
+    if (s < 0) { const y = Math.max(0, t - 240) / (HIT - 240), reach = Math.floor(y * 9 + y * y * 3) / 12 * at[1]; for (let i = 0; i < 8; i++) { const h = reach - i * 16 * K; if (h < 1) break; x.save(); x.beginPath(); x.rect(0, 0, W, h); x.clip(); put(bolts.b, .035 + .015 * (Math.floor(t / 70) % 2)); x.restore(); } }   // the crack reaching down, in steps
+    else {
+      put(bolts.l, .55 * fade(s - 520, 190)); put(bolts.r, .55 * fade(s - 980, 190));
+      put(bolts.a, s < 170 ? 1 : fade(s - 170, 210)); put(bolts.b, .9 * fade(s - 150, 260)); x.globalAlpha = 1; glow(420 * K, .95 * fade(s, 300), '120,190,255'); glow(150 * K, fade(s, 200), '255,255,255');
+      for (const [v, w] of [[1.15, 9], [.7, 4]]) { const al = .8 * fade(s, 190); if (al > .02) { x.globalAlpha = al; x.strokeStyle = '#8fd0ff'; x.lineWidth = w * K; x.beginPath(); x.ellipse(at[0], at[1], 50 * K + s * v * K, (50 * K + s * v * K) * .62, 0, 0, TAU); x.stroke(); } }
+      if (far && t > far.at) { x.save(); if (far.flip) { x.translate(W, 0); x.scale(-1, 1); } put(bolts[far.k], .34 * fade(t - far.at, 170)); x.restore(); if (t - far.at > 1500) far = null; }
+      else if (!far && s > 2400) { if (!farNext) farNext = t + 1500; if (t > farNext) { far = { at: t, k: rnd() < .5 ? 'l' : 'r', flip: rnd() < .5 }; farNext = t + 4200 + rnd() * 4000; } }
+      const dim = Math.min(1, Math.max(0, (s - 250) / 700)); if (dim) { x.globalCompositeOperation = 'source-over'; x.globalAlpha = dim; const g = x.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * .6); g.addColorStop(0, 'rgba(2,5,14,.8)'); g.addColorStop(.5, 'rgba(2,5,14,.62)'); g.addColorStop(1, 'rgba(2,5,14,.2)'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; }
+      for (const p of sparks) { p.age += dt; p.vy += .0011 * K * dt; p.vx *= Math.pow(.9985, dt); p.x += p.vx * dt; p.y += p.vy * dt; const al = 1 - p.age / p.life; if (al <= 0) continue; x.lineCap = 'round'; for (const [w, col, m] of [[3, '#2a86ff', .35], [1, '#e8f6ff', 1]]) { x.globalAlpha = al * m; x.strokeStyle = col; x.lineWidth = p.w * w; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(p.x - p.vx * 26, p.y - p.vy * 26); x.stroke(); } }
+      sparks = sparks.filter(p => p.age < p.life);
+      const f = .82 * fade(s, 120); if (f > .01) { x.globalCompositeOperation = 'source-over'; x.globalAlpha = f; x.fillStyle = '#dcefff'; x.fillRect(0, 0, W, H); }
+    }
+    x.globalAlpha = 1;
+  };
+  const still = () => { size(); draw(HIT + 1e6, 0); x.globalAlpha = .28; x.globalCompositeOperation = 'lighter'; x.drawImage(bolts.r, 0, 0); };
+  const tick = () => { if (!c.isConnected) { removeEventListener('resize', re); return; } requestAnimationFrame(tick); const t = sNow() - t0, dt = Math.min(50, t - last); if (document.hidden || (t > HIT + 2600 && dt < 32)) return; last = t; if (t >= HIT) show(); draw(t, dt); };
+  const re = () => RM ? still() : size(); addEventListener('resize', re);
+  c.addEventListener('click', () => { if (!hit) t0 = sNow() - HIT; });   // can't wait? a click brings the strike down now
+  if (RM) { still(); show(); } else { size(); tick(); }
+}
 // a limited quest pops up once for everyone in it (and its Guildmaster), with a look at the border it gives
 function limAlert() {
   if (!S?.me || ovOpen || location.hash === '#raid') return;
-  const key = q => 'mmq-lim-' + S.me.id + '-' + q.id + '-' + q.ends_at;
+  const key = q => 'mmq-lim-' + S.me.id + '-' + q.id + '-' + q.ends_at + (BORDERS[q.reward_border]?.storm ? '-strike' : '');
   const q = S.quests.find(q => limOpen(q) && (inGroup(q) || (isMaster() && myJob(q.guild_id))) && !ls.get(key(q), false));
-  if (!q) return;
+  if (!q || (BORDERS[q.reward_border]?.storm && document.hidden)) return;   // a strike waits until they're looking
   ls.set(key(q), true);
   const me = meP(), bd = BORDERS[q.reward_border];
   overlay(`<span class="limtag">Limited quest</span><h2>${esc(q.title)}</h2><p class="what">Everyone in it, together</p>
@@ -1049,7 +1122,8 @@ function limAlert() {
     ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
     ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}</div>
     <p class="limclock">Ends ${esc(endsText(q))} · ${limTimer(q)}</p>
-    <button class="btn" data-close style="margin-top:18px">See the quest</button>`, () => { selQ = q.id; if (location.hash !== '#quests') location.hash = '#quests'; else render(); }, true);
+    <button class="btn" data-close style="margin-top:18px">See the quest</button>`, () => { selQ = q.id; if (location.hash !== '#quests') location.hash = '#quests'; else render(); }, !bd?.storm);
+  if (bd?.storm) stormStrike(document.querySelector('.ov.celeb:last-of-type'));
 }
 function celebrate(prev) {
   if (!S || !S.me) return;
