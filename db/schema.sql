@@ -502,6 +502,11 @@ create table if not exists quest.rescue_tries (
 );
 create index if not exists rescue_tries_rescue on quest.rescue_tries(rescue_id);
 alter table quest.rescue_tries drop constraint if exists rescue_tries_kind_check;
-alter table quest.rescue_tries add constraint rescue_tries_kind_check check (kind in ('tried', 'expired', 'freed', 'rejected'));
+alter table quest.rescue_tries add constraint rescue_tries_kind_check check (kind in ('tried', 'expired', 'freed', 'rejected', 'closed'));
 -- a Guildmaster the owner lets send out orders of their own
 alter table quest.players add column if not exists posts_orders boolean not null default false;
+-- the town a posted lead is in, so people can tell the orders apart. Only the town, never the street address
+alter table quest.rescues add column if not exists town text not null default '';
+-- closed = someone reached the customer, who can't do another day for now. It's off the board and pays nobody; the owner can put it back up
+alter table quest.rescues drop constraint if exists rescues_status_check;
+alter table quest.rescues add constraint rescues_status_check check (status in ('open', 'claimed', 'submitted', 'done', 'removed', 'closed'));

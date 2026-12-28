@@ -179,7 +179,7 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .urgbox .foot{display:flex;gap:4px 14px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:12px}
 @container(max-width:620px){.kscroll{--u:calc(100cqw/15.4)}.kin{width:calc(13.9*var(--u))}}
 .ucards{display:grid;gap:14px}.ucard{text-align:left;color:var(--ink);background:#fff8e6a8;border:1px solid #a77a20;border-left:7px solid #9c0c1a;border-radius:8px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;overflow-wrap:anywhere}
-.ucard>div:first-child{flex:1 1 300px}.ucard h3{font-size:23px;color:#4a2a0f}.ucard p{margin:6px 0 0}.ucard .umeta{color:var(--soft);font-weight:600}.ucard .udue{color:#96190c;font-weight:700}.ucard .timer{color:#96190c}.ucard a{color:#7b2c10;font-weight:600}.ucard h3 a{font-weight:inherit}.ucard ul{margin:8px 0 0;padding-left:20px;color:#5b4128}
+.ucard>div:first-child{flex:1 1 300px}.ucard h3{font-size:23px;color:#4a2a0f}.ucard p{margin:6px 0 0}.ucard .umeta{color:var(--soft);font-weight:600}.ucard .udue{color:#96190c;font-weight:700}.ucard .timer{color:#96190c}.ucard a{color:#7b2c10;font-weight:600}.ucard h3 a{font-weight:inherit}.kpage>.ucards .ucard{background:#f1e4c3}.umark{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:18px 0 0;padding-top:16px;border-top:1px solid #8a5a2a55}.umark p{margin:0;flex:1 1 260px;max-width:46ch}.umark .btn{cursor:grab}.kin>.ufill{color:#1f5a22}.ucard ul{margin:8px 0 0;padding-left:20px;color:#5b4128}
 .ucard .uacts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .usec{font-size:24px;color:var(--gold2);margin:28px 0 12px}.ualert{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 20px;padding:12px 18px;border:1px solid #c93423;border-radius:8px;background:#3a120c;color:#ffe3dc}.ualert span{flex:1 1 280px}
 input[type=datetime-local]{width:100%;font-size:16px;padding:10px 12px;border-radius:6px;border:2px solid #6b4a2b;background:#fff8e6;color:var(--ink);min-height:44px;color-scheme:light}.dark-in input[type=datetime-local]{background:#140c06;color:var(--parch);border-color:#806240;color-scheme:dark}
@@ -1055,7 +1055,7 @@ function notify() {
     const fresh = S.events.filter(e => +e.id > last).sort((a, b) => a.id - b.id);
     const subs = fresh.filter(e => e.kind === 'b_submit' && e.player_id !== S.me.id && (byGm(e) ? isAdmin() : myJob(e.guild_id)));   // one pop-up for all of them
     for (const e of fresh) {
-      if (e.kind === 'u_submit' ? isOwner() : U_SAY[e.kind] && e.player_id === S.me.id) { alertNote(U_SAY[e.kind], e.kind === 'u_submit' ? e.text + '.' : 'It doesn’t have a new appointment yet, so it’s back on the board for everyone.', null, 'orders'); continue; }
+      if (['u_submit', 'u_close'].includes(e.kind) ? isOwner() : U_SAY[e.kind] && e.player_id === S.me.id) { alertNote(U_SAY[e.kind], e.kind !== 'u_reject' ? e.text + '.' : 'It doesn’t have a new appointment yet, so it’s back on the board for everyone.', null, 'orders'); continue; }
       if (e.kind === 'takeback' && e.player_id === S.me.id) { alertNote('Rewards taken back', e.text + '.', S.quests.find(x => x.id === e.quest_id)); continue; }
       const q = S.quests.find(x => x.id === e.quest_id);
       if (isMaster()) {
@@ -1232,7 +1232,7 @@ const guildPick = () => isAdmin() && S.guilds.length > 1 ? `<div class="gsel"><l
 // until each person closes it. Nobody claims it: it stays up for everyone until the first person sets the appointment.
 const UWHO = { all: 'Everyone', sets: 'The setters', confirms: 'The confirmers' }, TITLE = document.title;
 const uAll = s => (S?.rescues || []).filter(r => r.status === s);
-const uName = r => r.lead ? 'Lead ' + r.lead : 'A lead', uKey = r => r.id + '@' + r.up_at, uLeft = t => Date.parse(t) - nowS();
+const uName = r => (r.lead ? 'Lead ' + r.lead : 'A lead') + (r.town ? ' · ' + r.town : ''), uKey = r => r.id + '@' + r.up_at, uLeft = t => Date.parse(t) - nowS();
 const uTimer = t => uLeft(t) > 0 ? `<span class="timer" data-until="${esc(t)}">${dur(uLeft(t))}</span>` : '<span class="timer low">overdue</span>';
 const uWhen = t => new Date(t).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const uShut = () => ls.get('mmq-urg-' + S.me.id, []), uRung = new Set();
@@ -1285,18 +1285,20 @@ function urgAlert() {
 function uLater() { uClose(uNew().map(uKey)); urgAlert(); }
 // the number opens the lead
 const uLead = r => r.link_url ? `<a href="${esc(r.link_url)}" target="_blank" rel="noopener noreferrer">${esc(uName(r))}</a>` : esc(uName(r));
-const U_TRY = { expired: 'ran out of time', freed: 'was taken off it', rejected: 'had it sent back' };
+const U_TRY = { expired: 'ran out of time', freed: 'was taken off it', rejected: 'had it sent back', closed: 'couldn’t get a new day' };
 function uCard(r, pop) {
   const mine = r.claimed_by === S.me.id, log = (r.log || []).slice(-4), own = isOwner();
   const acts = r.status === 'open' ? (!r.can ? (own ? '' : `<b>For ${UWHO[r.who].toLowerCase()}</b>`) : pop ? `<a class="btn red" href="${esc(r.link_url)}" target="_blank" rel="noopener noreferrer" data-ugo>Answer the King</a>`
-      : `<button class="btn" type="button" data-udone="${r.id}">Appointment set</button><button class="btn dark" type="button" data-uback="${r.id}">Couldn’t reach them</button>`)
+      : `<button class="btn" type="button" data-udone="${r.id}">Appointment set</button><button class="btn dark" type="button" data-uback="${r.id}">Couldn’t reach them</button><button class="btn dark" type="button" data-uclose="${r.id}">Can’t reschedule</button>`)
+    : r.status === 'closed' ? (own ? `<button class="btn" type="button" data-ureopen="${r.id}">Put it back up</button>` : '')
     : own ? `<button class="btn" type="button" data-uok="${r.id}">Pay ${pay(r.xp, r.gold)}</button><button class="btn sm dark" type="button" data-uno="${r.id}">Send back</button>` : '';
   return `<article class="ucard"><div><h3>${uLead(r)}</h3><p class="umeta">Pays ${pay(r.xp, r.gold)}${own && r.who !== 'all' ? ` · For ${UWHO[r.who].toLowerCase()}` : ''} · Posted ${rel(r.created_at)}${r.mine && !own ? ' by you' : r.from ? ' by ' + esc(r.from) : ''}</p>
-    ${r.due_at && r.status !== 'submitted' ? `<p class="udue">Needed by ${uWhen(r.due_at)} · ${uTimer(r.due_at)}</p>` : ''}${r.note ? `<p>${esc(r.note).replace(/\n/g, '<br>')}</p>` : ''}
+    ${r.due_at && r.status === 'open' ? `<p class="udue">Needed by ${uWhen(r.due_at)} · ${uTimer(r.due_at)}</p>` : ''}${r.note ? `<p>${esc(r.note).replace(/\n/g, '<br>')}</p>` : ''}
     ${r.status === 'submitted' ? `<p><b>${mine ? 'You' : esc(r.claimed_name)}</b> turned it in ${rel(r.submitted_at)}${r.new_at ? `. New appointment: <b>${uWhen(r.new_at)}</b>` : ''}</p>${r.proof ? `<p>${esc(r.proof).replace(/\n/g, '<br>')}</p>` : ''}${mine ? '<p>You’re paid once it’s approved.</p>' : ''}` : ''}
+    ${r.status === 'closed' ? `<p><b>${mine ? 'You' : esc(r.claimed_name || 'Someone')}</b> took it off the board ${rel(r.submitted_at)}. Nobody was paid.</p>` : ''}
     ${log.length ? `<ul>${log.map(t => `<li>${esc(t.name)} ${U_TRY[t.kind] || 'tried'} ${rel(t.at)}${t.note ? `: ${esc(t.note)}` : ''}</li>`).join('')}</ul>` : ''}
     ${r.link_url && !pop ? `<p><a href="${esc(r.link_url)}" target="_blank" rel="noopener noreferrer">Open the lead</a></p>` : ''}</div>
-    <div class="uacts">${acts}${own || (r.mine && r.status === 'open' && !pop) ? `<button class="link" type="button" data-udel="${r.id}">Take it down</button>` : ''}</div></article>`;
+    <div class="uacts">${acts}${(own && r.status !== 'closed') || (r.mine && r.status === 'open' && !pop) ? `<button class="link" type="button" data-udel="${r.id}">Take it down</button>` : ''}</div></article>`;
 }
 // for the owner: who it pops up for, and where to change that
 function uGets() {
@@ -1304,24 +1306,37 @@ function uGets() {
   return `<p class="payline" style="margin:14px 0 0">It pops up for: ${gs.map(({ g, ps }) => `<b>${esc(g.name)}</b> (${ps.map(p => esc(p.name)).join(', ') || 'nobody'}) <button class="link" type="button" data-ugets="${g.id}" aria-label="Change who gets it in ${esc(g.name)}">Change</button>`).join(' · ')}</p>
     <p class="payline" style="margin:6px 0 0">Guildmasters who can send orders too: ${S.players.filter(p => p.active && p.role === 'gm').map(p => `<b>${esc(p.name)}</b> (${p.orders ? 'yes' : 'no'}) <button class="link" type="button" data-uposter="${p.id}" data-on="${p.orders ? '' : 1}" aria-label="${p.orders ? 'Stop' : 'Let'} ${esc(p.name)} ${p.orders ? 'sending' : 'send'} orders">${p.orders ? 'Turn off' : 'Turn on'}</button>`).join(' · ') || 'nobody'}</p>`;
 }
+// "Send to the King", a bookmark for the owner. Clicked on an open lead in LeadPerfection, it opens this page with the link, the number and the town in the form.
+// It reads those off the page on the screen, nothing else, and sends nothing: they come over in the address after #orders, which never leaves the browser.
+const U_MARK = 'javascript:' + encodeURIComponent(`(()=>{const h=location.hostname,n=new URLSearchParams(location.search.toLowerCase()).get('custid');if(!/^[a-z0-9-]+\\.leadperfection\\.com$/.test(h)||!/^\\d+$/.test(n||'')){alert('Open a lead in LeadPerfection first, then click this.');return}const c=document.getElementById('city1'),w=open('${location.origin + location.pathname}#orders&at='+h+'&lead='+n+'&town='+encodeURIComponent((c?c.textContent:'').trim()),'mmq-orders');if(w)w.focus()})()`);
+let uFill = null;
+function uTake() {   // what the bookmark brought, taken out of the address right away
+  const m = location.hash.match(/^#orders&(.+)$/); if (!m) { if (location.hash !== '#orders') uFill = null; return; }
+  const q = new URLSearchParams(m[1]), at = q.get('at') || '', lead = q.get('lead') || '';
+  history.replaceState(null, '', location.pathname + location.search + '#orders');
+  uFill = /^[a-z0-9-]+\.leadperfection\.com$/.test(at) && /^\d{1,12}$/.test(lead) ? { lead, link: `https://${at}/leaddetail.html?custid=${lead}`, town: (q.get('town') || '').trim().slice(0, 60) } : null;
+}
 function uForm() {
-  return `<form class="form" id="urgform"><label class="field wide"><span>Link to the lead</span><input type="url" name="link_url" id="ur-link" maxlength="1000" placeholder="https://" required autocomplete="off"></label>
+  const f = isOwner() && uFill || {};
+  return `${f.lead ? `<p class="say ufill">${f.town ? `Lead ${f.lead} in ${esc(f.town)} is filled in.` : `Lead ${f.lead} is filled in, but its page didn’t show a town. You can type one.`}</p>` : ''}<form class="form" id="urgform"><label class="field wide"><span>Link to the lead</span><input type="url" name="link_url" id="ur-link" maxlength="1000" placeholder="https://" required autocomplete="off" value="${esc(f.link || '')}"></label>
       <label class="field wide"><span>What happened <small>(optional)</small></span><textarea name="note" id="ur-note" maxlength="1000"></textarea></label>
       <label class="field"><span>Who can answer</span><select name="who" id="ur-who">${Object.entries(UWHO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <label class="field"><span>Needed by <small>(optional)</small></span><input type="datetime-local" name="due_at" id="ur-due"></label>
-      <label class="field"><span>Prospect number <small>(optional)</small></span><input type="text" name="lead" id="ur-lead" maxlength="40" autocomplete="off" placeholder="Read from the link"></label>
+      <label class="field"><span>Prospect number <small>(optional)</small></span><input type="text" name="lead" id="ur-lead" maxlength="40" autocomplete="off" placeholder="Read from the link" value="${esc(f.lead || '')}"></label>
+      ${isOwner() ? `<label class="field"><span>Town <small>(optional)</small></span><input type="text" name="town" id="ur-town" maxlength="60" autocomplete="off" value="${esc(f.town || '')}"></label>` : ''}
       <div class="wide" style="text-align:center"><button class="btn red" type="submit">Send the order</button></div></form>`;
 }
 function viewOrders() {
-  const own = isOwner(), posts = !!S.me.orders, open = uAll('open'), wait = uAll('submitted'), done = uAll('done').sort((a, b) => Date.parse(b.reviewed_at) - Date.parse(a.reviewed_at));
+  const own = isOwner(), posts = !!S.me.orders, open = uAll('open'), wait = uAll('submitted'), off = uAll('closed').sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at)), done = uAll('done').sort((a, b) => Date.parse(b.reviewed_at) - Date.parse(a.reviewed_at));
   const sec = (h, rs) => rs.length ? `<h2 class="usec">${h}</h2><div class="ucards">${rs.map(r => uCard(r)).join('')}</div>` : '';
   return `<h1 class="vh">Orders From the King</h1>
     ${uAsk() && !own ? '<div class="ualert"><span>Turn on desktop alerts so you hear the King’s orders while you’re in another window.</span><button class="btn sm" type="button" data-ubell>Turn on alerts</button></div>' : ''}
     <div class="kpage">${kScroll(`<p class="say">${own ? 'Post a lead that needs a new appointment right away. It pops up on the screen of everyone listed below, and stays up until someone sets the new appointment.' : 'These customers need a new appointment right away. They’re open to everyone, and the first to set the new appointment gets 200 XP and 100 gold once it’s approved.'}</p>
     ${own ? sec('Waiting for your approval', wait) : ''}
-    ${own ? uForm() : ''}
+    ${own ? uForm() + `<div class="umark"><a class="btn sm" href="${esc(U_MARK)}" data-umark>Send to the King</a><p>Drag this button up to your bookmarks bar once. Then click it on any open lead, and the link, number and town fill in here.</p></div>` : ''}
     ${sec(own ? 'On the board' : 'Open to everyone', open) || (own ? '' : '<p class="none">The King has no orders right now.</p><p class="say">When he does, they pop up on your screen.</p>')}${own ? '' : sec('Waiting for the King’s approval', wait)}${posts && !own ? '<h2 class="usec">Send out an order</h2><p class="say">It pops up for everyone who gets the King’s orders. You can answer it too, and the King approves it.</p>' + uForm() : ''}`)}
     ${own ? uGets() : ''}
+    ${off.length ? `<h2 class="usec">Taken off, no new appointment</h2><div class="ucards">${off.map(r => uCard(r)).join('')}</div>` : ''}
     ${done.length ? `<h2 class="usec">Carried out in the last 7 days</h2><div class="scroll"><table class="tbl"><thead><tr><th>Lead</th><th>Carried out by</th><th>When</th>${own ? '<th>New appointment</th>' : ''}</tr></thead><tbody>${done.map(r => `<tr><td>${uLead(r)}</td><td><b>${esc(r.claimed_name || 'unknown')}</b> <small style="color:#bfa77c">${esc(r.claimed_guild || '')}</small></td><td>${rel(r.reviewed_at)}</td>${own ? `<td>${r.new_at ? uWhen(r.new_at) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}</div>`;
 }
 // the pay, once the owner approves it
@@ -1332,7 +1347,7 @@ function urgPaid() {
   const say = won.find(r => r.feedback);
   overlay(`<h2>The King is pleased!</h2><p class="what">${esc(won.map(uName).join(', '))}</p>${gains(won.reduce((a, r) => a + r.xp, 0), won.reduce((a, r) => a + r.gold, 0))}${say ? `<p style="color:#e0cca0;font-style:italic">“${esc(say.feedback)}”</p>` : ''}<button class="btn" data-close>Claim rewards</button>`, null, true);
 }
-const U_SAY = { u_submit: 'Your order was carried out', u_reject: 'The King sent it back' };
+const U_SAY = { u_submit: 'Your order was carried out', u_reject: 'The King sent it back', u_close: 'An order came off the board' };
 async function urgClick(t, d) {
   const go = async (path, body, ok) => { t.disabled = true; try { await api('POST', '/rescues' + path, body); if (ok) toast(ok); await load(); } catch (err) { toast(err.message, true); t.disabled = false; await load(true); } return true; };
   const by = id => S.rescues.find(r => r.id === +id), sure = (say, path, ok) => { if (d.armed) return go(path, {}, ok); d.armed = 1; const was = t.textContent; t.textContent = say; setTimeout(() => { if (t.isConnected) { delete d.armed; t.textContent = was; } }, 3500); return true; };
@@ -1345,20 +1360,24 @@ async function urgClick(t, d) {
   if (d.udel) return sure('Click again to take it down', `/${d.udel}/remove`, 'Taken down');
   if (d.uok) { const r = by(d.uok); chime(true); return go(`/${d.uok}/review`, { approve: true }, `Paid ${r?.claimed_name || 'the hero'} ${pay(r.xp, r.gold)}`); }
   if (d.uno) { const r = by(d.uno);
-    modal(`<h2 style="font-size:28px;color:#4a2a0f">Send ${esc(uName(r).toLowerCase())} back?</h2><p>${esc(r.claimed_name)} isn’t paid, and the order goes back up for everyone.</p><label class="field"><span>What’s wrong <small>(optional)</small></span><textarea name="note" id="un-note" maxlength="1000"></textarea></label>
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">Send ${esc(uName(r).replace(/^[AL]/, m => m.toLowerCase()))} back?</h2><p>${esc(r.claimed_name)} isn’t paid, and the order goes back up for everyone.</p><label class="field"><span>What’s wrong <small>(optional)</small></span><textarea name="note" id="un-note" maxlength="1000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn red" type="submit">Send it back</button></div>`, async fd => { await api('POST', `/rescues/${r.id}/review`, { approve: false, note: fd.get('note') }); toast('Sent back'); }); return true; }
   if (d.udone) { const r = by(d.udone);
     modal(`<h2 style="font-size:28px;color:#4a2a0f">${esc(uName(r))} has a new appointment</h2><p>You get ${pay(r.xp, r.gold)} once it’s approved.</p><label class="field"><span>New appointment</span><input type="datetime-local" name="new_at" id="ud-at" required></label>
       <label class="field"><span>Anything else to know <small>(optional)</small></span><textarea name="note" id="ud-note" maxlength="1000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Not yet</button><button class="btn" type="submit">Turn it in</button></div>`,
       async fd => { await api('POST', `/rescues/${r.id}/submit`, { new_at: new Date(fd.get('new_at')).toISOString(), note: fd.get('note') }); chime(); toast('Turned in. You’re paid once it’s approved.'); }); return true; }
+  if (d.ureopen) return go(`/${d.ureopen}/reopen`, {}, 'It’s back up, and popping up on their screens');
+  if (d.uclose) { const r = by(d.uclose);
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">Take ${esc(uName(r).replace(/^[AL]/, m => m.toLowerCase()))} off the board?</h2><p>Only if you talked to the customer and they can’t do another day right now. It comes off the board for everyone, and it doesn’t pay.</p><label class="field"><span>What the customer said</span><textarea name="note" id="uc-note" maxlength="1000" required></textarea></label>
+      <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn red" type="submit">Take it off</button></div>`, async fd => { await api('POST', `/rescues/${r.id}/close`, { note: fd.get('note') }); toast('It’s off the board'); }); return true; }
   if (d.uback) { const r = by(d.uback);
     modal(`<h2 style="font-size:28px;color:#4a2a0f">Couldn’t reach them?</h2><p>${esc(uName(r))} stays up for everyone, and they’ll see what you tried.</p><label class="field"><span>What you tried</span><textarea name="note" id="ub-note" maxlength="1000" required></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn" type="submit">Save it</button></div>`, async fd => { await api('POST', `/rescues/${r.id}/back`, { note: fd.get('note') }); toast('Saved. Everyone can see what you tried.'); }); return true; }
   return false;
 }
 async function urgPost(f, d) {
-  await api('POST', '/rescues', { ...d, due_at: d.due_at ? new Date(d.due_at).toISOString() : '' }); f.reset(); toast('Posted. It’s popping up on their screens now.'); await load(); scrollTo(0, 0);
+  await api('POST', '/rescues', { ...d, due_at: d.due_at ? new Date(d.due_at).toISOString() : '' }); uFill = null; f.reset(); toast('Posted. It’s popping up on their screens now.'); await load(); scrollTo(0, 0);
 }
 
 // ---------- the Bounty Board ----------
@@ -2681,6 +2700,7 @@ document.addEventListener('click', async e => {
   const t = e.target.closest('button,a'); if (!t) return;
   const d = t.dataset;
   if ('dismiss' in d) t.closest('.note')?.remove();
+  if ('umark' in d) { e.preventDefault(); toast('Drag it up to your bookmarks bar. If you don’t see the bar, press Ctrl+Shift+B.'); return; }
   if (d.rewrite) { const q = S.quests.find(x => x.id === +d.rewrite); if (!q) return; scGo(q.id); setG(q.guild_id); gtab = 'quests'; editQ = null; DRAFT = null;
     if (location.hash !== '#guild') location.hash = '#guild'; else { render(); scrollTo(0, 0); } setTimeout(() => document.getElementById('sc-text')?.focus({ preventScroll: true }), 60); return; }
   if ('scribe' in d) { scGo(null); render(); document.getElementById('sc-text')?.focus(); return; }
@@ -2774,14 +2794,14 @@ document.addEventListener('click', async e => {
       async fd => { await api('PUT', (isAdmin() ? '/admin' : '/master') + '/players/' + p.id, { pin: fd.get('pin') }); toast('PIN updated'); }); return; }
   if (d.active) { const p = pById(d.active); try { await api('PUT', (isAdmin() ? '/admin' : '/master') + '/players/' + p.id, { active: !p.active }); await load(); } catch (err) { toast(err.message, true); } return; }
 });
-addEventListener('hashchange', () => { picking = false; render(); scrollTo(0, 0); if (S) urgAlert(); });
+addEventListener('hashchange', () => { picking = false; uTake(); render(); scrollTo(0, 0); if (S) urgAlert(); });
 addEventListener('message', e => { if (e.origin === location.origin && e.data === 'mmq-refresh') load(true); });   // the Expedition tab banked gold
 // every 20 seconds, or once a minute in a background tab. It goes by the clock because browsers slow a hidden tab's timers down
 let asked = Date.now();
 setInterval(() => { if (TOKEN && (document.visibilityState === 'visible' || Date.now() - asked > 50000)) { asked = Date.now(); load(true); } }, 20000);
 setInterval(() => { let due = false; document.querySelectorAll('[data-until]').forEach(el => { const ms = new Date(el.dataset.until) - nowS(); el.textContent = 'plain' in el.dataset ? dur(ms).replace(' left', '') : dur(ms); el.classList.toggle('low', ms < 3600000); if (ms <= 0) due = true; }); if (due && TOKEN) load(true); }, 15000);
 document.addEventListener('visibilitychange', () => { if (TOKEN && document.visibilityState === 'visible') load(true); });
-render(); load();
+uTake(); render(); load();
 }
 </script>
 </body>
