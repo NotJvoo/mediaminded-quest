@@ -288,11 +288,16 @@ $f$;
 create or replace function quest.may_rescue(p quest.players, who text) returns boolean language sql stable as $f$
   select not quest.boss(p) and quest.can(p, 'reschedules') and (who = 'all' or who = coalesce(quest.team_of(p), ''))
 $f$;
+-- Who may send out an order: the owner, and a Guildmaster the owner picked.
+create or replace function quest.may_order(p quest.players) returns boolean language sql stable as $f$
+  select p.role = 'admin' or (p.role = 'gm' and p.posts_orders and quest.can(p, 'reschedules'))
+$f$;
 -- What someone sees: every lead that's up in their org, and a week of finished ones. Nothing if the part is switched off for them. Once someone sets the appointment it's off
 -- the board, so only they and the owner still see it while it waits for approval. The link and what was tried only go to people who can answer it and to the owner.
 create or replace function quest.rescue_list(me quest.players) returns jsonb language sql stable as $f$
   select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'lead', r.lead, 'note', r.note, 'who', r.who, 'due_at', r.due_at, 'status', r.status, 'xp', r.xp, 'gold', r.gold,
            'created_at', r.created_at, 'up_at', r.up_at, 'claimed_by', r.claimed_by, 'claimed_name', c.name, 'claimed_guild', g.name, 'submitted_at', r.submitted_at, 'reviewed_at', r.reviewed_at, 'can', a.can,
+           'mine', r.posted_by = me.id, 'from', (select o.name from quest.players o where o.id = r.posted_by and o.role <> 'admin'),
            'last_by', (select t.player_id from quest.rescue_tries t where t.rescue_id = r.id order by t.id desc limit 1),
            'tries', (select count(*) from quest.rescue_tries t where t.rescue_id = r.id and t.kind = 'tried'))
          || case when a.can or me.role = 'admin' then jsonb_build_object('link_url', r.link_url, 'log', coalesce((select jsonb_agg(jsonb_build_object('name', h.name, 'kind', t.kind, 'note', t.note, 'at', t.created_at) order by t.id)
@@ -303,12 +308,12 @@ create or replace function quest.rescue_list(me quest.players) returns jsonb lan
          cross join lateral (select quest.may_rescue(me, r.who) as can) a
    where r.org_id = quest.org_of(me.guild_id) and quest.can(me, 'reschedules') and (r.status = 'open' or (r.status = 'submitted' and (me.role = 'admin' or r.claimed_by = me.id)) or (r.status = 'done' and r.reviewed_at > now() - interval '7 days'))
 $f$;
--- Everything that happens to one. post, review and remove are the owner's; submit and back are the hero's. Nobody claims one: it's open to everyone until the first person
+-- Everything that happens to one. review is the owner's, and so are post and remove, except that a Guildmaster the owner picked can post and take down their own; submit and back are the hero's. Nobody claims one: it's open to everyone until the first person
 -- sets the new appointment (submit). back leaves a note about a try, and the order stays up.
 create or replace function quest.rescue_api(me quest.players, act text, p_id int, b jsonb) returns jsonb language plpgsql as $f$
 declare r quest.rescues; v_url text; v_who text; v_at timestamptz; v_note text := left(trim(coalesce(b->>'note', '')), 1000); v_name text;
 begin
-  if act in ('post', 'review', 'remove') and me.role <> 'admin' then raise exception '[403] Only the owner can do that'; end if;
+  if (act = 'review' and me.role <> 'admin') or (act in ('post', 'remove') and not quest.may_order(me)) then raise exception '[403] Only the owner can do that'; end if;
   if act = 'post' then
     v_url := left(trim(coalesce(b->>'link_url', '')), 1000); v_who := coalesce(nullif(b->>'who', ''), 'all');
     if v_url = '' then raise exception '[400] Add the link to the lead'; end if;
@@ -324,7 +329,7 @@ begin
       raise exception '[409] That lead is already up'; end if;
     insert into quest.rescues(org_id, link_url, lead, note, who, due_at, posted_by) values (quest.org_of(me.guild_id), v_url,
       left(coalesce(nullif(trim(coalesce(b->>'lead', '')), ''), substring(v_url from '(?i)[?&]custid=(\d+)'), ''), 40), v_note, v_who, v_at, me.id) returning * into r;
-    insert into quest.events(kind, player_id, text) values ('u_post', me.id, 'New orders from the King went up');
+    insert into quest.events(kind, player_id, text) values ('u_post', me.id, case when me.role = 'admin' then 'New orders from the King went up' else me.name || ' sent out an order' end);
     return jsonb_build_object('ok', true, 'id', r.id);
   end if;
   select * into r from quest.rescues where id = p_id and org_id = quest.org_of(me.guild_id) for update;
@@ -361,6 +366,7 @@ begin
     end if;
   elsif act = 'remove' then
     if r.status = 'done' then raise exception '[400] This one is already paid'; end if;
+    if me.role <> 'admin' and (r.posted_by is distinct from me.id or r.status <> 'open') then raise exception '[403] You can only take down your own orders, before someone turns them in'; end if;
     update quest.rescues set status = 'removed' where id = r.id;
   end if;
   return jsonb_build_object('ok', true);
@@ -428,7 +434,7 @@ with xp as (
   from quest.xp_log x left join quest.quests k on k.id = x.quest_id
   group by x.player_id)
 select jsonb_build_object(
-  'me', quest.pub(me) || jsonb_build_object('board', me.board, 'off', me.off_parts,
+  'me', quest.pub(me) || jsonb_build_object('board', me.board, 'off', me.off_parts, 'orders', quest.may_order(me),
           -- the day a recap can be shown for, and whether this hero still has to see it (not for a day before they joined)
           'recap', (select jsonb_build_object('day', d, 'due', d > coalesce(me.recap_seen, quest.board_day(me.created_at) - 1)) from quest.recap_day(me) d where d is not null),
           -- a Guildmaster's cut of what their guild earns: the percent, and what it has brought them so far
@@ -444,7 +450,7 @@ select jsonb_build_object(
               'guild_id', p.guild_id, 'border', p.border,
               'board', case when me.role <> 'player' then p.board end,
               'board_id', case when me.role <> 'player' then quest.board_of(p) end,
-              'off', case when me.role <> 'player' then p.off_parts end,
+              'off', case when me.role <> 'player' then p.off_parts end, 'orders', case when me.role = 'admin' then p.posts_orders end,
               'last_seen', case when me.role <> 'player' then p.last_seen end,
               'xp', coalesce(x.xp,0), 'gold', coalesce(x.gold,0), 'week', coalesce(x.week,0),
               'quests', coalesce(x.quests,0), 'elites', coalesce(x.elites,0),
@@ -851,6 +857,12 @@ begin
   end if;
 
   -- ---------- Orders From the King (quest.rescue_api) ----------
+  if p_method = 'PUT' and p_path = '/rescues/posters' then   -- {"player_id": ..., "on": true}
+    if me.role <> 'admin' then raise exception '[403] Only the owner can do that'; end if;
+    update quest.players set posts_orders = coalesce((b->>'on')::boolean, false) where id::text = b->>'player_id' and role = 'gm' and active and quest.org_of(guild_id) = quest.org_of(me.guild_id);
+    if not found then raise exception '[404] Pick a Guildmaster'; end if;
+    return jsonb_build_object('ok', true);
+  end if;
   m := regexp_match(p_path, '^/rescues(?:/(\d{1,9})/(claim|submit|back|review|remove))?$');
   if p_method = 'POST' and m is not null then return quest.rescue_api(me, coalesce(m[2], 'post'), m[1]::int, b); end if;
 

@@ -503,3 +503,5 @@ create table if not exists quest.rescue_tries (
 create index if not exists rescue_tries_rescue on quest.rescue_tries(rescue_id);
 alter table quest.rescue_tries drop constraint if exists rescue_tries_kind_check;
 alter table quest.rescue_tries add constraint rescue_tries_kind_check check (kind in ('tried', 'expired', 'freed', 'rejected'));
+-- a Guildmaster the owner lets send out orders of their own
+alter table quest.players add column if not exists posts_orders boolean not null default false;
