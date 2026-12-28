@@ -88,6 +88,9 @@ main.wrap{padding-block:20px 60px}
 /* quest log */
 .log{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
 .qlist{display:grid;gap:14px;position:sticky;top:96px;max-height:calc(100vh - 120px);overflow:auto;padding:4px}
+.qn{background:none;border:0;padding:4px 0;font:inherit;font-weight:700;color:inherit;text-align:left;cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px}.qn:hover{text-decoration-style:solid}.tbl .qn:hover{color:var(--gold2)}
+.answer{background:#fff8e6;border:1px solid #a77a20;border-left:5px solid #a77a20;border-radius:6px;padding:12px 16px;margin:0 0 10px;overflow-wrap:anywhere}.answer p{margin:0 0 8px}.answer p:last-child{margin:0}.answer a{color:#7b2c10}
+.ti .acts .link{color:#7b2c10}.oq{margin:14px 0 0;border:1px solid var(--line);border-radius:6px;padding:0 14px}.oq summary{cursor:pointer;font-weight:700;color:#5a3412;padding:12px 0}.oq[open]{padding-bottom:14px}.rdq{overflow-wrap:anywhere}.rdq ul{margin:0;padding-left:22px}.rdq li{margin:4px 0}.rdq pre{white-space:pre-wrap;max-height:220px;overflow:auto}
 .oldbar{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 14px;background:#2a1b10;border:1px solid #5c4027;border-radius:8px;color:#e8d6ad;font:700 15px Alegreya,serif;text-align:left;cursor:pointer}
 .oldbar:hover{border-color:var(--gold2);color:var(--gold2)}.oldbar svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2.5;transition:transform .15s}.oldbar[aria-expanded=true] svg{transform:rotate(180deg)}
 .tbl td.oldtd{padding:14px 0 8px;border-bottom:0}.qgrp .oldbar+.qi{margin-top:6px}
@@ -1535,6 +1538,23 @@ const TOUCH = matchMedia('(pointer: coarse)').matches;   // phones open claude.a
 const claudeText = q => [q.title, q.notes || q.flavor, q.objectives.length ? 'Done when:\n' + q.objectives.map(o => '- ' + o).join('\n') : '', q.link_url ? 'Example: ' + (q.link_label ? q.link_label + ' ' : '') + q.link_url : '', q.code || ''].filter(Boolean).join('\n\n');
 const claudeQ = q => encodeURIComponent(claudeText(q).slice(0, 2800));   // Claude takes only ?q= on claude://claude.ai/new, Codex takes ?prompt= on codex://threads/new; kept short so no app or browser trims it
 const claudeWeb = q => 'https://claude.ai/new?q=' + claudeQ(q);
+// what a hero wrote when they turned a quest in, and the quest as it was given. For whoever pays it out, and the hero themselves.
+const linky = t => esc(t).replace(/https?:\/\/[^\s<]+?(?=(?:&quot;|&#39;|&gt;|[.,;:!?)\]])*(?:[\s<]|$))/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`);
+const paraOf = t => t.split(/\n{2,}/).map(x => `<p>${linky(x).replace(/\n/g, '<br>')}</p>`).join('');
+const answered = q => ['submitted', 'complete', 'rejected'].includes(q.status) && !!q.submitted_at;
+const answerHtml = q => `<h3>What ${esc(pById(q.submitted_by)?.name || 'the hero')} turned in</h3><p class="meta">${new Date(q.submitted_at).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>${q.note ? `<div class="answer">${paraOf(q.note)}</div>` : '<p>They didn’t write anything.</p>'}`;
+const questText = q => `${q.flavor ? `<p class="flav">${esc(q.flavor)}</p>` : ''}<h3>Objectives</h3><ul>${q.objectives.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+  ${q.notes || q.link_url ? `<h3>Field notes</h3>${paraOf(q.notes)}${q.link_url ? `<p><a href="${esc(q.link_url)}" target="_blank" rel="noopener noreferrer">${esc(q.link_label || q.link_url)}</a></p>` : ''}` : ''}${q.code ? `<div class="code"><pre style="padding-top:12px">${esc(q.code)}</pre></div>` : ''}
+  <h3>Rewards</h3><p>${[pay(q.xp, q.gold), q.reward_title && 'Title: ' + esc(q.reward_title), esc(q.reward_item), BORDERS[q.reward_border]?.n].filter(Boolean).join(' · ') || 'None'}</p>`;
+const questName = (id, title, at) => S.quests.some(q => q.id === id) ? `<button class="qn" type="button" data-readq="${id}" ${at ? `data-at="${esc(at)}"` : ''}>${esc(title)}</button>` : esc(title);
+function readQuest(q, at) {   // at: the turn-in it was opened from. Only a quest's last answer is kept, so say so when it's from a different one
+  const old = at && (!answered(q) || Math.abs(Date.parse(at) - Date.parse(q.submitted_at)) > 1500);
+  modal(`<div class="rdq"><h2 style="font-size:28px;color:#4a2a0f">${esc(q.title)}</h2><p class="meta">Given by ${esc(q.giver)} · ${esc(qStatus(q).label)}</p>
+    ${old ? `<div class="banner y">The answer from this turn-in is gone, because the quest was turned in again or put back on the board after it.${answered(q) ? ' This is the latest one.' : ''}</div>` : ''}
+    ${answered(q) ? answerHtml(q) : old ? '' : '<p>Nobody has turned this one in yet.</p>'}${answered(q) && q.feedback ? `<h3>What the Guildmaster said back</h3><p>${esc(q.feedback).replace(/\n/g, '<br>')}</p>` : ''}
+    <h3>The original quest</h3>${questText(q)}</div>
+    <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Close</button>${q.status === 'submitted' ? `<button class="btn" type="button" data-close data-review="${q.id}">Review and pay</button>` : ''}</div>`, async () => {}, true);
+}
 function questDetail(q) {
   const s = qStatus(q), me = S.me.id, n = q.objectives.length, done = q.checked.filter(Boolean).length;
   const mine = q.claimed_by === me, adm = isMaster();
@@ -1580,6 +1600,7 @@ function questDetail(q) {
         ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
         ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}${borderItem(q)}</div>
     </div></div>
+    ${answered(q) && (adm || q.submitted_by === me) ? answerHtml(q) : ''}
     <div class="foot">${foot}</div></article>`;
 }
 
@@ -2273,7 +2294,7 @@ function viewGuild() {
     const hist = S.events.filter(e => e.guild_id === g && ['claim', 'drop', 'release', 'expired', 'extend', 'submit'].includes(e.kind));
     body = `<h2 style="font-size:22px;color:var(--gold2);margin-bottom:10px">Claimed right now</h2>
       ${claimed.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Claimed by</th><th>Claimed</th><th>Time left</th><th>Progress</th><th></th></tr></thead><tbody>${claimed.map(q => { const w = pById(q.claimed_by), dn = q.checked.filter(Boolean).length;
-        return `<tr><td><b>${esc(q.title)}</b></td><td><span class="pm">${w ? por(w, 30) : ''}${esc(w?.name || 'unknown')}</span></td><td style="white-space:nowrap">${rel(q.claimed_at)}</td>
+        return `<tr><td>${questName(q.id, q.title)}</td><td><span class="pm">${w ? por(w, 30) : ''}${esc(w?.name || 'unknown')}</span></td><td style="white-space:nowrap">${rel(q.claimed_at)}</td>
           <td>${q.status === 'submitted' ? '<span class="tag">Turned in</span>' : timer(q)}</td><td style="white-space:nowrap">${dn} / ${q.objectives.length}</td>
           <td style="white-space:nowrap">${q.status === 'submitted' ? `<button class="btn sm" type="button" data-review="${q.id}">Review</button>` : `<button class="btn sm dark" type="button" data-extend="${q.id}">Reset to ${q.claim_hours}h</button> <button class="btn sm red" type="button" data-release="${q.id}">Free it up</button>`}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="empty">Nobody has a quest claimed right now.</p>'}
       <h2 style="font-size:22px;color:var(--gold2);margin:24px 0 10px">Up for grabs (${open.length})</h2>
@@ -2282,12 +2303,12 @@ function viewGuild() {
       <div class="panel feed">${hist.length ? hist.map(e => `<div class="ev"><span class="dot ${esc(e.kind)}"></span><div>${esc(e.text)}<time datetime="${esc(e.created_at)}">${rel(e.created_at)}</time></div></div>`).join('') : '<p class="empty">No claims yet.</p>'}</div>`;
   }
   if (gtab === 'turnins') body = pend.length ? `<div class="cards">${pend.map(q => { const sub = pById(q.submitted_by);
-      return `<div class="parch ti"><h2 style="font-size:24px;color:#4a2a0f">${esc(q.title)}</h2><p class="meta" style="margin:0">Turned in by ${esc(sub?.name || 'unknown')} ${rel(q.submitted_at)} · Pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + 'g' : ''}</p>
-       ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : '<p class="empty" style="padding:0">No note left.</p>'}
-       <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-goq="${q.id}">Open quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
+      return `<div class="parch ti"><h2 style="font-size:24px;color:#4a2a0f">${questName(q.id, q.title)}</h2><p class="meta" style="margin:0">Turned in by ${esc(sub?.name || 'unknown')} ${rel(q.submitted_at)} · Pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + 'g' : ''}</p>
+       ${q.note ? `<div class="answer" style="margin:10px 0 0">${paraOf(q.note)}</div>` : '<p class="empty" style="padding:0">No note left.</p>'}
+       <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-readq="${q.id}">Read the original quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
   if (gtab === 'quests') {
     const at = q => Date.parse(q.reviewed_at || q.ends_at) || 0, old = qs.filter(isOld).sort((x, y) => at(y) - at(x)), now = qs.filter(q => !isOld(q));
-    const row = q => `<tr><td><b>${esc(q.title)}</b>${q.pending ? ` <span class="tag wait">${isOwner() ? 'Needs your approval' : 'Waiting for approval'}</span>` : ''}${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${q.pending ? 'Not posted yet' : esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
+    const row = q => `<tr><td>${questName(q.id, q.title)}${q.pending ? ` <span class="tag wait">${isOwner() ? 'Needs your approval' : 'Waiting for approval'}</span>` : ''}${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${q.pending ? 'Not posted yet' : esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
       <td style="white-space:nowrap">${q.pending && isOwner() ? `<button class="btn sm" type="button" data-okq="${q.id}">Approve</button> ` : ''}<button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button> ${rewriteBtn(q)}${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`;
     body = (!on('quests') && !adm && editQ === null ? `<p class="payline" style="margin:0 0 14px">${esc(guildOf(g)?.name || "Your guild")} doesn’t have the Quest Log, but you can still write quests and send them to another guild in ${esc(S.org?.name || 'the org')}.</p>` : '') + (editQ !== null ? questEditor() : SC.open ? scribeView() : `<p class="gacts" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-editq="new">Post a new quest</button><button class="btn claude" type="button" data-scribe>✦ Write one with Claude</button>${S.scribe_left != null ? `<span style="color:#cdb68a">${S.scribe_left} message${S.scribe_left === 1 ? '' : 's'} left today</span>` : ''}</p>
     <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>Pays</th><th></th></tr></thead><tbody>${now.map(row).join('') || '<tr><td colspan="5">No quests in play right now.</td></tr>'}${old.length ? `<tr><td class="oldtd" colspan="5">${oldBar('hall', 'Finished quests', old.length)}</td></tr>${oldOpen.hall ? old.map(row).join('') : ''}` : ''}</tbody></table></div>`);
@@ -2342,7 +2363,7 @@ function viewReports() {
   const res = { approved: ['Approved', 'ok'], back: ['Sent back', 'no'], waiting: ['Waiting for you', 'wt'], gone: ['Closed', ''] };
   const tis = !d ? '' : `<section class="numti"><h2 class="cz">Quests turned in${g ? ` · ${esc(g.name)}` : ''} <small>${list.length} ${NRANGE.find(r => r[0] === NUM.range)[1].toLowerCase()}${g ? ' · <button type="button" class="link" data-numg="' + g.id + '">Show every guild</button>' : ''}</small></h2>
     ${list.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>When</th><th>Hero</th>${g ? '' : '<th>Guild</th>'}<th>Quest</th><th class="n">XP</th><th>What happened</th></tr></thead><tbody>
-    ${list.map(t => { const [l, c] = res[t.result] || res.gone; return `<tr><td style="white-space:nowrap">${when(t.at)}</td><td><b>${esc(t.name)}</b></td>${g ? '' : `<td>${esc(guildName(t.guild_id) || '')}</td>`}<td>${esc(t.title)}${t.limited ? ' <span class="tag">Limited</span>' : ''}</td><td class="n">${t.xp == null ? '' : fmt(t.xp)}</td>
+    ${list.map(t => { const [l, c] = res[t.result] || res.gone; return `<tr><td style="white-space:nowrap">${when(t.at)}</td><td><b>${esc(t.name)}</b></td>${g ? '' : `<td>${esc(guildName(t.guild_id) || '')}</td>`}<td>${questName(t.quest_id, t.title, t.at)}${t.limited ? ' <span class="tag">Limited</span>' : ''}</td><td class="n">${t.xp == null ? '' : fmt(t.xp)}</td>
       <td><span class="res ${c}">${l}</span>${t.reviewed_at ? ` <small style="color:#bfa77c">${when(t.reviewed_at)}</small>` : ''}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="empty">No quests turned in ${g ? 'by this guild ' : ''}for this stretch.</p>`}</section>`;
   // quests made in this stretch: how many you made, and how many each other guild's Guildmasters made
   const made = d ? d.made : [], mine = made.filter(m => m.role === 'admin'), others = made.filter(m => m.role !== 'admin');
@@ -2352,7 +2373,7 @@ function viewReports() {
     <div class="numsum made"><div><b>${fmt(made.length)}</b><span>quests made in all</span></div><div><b>${fmt(mine.length)}</b><span>made by you</span></div><div><b>${fmt(others.length)}</b><span>made by other guilds</span></div>
     ${byG.map(x => `<div><b>${fmt(x.list.length)}</b><span>${esc(guildName(x.id) || 'No guild')} · ${esc([...new Set(x.list.map(m => m.name))].join(', '))}</span></div>`).join('')}</div>
     ${made.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>Made</th><th>Quest</th><th>Made by</th><th>For</th><th class="n">XP</th><th>Now</th></tr></thead><tbody>
-    ${made.map(m => `<tr><td style="white-space:nowrap">${when(m.at)}</td><td>${esc(m.title)}${m.limited ? ' <span class="tag">Limited</span>' : ''}</td><td><b>${m.role === 'admin' ? 'You' : esc(m.name || '')}</b>${m.role === 'admin' ? '' : ` <small style="color:#bfa77c">${esc(guildName(m.from_guild) || '')}</small>`}</td>
+    ${made.map(m => `<tr><td style="white-space:nowrap">${when(m.at)}</td><td>${questName(m.id, m.title)}${m.limited ? ' <span class="tag">Limited</span>' : ''}</td><td><b>${m.role === 'admin' ? 'You' : esc(m.name || '')}</b>${m.role === 'admin' ? '' : ` <small style="color:#bfa77c">${esc(guildName(m.from_guild) || '')}</small>`}</td>
       <td>${esc(forG(m))}</td><td class="n">${fmt(m.xp)}</td><td>${m.pending ? '<span class="res wt">Waiting for your approval</span>' : '<span class="res ok">Posted</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No quests made in this stretch.</p>'}</section>`;
   return `<h1 class="h1">Reports</h1><p class="sub">Only you see this. What every guild turned in and earned, the quests made, and every quest turned in. Click a guild to see each of its players.</p>${numbersView()}${mk}${tis}`;
 }
@@ -2559,9 +2580,10 @@ document.addEventListener('click', async e => {
       <label class="field"><span>Note for the Guildmaster</span><textarea name="note" id="ti-note" maxlength="2000" placeholder="Tested from Marc's phone at 2:14pm. Recording is on the lead."></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Not yet</button><button class="btn" type="submit">Turn in quest</button></div>`,
       async fd => { await api('POST', `/quests/${q.id}/submit`, { note: fd.get('note') }); chime(); toast('Quest turned in. Awaiting the Guildmaster.'); }); return; }
+  if (d.readq) { const q = S.quests.find(x => x.id === +d.readq); if (q) readQuest(q, d.at); return; }
   if (d.review) { const q = S.quests.find(x => x.id === +d.review), sub = pById(q.submitted_by);
     modal(`<h2 style="font-size:28px;color:#4a2a0f">Review: ${esc(q.title)}</h2><p>Turned in by ${esc(sub?.name || 'the party')} ${rel(q.submitted_at)}. Approving pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + ' gold' : ''} to ${esc(pById(q.claimed_by || q.submitted_by)?.name || 'the hero')}. Sending it back gives them a fresh ${q.claim_hours} hours to fix it.</p>
-      ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : ''}
+      ${answerHtml(q)}<details class="oq rdq"><summary>Read the original quest</summary>${questText(q)}</details>
       <label class="field" style="margin-top:12px"><span>Message to the hero (optional)</span><textarea name="feedback" id="rv-feedback" maxlength="2000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Later</button><button class="btn red" type="submit" value="reject">Send back</button><button class="btn" type="submit" value="approve">Approve and pay out</button></div>`,
       async (fd, which) => { await api('POST', `/master/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the hero'); }); return; }
