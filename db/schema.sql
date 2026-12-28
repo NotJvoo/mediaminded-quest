@@ -512,3 +512,15 @@ alter table quest.rescues drop constraint if exists rescues_status_check;
 alter table quest.rescues add constraint rescues_status_check check (status in ('open', 'claimed', 'submitted', 'done', 'removed', 'closed'));
 -- a try that ended in "can't reschedule" pays the hero a little for the call, once per order
 alter table quest.rescue_tries add column if not exists paid boolean not null default false;
+-- Every Expedition run (2026-12-28), for the owner's Reports: when it started, how it ended and how long they played. The game reports it (POST /me/expedition/run).
+create table if not exists quest.exp_runs (
+  id         bigserial primary key,
+  player_id  uuid not null references quest.players(id) on delete cascade,
+  map        int  not null default 1,
+  started_at timestamptz not null default now(),
+  last_at    timestamptz not null default now(),   -- the last time the game checked in
+  secs       int  not null default 0,              -- time spent playing: pauses and hidden tabs aren't counted
+  stop       int  not null default 0,              -- how far they got, 1 to 5
+  result     text not null default 'playing' check (result in ('playing', 'won', 'lost', 'quit'))
+);
+create index if not exists exp_runs_player on quest.exp_runs(player_id, started_at);

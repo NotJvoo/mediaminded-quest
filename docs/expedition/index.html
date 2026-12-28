@@ -334,12 +334,13 @@ function applyGear(R, gear) {
   if (sp.has('vampire')) R.m.leech += .08;
 }
 function newRun(mapN) {
+  xEnd('quit');
   const b = heroBase(setup.cls, setup.L);
   R = { mapN: mapN || (R && R.mapN) || setup.map || 1, cls: setup.cls, L: setup.L, name: setup.name, abil: TIERS.filter(t => t <= setup.L).map(t => setup.picks[t]).filter(Boolean),
     max: b.max, hp: b.max, atk: b.atk, iv: b.iv, ranged: b.ranged, gold: 0, won: 0, row: -1, at: null, log: [],
     m: { dmg: 1, spd: 1, crit: .05, leech: 0, cdr: 1, open: false, thorns: 0, gold: 1, pow: 1, split: 0, wind: false, kick: false, kill: 0, momo: false, giant: 1, bulwark: false } };
   applyGear(R, setup.gear);
-  R.map = makeMap(); R.tipShown = false;
+  R.map = makeMap(); R.tipShown = false; xStart();
   showMap();
 }
 function makeMap() {
@@ -805,8 +806,20 @@ function drawFoe(c, e, t) {
     if (e.cast) { const k = e.cast.el / e.cast.dur; bar(c, e.x - 46, by - 30, 92, 9, k, '#ff8a3c'); c.fillStyle = '#ffb3a0'; c.font = '800 11px Cinzel'; c.textAlign = 'center'; c.fillText('⚠ ' + e.cast.name, e.x, by - 34); } }
 }
 
+// ---------- the run log ----------
+// The server keeps when each run started, how it ended and how long it was played, for the owner's Reports. The game never waits for it.
+let XR = null;
+const testRun = () => !ME || !ME.token || !R || R.name !== ME.name || /[?&](sim|boss|gallery)\b/.test(location.search);
+const xPost = (b, keep) => fetch(API + '/me/expedition/run', { method: 'POST', keepalive: !!keep, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ME.token }, body: JSON.stringify(b) }).then(r => r.ok ? r.json() : null).catch(() => null);
+function xStart() { if (testRun()) return; const x = XR = {}; x.up = xPost({ map: R.mapN }).then(j => { x.id = j && j.id; }); }
+function xSay(b, keep) { const x = XR, stop = R.row + 1, go = () => x.id && xPost({ id: x.id, stop, ...b }, keep); if (x) x.id ? go() : x.up.then(go); }
+function xEnd(result, keep) { if (XR) { xSay({ result }, keep); XR = null; } }
+setInterval(() => { if (XR && !paused && !document.hidden) xSay({}); }, 45000);
+addEventListener('pagehide', e => { if (e.persisted) { if (XR) xSay({}, true); } else xEnd('quit', true); });
+
 // ---------- end of run ----------
 function endRun(won, killer) {
+  xEnd(won ? 'won' : 'lost');
   cancelAnimationFrame(raf); R.slamHits = B ? B.slamHits : 0; R.lashHits = B ? B.lashHits : 0; R.killer = B ? B.node.type : 'event'; const bf = B && B.foes.find(e => e.t.boss); R.bossLeft = bf ? Math.max(1, Math.round(bf.hp / bf.max * 100)) : null; B = null;
   const C = CLASSES[R.cls], hasAnswer = R.abil.some(k => ['stun', 'stunall', 'shield'].includes(AB[k][5]));
   const tips = [];
@@ -834,7 +847,7 @@ function endRun(won, killer) {
 // A boss win banks the run's gold to the player's real gold. The server caps it and spaces out payouts.
 async function bankGold() {
   const el = document.getElementById('bank'), say = (t, c) => { if (el) { el.innerHTML = t; if (c) el.style.color = c; } };
-  if (!ME || !ME.token || R.name !== ME.name || /[?&](sim|boss)/.test(location.search)) return say('Test run: gold isn’t saved.');
+  if (testRun()) return say('Test run: gold isn’t saved.');
   try {
     const r = await fetch(API + '/me/expedition', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ME.token }, body: JSON.stringify({ won: true, gold: R.gold, map: R.mapN }) });
     const d = await r.json().catch(() => ({}));
@@ -856,6 +869,7 @@ async function loadMe() {
 function defaultPicks(cls, real) { const o = {}; TIERS.forEach(t => { const r = real && real.find(p => p.tier === t); o[t] = r ? r.key : Object.keys(AB).find(k => AB[k][0] === cls && AB[k][1] === t); }); return o; }
 // The Expedition always uses the signed-in player's own hero: their class, real level and the abilities they chose in their Skill Tree.
 function showSetup() {
+  xEnd('quit');
   const home = '<a href="../" target="_top" style="color:var(--gold2)">MediaMinded Quest</a>';
   if (!ME) { view.innerHTML = `<h1 class="h1">Expedition</h1><div class="panel"><p style="margin:0">Sign in on ${home} to take your hero on an expedition.</p></div>`; return; }
   if (!ME.cls || !CLASSES[ME.cls]) { view.innerHTML = `<h1 class="h1">Expedition</h1><div class="panel"><p style="margin:0">Choose your class on the Hero tab first. Your hero goes on the expedition with the abilities you pick there.</p></div>`; return; }

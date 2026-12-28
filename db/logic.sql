@@ -573,7 +573,7 @@ end $f$;
 
 create or replace function quest.api(p_token text, p_method text, p_path text, b jsonb) returns jsonb
 language plpgsql as $f$
-declare
+declare v_run bigint;
   me quest.players; p quest.players; k quest.quests; s quest.quest_state; bo quest.bounties; bt quest.bounty_turnins; v_guild int; v_day date; v_slot_no int;
   m text[]; party uuid[]; ids uuid[]; n int; i int; qid int; arr jsonb; objs jsonb;
   g quest.gear; v_r numeric; v_slot text; v_rar text; v_roll jsonb;
@@ -678,6 +678,24 @@ begin
     raise exception '[403] Only the Guildmaster can change PINs';
   end if;
 
+  -- ---------- Expedition: each run, for the owner's Reports. No id starts one; with an id it checks in or ends. It pays nothing. ----------
+  if p_method = 'POST' and p_path = '/me/expedition/run' then
+    if not quest.can(me, 'expedition') then raise exception '[403] The Expedition is not open to you'; end if;
+    if coalesce(b->>'id', '') = '' then
+      perform 1 from quest.players where id = me.id for update;
+      select e.id into v_run from quest.exp_runs e where e.player_id = me.id and e.result = 'playing' and e.started_at > now() - interval '3 seconds' order by e.id desc limit 1;   -- a double click is one run
+      if v_run is null then
+        update quest.exp_runs set result = 'quit' where player_id = me.id and result = 'playing';
+        insert into quest.exp_runs(player_id, map) values (me.id, quest.toint(b->>'map', 1, 2, 1)) returning id into v_run;
+      end if;
+      return jsonb_build_object('ok', true, 'id', v_run);
+    end if;
+    update quest.exp_runs set secs = secs + least(75, greatest(0, extract(epoch from now() - last_at)))::int, last_at = now(), stop = greatest(stop, quest.toint(b->>'stop', 0, 5, 0)),
+        result = case when b->>'result' in ('won', 'lost', 'quit') then b->>'result' else result end
+      where id::text = b->>'id' and player_id = me.id and result = 'playing';
+    return jsonb_build_object('ok', found);
+  end if;
+
   -- ---------- Expedition: bank the run's gold, only when the boss is beaten ----------
   -- The game runs in the browser, so the server caps each payout (200 gold on Map 1, 400 on Map 2) and allows one paid win per 2 minutes.
   -- Every win is logged (even at 0 gold): the first Vorrak win unlocks Map 2.
@@ -687,6 +705,7 @@ begin
     if exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition:%' and created_at > now() - interval '2 minutes') then
       raise exception '[429] You just banked an Expedition win. Try again in a couple of minutes';
     end if;
+    update quest.exp_runs set secs = secs + least(75, greatest(0, extract(epoch from now() - last_at)))::int, last_at = now(), stop = 5, result = 'won' where player_id = me.id and result = 'playing';
     if coalesce(b->>'map', '1') = '2' then
       if not exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition: defeated Vorrak%') then
         raise exception '[403] Defeat Vorrak once to unlock The Sunken Archive';
@@ -1501,9 +1520,21 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
            from quest.players p cross join r
            left join lateral (select jsonb_agg(extract(epoch from x.created_at)::bigint order by x.created_at desc) as at from quest.xp_log x
                  where x.player_id = p.id and x.reason = 'Shop: free daily spin' and x.created_at >= r.t0 and x.created_at < r.t1) s on true
-          where s.at is not null or (p.active and quest.can(p, 'shop')))
+          where s.at is not null or (p.active and quest.can(p, 'shop'))),
+  -- every Expedition run. Before runs were kept, only wins were, by when they finished (old). A run the game stopped reporting on was left.
+  er as (select e.player_id, e.started_at as at, e.map, e.secs, e.stop, false as old, case when e.result = 'playing' and e.last_at < now() - interval '3 minutes' then 'quit' else e.result end as res
+           from quest.exp_runs e cross join r where e.started_at >= r.t0 and e.started_at < r.t1
+         union all
+         select x.player_id, x.created_at, case when x.reason like 'Expedition: defeated Ny%' then 2 else 1 end, null, 5, true, 'won'
+           from quest.xp_log x cross join r where x.reason like 'Expedition: defeated %' and x.created_at >= r.t0 and x.created_at < r.t1
+            and not exists (select 1 from quest.exp_runs e where e.player_id = x.player_id and x.created_at between e.started_at and e.last_at + interval '10 minutes')),
+  ex as (select p.id, p.name, p.role, p.guild_id, p.active, coalesce(s.runs, '[]'::jsonb) as runs
+           from quest.players p left join (select er.player_id, jsonb_agg(jsonb_build_object('at', extract(epoch from er.at)::bigint, 'map', er.map, 'res', er.res, 'secs', er.secs, 'stop', er.stop, 'old', er.old) order by er.at desc) as runs
+                 from er group by 1) s on s.player_id = p.id
+          where s.runs is not null or (p.active and quest.can(p, 'expedition')))
   select jsonb_build_object('range', r.name, 'from', r.t0, 'to', least(r.t1, now()),
     'spins', coalesce((select jsonb_agg(to_jsonb(fs) order by jsonb_array_length(fs.at) desc, fs.name) from fs), '[]'::jsonb),
+    'runs', coalesce((select jsonb_agg(to_jsonb(ex) order by jsonb_array_length(ex.runs) desc, ex.name) from ex), '[]'::jsonb),
     'made', coalesce((select jsonb_agg(to_jsonb(qm) order by qm.at desc) from qm), '[]'::jsonb),
     'turnins', coalesce((select jsonb_agg(jsonb_build_object('id', ti.id, 'at', ti.at, 'player_id', ti.player_id, 'name', ti.name, 'guild_id', ti.guild_id, 'quest_id', ti.quest_id,
         'title', ti.title, 'xp', ti.xp, 'limited', ti.limited, 'reviewed_at', ti.reviewed_at,
