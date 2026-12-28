@@ -1308,19 +1308,37 @@ function uGets() {
 }
 // "Send to the King", a bookmark for whoever may send orders. Clicked on an open lead in LeadPerfection, it opens this page with the link, the number and the town in the form.
 // It reads those off the page on the screen, nothing else, and sends nothing: they come over in the address after #orders, which never leaves the browser.
-const U_MARK = 'javascript:' + encodeURIComponent(`(()=>{const h=location.hostname,n=new URLSearchParams(location.search.toLowerCase()).get('custid');if(!/^[a-z0-9-]+\\.leadperfection\\.com$/.test(h)||!/^\\d+$/.test(n||'')){alert('Open a lead in LeadPerfection first, then click this.');return}const c=document.getElementById('city1'),w=open('${location.origin + location.pathname}#orders&at='+h+'&lead='+n+'&town='+encodeURIComponent((c?c.textContent:'').trim()),'mmq-orders');if(w)w.focus()})()`);
+// The classic site (za66) never puts the number in the address, so there it's looked for on the screen, and asked for if it isn't found. Runs on LeadPerfection's page, so it can't use anything from here.
+function uGrab(home) {
+  const h = location.hostname, docs = [], num = v => /^\d{4,9}$/.test(v || '') ? v : '', q = l => num(new URLSearchParams(l.search.toLowerCase()).get('custid'));
+  if (!/^[a-z0-9-]+\.leadperfection\.com$/.test(h)) { alert('Open a lead in LeadPerfection first, then click this.'); return; }
+  (function go(w) { try { if (w.document.body) docs.push(w.document); for (let i = 0; i < w.frames.length; i++) go(w.frames[i]); } catch (e) {} })(window);
+  const val = e => ((/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) ? e.value : e.textContent) || '').trim(), named = re => docs.flatMap(d => [...d.querySelectorAll('[id],[name]')]).filter(e => re.test(e.id) || re.test(e.getAttribute('name') || ''));
+  let n = q(location), sure = !!n;
+  for (const d of docs) n = n || q(d.location);
+  for (const d of docs) n = n || num((d.body.innerText.match(/\b(?:prospect|customer|cust)\s*(?:id|#|no\.?|num(?:ber)?)\s*[:#]?\s*(\d{4,9})\b/i) || [])[1]);
+  if (!n) { const all = [...new Set(named(/(cust|cst|prospect)_?(id|no|num|number)\d?$/i).filter(e => !/srch|search|find/i.test(e.id + e.getAttribute('name'))).map(e => num(val(e))).filter(Boolean))]; if (all.length === 1) n = all[0]; }
+  if (!n) {
+    n = (prompt('Type the prospect number of this lead:') || '').replace(/\D/g, ''); if (!n) return; sure = true;
+  }
+  const c = document.getElementById('city1'); let t = c ? val(c) : '';
+  if (!c) { const e = named(/city\d?$/i).find(e => e.offsetWidth && !/srch|search|find|lookup|mail|bill/i.test(e.id + e.getAttribute('name')) && /^[a-z][a-z .'-]{1,40}$/i.test(val(e))); t = e ? val(e) : '';
+    for (const d of docs) t = t || ((d.body.innerText.match(/(?:^|\n|\t)\s*([A-Za-z][A-Za-z .'-]{1,40}),\s*[A-Z]{2}\.?\s+\d{5}/) || [])[1] || '').trim(); }
+  const w = open(home + '#orders&at=' + h + '&lead=' + n + '&town=' + encodeURIComponent(t) + (sure ? '' : '&look=1'), 'mmq-orders'); if (w) w.focus();
+}
+const U_MARK = 'javascript:' + encodeURIComponent(`(${uGrab})(${JSON.stringify(location.origin + location.pathname)})`);
 let uFill = null;
 function uTake() {   // what the bookmark brought, taken out of the address right away
   const m = location.hash.match(/^#orders&(.+)$/); if (!m) { if (location.hash !== '#orders') uFill = null; return; }
-  const q = new URLSearchParams(m[1]), at = q.get('at') || '', lead = q.get('lead') || '';
+  const q = new URLSearchParams(m[1]), at = (q.get('at') || '').replace(/^za66\./, 'za66a.'), lead = q.get('lead') || '';
   history.replaceState(null, '', location.pathname + location.search + '#orders');
-  uFill = /^[a-z0-9-]+\.leadperfection\.com$/.test(at) && /^\d{1,12}$/.test(lead) ? { lead, link: `https://${at}/leaddetail.html?custid=${lead}`, town: (q.get('town') || '').trim().slice(0, 60), fresh: true } : null;
+  uFill = /^[a-z0-9-]+\.leadperfection\.com$/.test(at) && /^\d{1,12}$/.test(lead) ? { lead, link: `https://${at}/leaddetail.html?custid=${lead}`, town: (q.get('town') || '').trim().slice(0, 60), look: q.has('look'), fresh: true } : null;
 }
 // a Guildmaster's form is under the orders, so go down to it once it's filled in
 function uShow() { const el = document.querySelector('.ufill'); if (!uFill?.fresh || !el) return; uFill.fresh = false; if (!isOwner()) el.scrollIntoView({ block: 'center', behavior: 'instant' }); }
 function uForm() {
   const f = uFill || {};
-  return `${f.lead ? `<p class="say ufill">${f.town ? `Lead ${f.lead} in ${esc(f.town)} is filled in.` : `Lead ${f.lead} is filled in, but its page didn’t show a town. You can type one.`}</p>` : ''}<form class="form" id="urgform"><label class="field wide"><span>Link to the lead</span><input type="url" name="link_url" id="ur-link" maxlength="1000" placeholder="https://" required autocomplete="off" value="${esc(f.link || '')}"></label>
+  return `${f.lead ? `<p class="say ufill">${f.town ? `Lead ${f.lead} in ${esc(f.town)} is filled in.` : `Lead ${f.lead} is filled in, but its page didn’t show a town. You can type one.`}${f.look ? ' Check that the number matches the lead.' : ''}</p>` : ''}<form class="form" id="urgform"><label class="field wide"><span>Link to the lead</span><input type="url" name="link_url" id="ur-link" maxlength="1000" placeholder="https://" required autocomplete="off" value="${esc(f.link || '')}"></label>
       <label class="field wide"><span>What happened <small>(optional)</small></span><textarea name="note" id="ur-note" maxlength="1000"></textarea></label>
       <label class="field"><span>Who can answer</span><select name="who" id="ur-who">${Object.entries(UWHO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <label class="field"><span>Needed by <small>(optional)</small></span><input type="datetime-local" name="due_at" id="ur-due"></label>
