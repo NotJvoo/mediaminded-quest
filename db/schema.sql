@@ -475,15 +475,15 @@ create table if not exists quest.rescues (
   link_url     text not null,
   lead         text not null default '',                         -- the prospect number, never a name or a phone number
   note         text not null default '',
-  who          text not null default 'all' check (who in ('all', 'sets', 'confirms')),   -- who may claim it (see quest.team_of)
+  who          text not null default 'all' check (who in ('all', 'sets', 'confirms')),   -- who may answer it (see quest.team_of)
   due_at       timestamptz,
-  status       text not null default 'open' check (status in ('open', 'claimed', 'submitted', 'done', 'removed')),
+  status       text not null default 'open' check (status in ('open', 'claimed', 'submitted', 'done', 'removed')),   -- claimed is from when one hero at a time had it
   xp           int  not null default 200,
   gold         int  not null default 100,
   posted_by    uuid references quest.players(id) on delete set null,
   created_at   timestamptz not null default now(),
   up_at        timestamptz not null default now(),
-  claimed_by   uuid references quest.players(id) on delete set null,
+  claimed_by   uuid references quest.players(id) on delete set null,   -- who set the new appointment
   claimed_at   timestamptz,
   claim_expires_at timestamptz,
   new_at       timestamptz,                                      -- the appointment they got
@@ -496,8 +496,10 @@ create table if not exists quest.rescue_tries (
   id         bigserial primary key,
   rescue_id  int  not null references quest.rescues(id) on delete cascade,
   player_id  uuid not null references quest.players(id) on delete cascade,
-  kind       text not null check (kind in ('tried', 'expired', 'freed')),
+  kind       text not null check (kind in ('tried', 'expired', 'freed', 'rejected')),
   note       text not null default '',
   created_at timestamptz not null default now()
 );
 create index if not exists rescue_tries_rescue on quest.rescue_tries(rescue_id);
+alter table quest.rescue_tries drop constraint if exists rescue_tries_kind_check;
+alter table quest.rescue_tries add constraint rescue_tries_kind_check check (kind in ('tried', 'expired', 'freed', 'rejected'));
