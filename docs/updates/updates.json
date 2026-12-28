@@ -1,5 +1,22 @@
 [
   {
+    "v": "3.0",
+    "date": "2026-12-28",
+    "title": "Urgent Reschedules",
+    "summary": "When a customer needs a new appointment right away, it now pops up on your screen. The first person to claim it gets it.",
+    "new": [
+      "Urgent Reschedules: when a lead needs a new appointment right away, a big red pop-up comes up on your screen, whatever page you're on. A red banner stays across the top until someone claims it.",
+      "The first person to claim a lead has 30 minutes to reschedule it. Enter the new date, turn it in, and you get 200 XP and 100 gold once it's approved.",
+      "Couldn't reach the customer? Say what you tried and put it back. It pops up again for the next person, and they can see what's already been tried.",
+      "The new Reschedules tab shows every lead that's up, who has one, and who saved an appointment in the last 7 days.",
+      "Turn on desktop alerts to hear about a lead while you're in another window.",
+      "Admins can pick who gets Reschedules in the Guild Hall, under Players, next to the other switches."
+    ],
+    "changed": [
+      "Pages left open in a background tab now check for news about once a minute."
+    ]
+  },
+  {
     "v": "2.9", "date": "2026-12-19", "title": "Guild Tools",
     "summary": "Every guild can now have its own quests, its own Guildmaster and its own mix of things to do.",
     "new": [

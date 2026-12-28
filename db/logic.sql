@@ -19,7 +19,7 @@ begin
   return crypt(pin, gen_salt('bf', 8));
 end $f$;
 
--- Is a part of the site switched on for a guild? Parts: quests, bounties, expedition, raid, shop, rewards.
+-- Is a part of the site switched on for a guild? Parts: quests, bounties, reschedules, expedition, raid, shop, rewards.
 create or replace function quest.has(g int, part text) returns boolean language sql stable as $f$
   select coalesce((select (features->>part)::boolean from quest.guilds where id = g), true)
 $f$;
@@ -53,13 +53,13 @@ $f$;
 create or replace function quest.set_access(p_id uuid, a jsonb) returns void language sql as $f$
   update quest.players set board = case when a->>'bounties' in ('true', 'false') then (a->>'bounties')::boolean else board end,
     board_id = case when a->>'board_id' ~ '^\d{1,9}$' then (select bo.id from quest.bounties bo where bo.id = (a->>'board_id')::int and bo.guild_id = quest.players.guild_id and not bo.main and bo.active) else board_id end,
-    off_parts = case when role = 'gm' then off_parts else (select coalesce(array_agg(k), '{}') from unnest(array['quests', 'expedition', 'raid', 'shop', 'rewards']) k
+    off_parts = case when role = 'gm' then off_parts else (select coalesce(array_agg(k), '{}') from unnest(array['quests', 'reschedules', 'expedition', 'raid', 'shop', 'rewards']) k
                   where case when a->>k in ('true', 'false') then a->>k = 'false' else k = any(off_parts) end) end
    where id = p_id and role in ('player', 'gm') and jsonb_typeof(a) = 'object'
 $f$;
 create or replace function quest.features(b jsonb, was jsonb) returns jsonb language sql immutable as $f$
   select jsonb_object_agg(k, case when b->>k in ('true', 'false') then (b->>k)::boolean else coalesce((was->>k)::boolean, true) end)
-    from unnest(array['quests', 'bounties', 'expedition', 'raid', 'shop', 'rewards']) k
+    from unnest(array['quests', 'bounties', 'reschedules', 'expedition', 'raid', 'shop', 'rewards']) k
 $f$;
 
 -- Same curve as the site: total XP to reach level L = 500(L-1) + 125(L-1)(L-2), capped at 60.
@@ -281,6 +281,100 @@ create or replace function quest.crowns(org int) returns jsonb language sql stab
   select coalesce(jsonb_agg(to_jsonb(w) - 'last' order by w.kind desc), '[]'::jsonb)
     from (select distinct on (kind) * from c where kind is not null order by kind, day desc, n desc, last, player_id) w
 $f$;
+-- Urgent reschedules. Setters or confirmers? Read from the board someone hunts on, like the crowns.
+create or replace function quest.team_of(p quest.players) returns text language sql stable as $f$
+  select quest.hunt_kind(title) from quest.bounties where id = quest.board_of(p)
+$f$;
+create or replace function quest.may_rescue(p quest.players, who text) returns boolean language sql stable as $f$
+  select not quest.boss(p) and quest.can(p, 'reschedules') and (who = 'all' or who = coalesce(quest.team_of(p), ''))
+$f$;
+-- What someone sees: every lead still in play in their org, and a week of finished ones. Nothing if reschedules are switched off for them. The link, what was tried and what was
+-- turned in only go to people who can claim it and to the owner.
+create or replace function quest.rescue_list(me quest.players) returns jsonb language sql stable as $f$
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'lead', r.lead, 'note', r.note, 'who', r.who, 'due_at', r.due_at, 'status', r.status, 'xp', r.xp, 'gold', r.gold,
+           'created_at', r.created_at, 'up_at', r.up_at, 'claimed_by', r.claimed_by, 'claimed_name', c.name, 'claimed_guild', g.name, 'claimed_at', r.claimed_at,
+           'claim_expires_at', r.claim_expires_at, 'submitted_at', r.submitted_at, 'reviewed_at', r.reviewed_at, 'can', a.can,
+           'last_by', (select t.player_id from quest.rescue_tries t where t.rescue_id = r.id order by t.id desc limit 1),
+           'tries', (select count(*) from quest.rescue_tries t where t.rescue_id = r.id and t.kind = 'tried'))
+         || case when a.can or me.role = 'admin' then jsonb_build_object('link_url', r.link_url, 'log', coalesce((select jsonb_agg(jsonb_build_object('name', h.name, 'kind', t.kind, 'note', t.note, 'at', t.created_at) order by t.id)
+              from quest.rescue_tries t join quest.players h on h.id = t.player_id where t.rescue_id = r.id), '[]'::jsonb)) else '{}'::jsonb end
+         || case when me.role = 'admin' or r.claimed_by = me.id then jsonb_build_object('new_at', r.new_at, 'proof', r.proof, 'feedback', r.feedback) else '{}'::jsonb end
+         order by r.due_at nulls last, r.created_at), '[]'::jsonb)
+    from quest.rescues r left join quest.players c on c.id = r.claimed_by left join quest.guilds g on g.id = c.guild_id
+         cross join lateral (select quest.may_rescue(me, r.who) as can) a
+   where r.org_id = quest.org_of(me.guild_id) and quest.can(me, 'reschedules') and (r.status in ('open', 'claimed', 'submitted') or (r.status = 'done' and r.reviewed_at > now() - interval '7 days'))
+$f$;
+-- Everything that happens to one. post, review, free and remove are the owner's; claim, submit and back are the hero's.
+create or replace function quest.rescue_api(me quest.players, act text, p_id int, b jsonb) returns jsonb language plpgsql as $f$
+declare r quest.rescues; v_url text; v_who text; v_at timestamptz; v_note text := left(trim(coalesce(b->>'note', '')), 1000); v_name text; hold interval := interval '30 minutes';
+begin
+  if act in ('post', 'review', 'free', 'remove') and me.role <> 'admin' then raise exception '[403] Only the owner can do that'; end if;
+  if act = 'post' then
+    v_url := left(trim(coalesce(b->>'link_url', '')), 1000); v_who := coalesce(nullif(b->>'who', ''), 'all');
+    if v_url = '' then raise exception '[400] Add the link to the lead'; end if;
+    if v_url !~* '^https?://' then raise exception '[400] Link must start with http:// or https://'; end if;
+    if v_who not in ('all', 'sets', 'confirms') then raise exception '[400] Pick who can claim it'; end if;
+    if trim(coalesce(b->>'due_at', '')) <> '' then
+      v_at := quest.tots(b->>'due_at');
+      if v_at is null then raise exception '[400] That deadline doesn''t look like a date'; end if;
+      if v_at <= now() then raise exception '[400] That deadline has already passed'; end if;
+    end if;
+    perform pg_advisory_xact_lock(hashtext('quest.rescues'));
+    if exists (select 1 from quest.rescues where org_id = quest.org_of(me.guild_id) and link_url = v_url and status in ('open', 'claimed', 'submitted')) then
+      raise exception '[409] That lead is already up'; end if;
+    insert into quest.rescues(org_id, link_url, lead, note, who, due_at, posted_by) values (quest.org_of(me.guild_id), v_url,
+      left(coalesce(nullif(trim(coalesce(b->>'lead', '')), ''), substring(v_url from '(?i)[?&]custid=(\d+)'), ''), 40), v_note, v_who, v_at, me.id) returning * into r;
+    insert into quest.events(kind, player_id, text) values ('u_post', me.id, 'An urgent reschedule went up');
+    return jsonb_build_object('ok', true, 'id', r.id);
+  end if;
+  select * into r from quest.rescues where id = p_id and org_id = quest.org_of(me.guild_id) for update;
+  if r.id is null or r.status = 'removed' then raise exception '[404] That lead was taken down'; end if;
+  select name into v_name from quest.players where id = r.claimed_by;
+  if act = 'claim' then
+    if quest.boss(me) then raise exception '[400] Admins post these; heroes and Guildmasters claim them'; end if;
+    if not quest.can(me, 'reschedules') then raise exception '[403] Reschedules aren''t open to you'; end if;
+    if not quest.may_rescue(me, r.who) then raise exception '[403] This one is for the %', case r.who when 'sets' then 'setters' else 'confirmers' end; end if;
+    if r.status <> 'open' then raise exception '[409] %', case when r.claimed_by = me.id then 'You already have this one' else coalesce(v_name, 'Someone') || ' already has this one' end; end if;
+    perform pg_advisory_xact_lock(hashtext('rescue' || me.id));
+    if exists (select 1 from quest.rescues where claimed_by = me.id and status = 'claimed') then raise exception '[400] Finish the lead you have first'; end if;
+    update quest.rescues set status = 'claimed', claimed_by = me.id, claimed_at = now(), claim_expires_at = now() + hold, new_at = null, proof = '', feedback = '', submitted_at = null where id = r.id;
+    insert into quest.events(kind, player_id, text) values ('u_claim', me.id, me.name || ' claimed an urgent reschedule');
+  elsif act in ('submit', 'back') then
+    if r.status <> 'claimed' or r.claimed_by is distinct from me.id then raise exception '[403] You don''t have this lead right now'; end if;
+    if act = 'submit' then
+      v_at := quest.tots(b->>'new_at');
+      if v_at is null then raise exception '[400] Add the new appointment''s date and time'; end if;
+      if v_at <= now() then raise exception '[400] The new appointment has to be in the future'; end if;
+      update quest.rescues set status = 'submitted', new_at = v_at, proof = v_note, submitted_at = now(), claim_expires_at = null where id = r.id;
+      insert into quest.events(kind, player_id, text) values ('u_submit', me.id, me.name || ' turned in an urgent reschedule');
+    else
+      if v_note = '' then raise exception '[400] Say what you tried, so the next person knows'; end if;
+      insert into quest.rescue_tries(rescue_id, player_id, kind, note) values (r.id, me.id, 'tried', v_note);
+      update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, claim_expires_at = null, feedback = '', up_at = now() where id = r.id;
+      insert into quest.events(kind, player_id, text) values ('u_back', me.id, me.name || ' couldn''t reach the customer, so an urgent reschedule is up again');
+    end if;
+  elsif act = 'review' then
+    if r.status <> 'submitted' then raise exception '[400] Nothing to approve on this one'; end if;
+    if coalesce((b->>'approve')::boolean, false) then
+      update quest.rescues set status = 'done', feedback = v_note, reviewed_at = now() where id = r.id;
+      insert into quest.xp_log(player_id, amount, gold, reason) values (r.claimed_by, r.xp, r.gold, 'Reschedule: ' || coalesce(nullif('lead ' || r.lead, 'lead '), 'number ' || r.id));
+      perform quest.share_xp(r.claimed_by, r.xp);
+      insert into quest.events(kind, player_id, text) values ('u_paid', r.claimed_by, v_name || ' saved an appointment (+' || r.xp || ' XP and ' || r.gold || ' gold)');
+    else
+      update quest.rescues set status = 'claimed', claim_expires_at = now() + hold, feedback = coalesce(nullif(v_note, ''), 'This one isn''t rescheduled yet.') where id = r.id;
+      insert into quest.events(kind, player_id, text) values ('u_reject', r.claimed_by, 'An urgent reschedule went back to ' || v_name);
+    end if;
+  elsif act = 'free' then
+    if r.status <> 'claimed' then raise exception '[400] Nobody is working on this one'; end if;
+    insert into quest.rescue_tries(rescue_id, player_id, kind) values (r.id, r.claimed_by, 'freed');
+    update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, claim_expires_at = null, feedback = '', up_at = now() where id = r.id;
+    insert into quest.events(kind, player_id, text) values ('u_free', r.claimed_by, 'An urgent reschedule was taken from ' || v_name || ' and is up again');
+  elsif act = 'remove' then
+    if r.status = 'done' then raise exception '[400] This one is already paid'; end if;
+    update quest.rescues set status = 'removed' where id = r.id;
+  end if;
+  return jsonb_build_object('ok', true);
+end $f$;
 -- The Guildmaster's share: when a hero earns XP, their guild's Guildmaster gets gm_share percent of it on top. The hero's own pay
 -- never changes, and gold isn't shared. skip = people already paid for the same thing (a limited quest pays its whole group).
 create or replace function quest.share_xp(pid uuid, amt int, skip uuid[] default '{}') returns void language sql as $f$
@@ -368,6 +462,7 @@ select jsonb_build_object(
      from quest.players p left join xp x on x.player_id = p.id
      where (p.active or me.role <> 'player') and quest.sees(me, p.guild_id)), '[]'::jsonb),
   'crowns', quest.crowns(quest.org_of(me.guild_id)),
+  'rescues', quest.rescue_list(me),
   'org', (select jsonb_build_object('id', o.id, 'name', o.name) from quest.orgs o where o.id = quest.org_of(me.guild_id)),
   -- where a Guildmaster can send a new quest: the guilds in their org, and whether each has the Quest Log
   'org_guilds', case when me.role <> 'player' then coalesce((select jsonb_agg(jsonb_build_object('id', og.id, 'name', og.name, 'quests', quest.has(og.id, 'quests'),
@@ -415,7 +510,7 @@ select jsonb_build_object(
              select e0.id, e0.kind, e0.text, e0.created_at, e0.player_id, e0.quest_id, coalesce(e0.guild_id, ep.guild_id, ek.guild_id) as guild_id, coalesce(ek.org_wide, false) as org_wide
                from quest.events e0 left join quest.players ep on ep.id = e0.player_id left join quest.quests ek on ek.id = e0.quest_id) v
             where (v.guild_id is null or quest.sees(me, v.guild_id) or (v.org_wide and quest.org_of(v.guild_id) = quest.org_of(me.guild_id)))
-              and (v.kind not in ('b_submit', 'b_reject') or v.player_id = me.id or me.role <> 'player')
+              and (v.kind not in ('b_submit', 'b_reject', 'u_reject') or v.player_id = me.id or me.role <> 'player')
               and (v.kind not in ('reward', 'delivered') or not exists (select 1 from quest.rewards r where position(r.title in v.text) > 0 and not quest.sees_reward(me, r.level)))
             order by v.created_at desc, v.id desc limit case when quest.boss(me) then 160 else 60 end) e), '[]'::jsonb),
   'abilities', coalesce((select jsonb_agg(to_jsonb(a) order by a.class, a.tier, a.sort) from quest.abilities a), '[]'::jsonb),
@@ -452,6 +547,13 @@ begin
       checked = '[]', note = '', feedback = '', updated_at = now() where quest_id = r.quest_id;
     insert into quest.events(kind, player_id, quest_id, text, created_at)
       values ('expired', r.claimed_by, r.quest_id, r.who || '''s claim on ' || r.title || ' ran out. The quest is up for grabs again.', r.claim_expires_at);
+  end loop;
+  -- an urgent reschedule nobody finished in time goes back up, and pops up for everyone again
+  for r in select x.id, x.claimed_by, p.name as who from quest.rescues x join quest.players p on p.id = x.claimed_by
+            where x.status = 'claimed' and x.claim_expires_at <= now() for update of x skip locked loop
+    insert into quest.rescue_tries(rescue_id, player_id, kind) values (r.id, r.claimed_by, 'expired');
+    update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, claim_expires_at = null, feedback = '', up_at = now() where id = r.id;
+    insert into quest.events(kind, player_id, text) values ('u_expired', r.claimed_by, r.who || ' ran out of time, so an urgent reschedule is up again');
   end loop;
 end $f$;
 
@@ -764,6 +866,10 @@ begin
     insert into quest.events(kind, player_id, quest_id, text) values ('submit', me.id, qid, me.name || ' turned in ' || k.title);
     return jsonb_build_object('ok', true);
   end if;
+
+  -- ---------- urgent reschedules (quest.rescue_api) ----------
+  m := regexp_match(p_path, '^/rescues(?:/(\d{1,9})/(claim|submit|back|review|free|remove))?$');
+  if p_method = 'POST' and m is not null then return quest.rescue_api(me, coalesce(m[2], 'post'), m[1]::int, b); end if;
 
   -- ---------- the Bounty Board ----------
   -- Every hero has their own posters for the day. Each one is good for one turn-in; a sent-back or withdrawn one is up again.
@@ -1349,12 +1455,12 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
   ev as (select e.player_id, count(*) filter (where e.kind = 'submit') as q_in, count(*) filter (where e.kind = 'reject') as q_back,
                 count(*) filter (where e.kind = 'b_bonus') as b_bonus
            from quest.events e, r where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
-  xl as (select x.player_id, count(*) filter (where x.quest_id is not null) as q_done, coalesce(sum(x.amount), 0) as xp,
-                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%'), 0) as gold
+  xl as (select x.player_id, count(*) filter (where x.quest_id is not null) as q_done, count(*) filter (where x.reason like 'Reschedule:%') as r_done, coalesce(sum(x.amount), 0) as xp,
+                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%' or x.reason like 'Reschedule:%'), 0) as gold
            from quest.xp_log x, r where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
   pl as (select p.id, p.name, p.role, p.active, p.guild_id,
                 coalesce(bt.b_in, 0) b_in, coalesce(bt.b_paid, 0) b_paid, coalesce(bt.b_back, 0) b_back, coalesce(bt.b_wait, 0) b_wait,
-                coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(ev.q_back, 0) q_back,
+                coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(xl.r_done, 0) r_done, coalesce(ev.q_back, 0) q_back,
                 coalesce(xl.xp, 0) xp, coalesce(xl.gold, 0) gold, quest.streak(p.id) as streak
            from quest.players p left join bt on bt.player_id = p.id left join ev on ev.player_id = p.id left join xl on xl.player_id = p.id
           where p.role <> 'admin' and (p.active or bt.player_id is not null or ev.player_id is not null or xl.player_id is not null)),

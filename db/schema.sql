@@ -467,3 +467,37 @@ alter table quest.players add column if not exists recap_seen date;
 alter table quest.guilds add column if not exists gm_share int not null default 0 check (gm_share between 0 and 100);
 -- Which quest gave this item (2026-12-28), so putting the quest back on the board can take it back. See quest.take_back().
 alter table quest.gear add column if not exists quest_id int references quest.quests(id) on delete set null;
+-- Urgent reschedules (2026-12-28): a lead the owner needs rescheduled right away. It pops up for the whole org, one hero at a time has it,
+-- and it goes back up when their time runs out or they can't reach the customer. up_at = when it last went up, so it pops up again.
+create table if not exists quest.rescues (
+  id           serial primary key,
+  org_id       int  not null references quest.orgs(id),
+  link_url     text not null,
+  lead         text not null default '',                         -- the prospect number, never a name or a phone number
+  note         text not null default '',
+  who          text not null default 'all' check (who in ('all', 'sets', 'confirms')),   -- who may claim it (see quest.team_of)
+  due_at       timestamptz,
+  status       text not null default 'open' check (status in ('open', 'claimed', 'submitted', 'done', 'removed')),
+  xp           int  not null default 200,
+  gold         int  not null default 100,
+  posted_by    uuid references quest.players(id) on delete set null,
+  created_at   timestamptz not null default now(),
+  up_at        timestamptz not null default now(),
+  claimed_by   uuid references quest.players(id) on delete set null,
+  claimed_at   timestamptz,
+  claim_expires_at timestamptz,
+  new_at       timestamptz,                                      -- the appointment they got
+  proof        text not null default '',
+  feedback     text not null default '',
+  submitted_at timestamptz,
+  reviewed_at  timestamptz
+);
+create table if not exists quest.rescue_tries (
+  id         bigserial primary key,
+  rescue_id  int  not null references quest.rescues(id) on delete cascade,
+  player_id  uuid not null references quest.players(id) on delete cascade,
+  kind       text not null check (kind in ('tried', 'expired', 'freed')),
+  note       text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists rescue_tries_rescue on quest.rescue_tries(rescue_id);
