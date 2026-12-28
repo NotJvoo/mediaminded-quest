@@ -312,6 +312,13 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 .gcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px}.gcard{display:flex;flex-direction:column;gap:12px}.gcard h2{font-size:24px;color:var(--gold2);overflow-wrap:anywhere}.who1{margin:-6px 0 0;color:#e0cca0}
 .numbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}.numbar button{font:700 14px Cinzel,serif;padding:7px 14px;border-radius:20px;border:1px solid #5c4027;background:#2a1b10;color:#e8d6ac;cursor:pointer}.numbar button.on{background:var(--gold);color:#2a1709;border-color:var(--gold)}.numbar .upd{margin-left:auto;color:#bfa77c;font-size:14px}
 .numsum{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:0 0 18px}@media (max-width:1000px){.numsum{grid-template-columns:repeat(3,1fr)}}@media (max-width:560px){.numsum{grid-template-columns:repeat(2,1fr)}}.numsum div{background:#2a1b10;border:1px solid #5c4027;border-radius:10px;padding:10px 14px}.numsum b{display:block;font:700 26px Cinzel,serif;color:var(--gold2)}.numsum span{font-size:14px;color:#cdb68a}
+.spins{padding:18px 20px 12px}.h1+.gtabs{margin-top:12px}.sprow{display:grid;grid-template-columns:150px 1fr 210px;gap:0 18px;align-items:center;width:100%}.spn b{display:block;font:700 16px Cinzel,serif;color:#fff3d0}.spn small{color:#cdb68a;font-size:13px}.spx{font-size:14px;color:#cdb68a;line-height:1.3}.spx b{color:#fff3d0;display:block}
+.sphero{background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;border-top:1px solid #4a3320;min-height:46px;padding:4px 0}.sphero:hover,.sphero.on{background:#ffffff0a}.sphero:focus-visible{outline:2px solid var(--gold2)}
+.sptrack{position:relative;display:block;height:34px;background:linear-gradient(90deg,#5c402788 1px,#0000 1px) 0 0/12.5% 100%;border-right:1px solid #5c402788}.spdot{position:absolute;top:50%;width:22px;height:26px;margin:-13px 0 0 -11px}.spdot:before{content:"";position:absolute;inset:7px 5px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 2px #2b1b10}.spdot:hover{z-index:3}.spdot:hover:before{background:#ffe9ad}
+.sptot .sptrack{height:76px;display:grid;grid-template-columns:repeat(24,1fr);gap:2px}.spbar{position:relative;display:flex;align-items:flex-end;height:100%}.spbar u{position:relative;width:100%;background:var(--gold);border-radius:4px 4px 0 0;text-decoration:none}.spbar em{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font:700 13px Alegreya,serif;color:#fff3d0}.spbar:hover u{background:#ffe9ad}
+[data-tip]:hover:after{content:attr(data-tip);position:absolute;z-index:4;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#120b06;border:1px solid var(--gold);border-radius:6px;padding:4px 9px;font:400 14px Alegreya,serif;color:#fff3d0;pointer-events:none}.l[data-tip]:hover:after{left:0;transform:none}.r[data-tip]:hover:after{left:auto;right:0;transform:none}
+.spaxis div{position:relative;height:26px;border-top:1px solid #8a6a40}.spaxis i{position:absolute;top:4px;transform:translateX(-50%);font:400 13px Alegreya,serif;color:#cdb68a;white-space:nowrap}.splist{padding:4px 0 12px 168px;columns:2;column-gap:24px;font-size:15px}.splist p{margin:0 0 4px;break-inside:avoid;color:#e8d6ac}.splist b{color:var(--gold2)}.spnone{margin:12px 2px 0;color:#cdb68a;font-size:15px}.spnone b{color:#e8d6ac}
+@media (max-width:900px){.spins{padding:14px 18px 10px}.sprow{grid-template-columns:1fr auto;gap:2px 12px}.sprow .sptrack,.spaxis div{grid-column:1/-1;grid-row:2}.spx{text-align:right;max-width:200px}.sphero{padding:8px 0}.spaxis i:nth-child(even){display:none}.splist{padding-left:0;columns:1}}
 .numti{margin-top:26px}.numsum.made{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.numti h2{font-size:24px;color:var(--gold2);margin:0 0 10px}.numti h2 small{font:400 15px Alegreya,serif;color:#cdb68a}
 .res{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:700;background:#ffffff14;color:#d8c49b}.res.ok{background:#2f5a20;color:#d9f5c7}.res.no{background:#6e1d12;color:#ffd9cf}.res.wt{background:var(--gold);color:#2a1709}
 .numcard.on{border-color:var(--gold2);box-shadow:0 0 0 2px var(--gold2),0 10px 30px #0008}.numopen{margin-top:18px}
@@ -2525,7 +2532,7 @@ function viewGuild() {
     <div class="gtabs" role="tablist">${tabs.map(([k, l, n]) => `<button type="button" role="tab" aria-selected="${gtab === k}" class="${gtab === k ? 'on' : ''}" data-gtab="${k}">${l}${n ? ` <span class="badge">${n}</span>` : ''}</button>`).join('')}</div>${body}`;
 }
 // ---------- the owner's numbers: each guild's turn-ins and earnings over a stretch of time, then each player ----------
-const NUM = { range: 'today', data: null, busy: false, err: '', guild: null, sort: 'b_paid', at: 0 };
+const NUM = { range: 'today', data: null, busy: false, err: '', guild: null, sort: 'b_paid', at: 0, tab: 'nums', spin: null };
 const NRANGE = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month'], ['all', 'All time']];
 const NCOLS = [['b_in', 'Bounties in'], ['b_paid', 'Paid'], ['b_back', 'Sent back'], ['b_wait', 'Waiting'], ['b_bonus', 'Daily bonus'], ['q_in', 'Quests in'], ['q_done', 'Quests done'], ['q_back', 'Sent back'], ['r_done', 'King’s Orders'], ['xp', 'XP'], ['gold', 'Gold']];
 const nSum = ps => Object.fromEntries(NCOLS.map(([k]) => [k, ps.reduce((a, p) => a + (+p[k] || 0), 0)]));
@@ -2536,9 +2543,10 @@ async function loadNums(range = NUM.range, quiet) {
   try { const d = await api('POST', '/master/numbers', { range }); if (NUM.range === range) { NUM.data = d; NUM.at = Date.now(); } } catch (err) { if (!quiet) NUM.err = err.message; }
   NUM.busy = false; if (location.hash === '#reports') render();
 }
+const numBar = () => `<div class="numbar">${NRANGE.map(([k, l]) => `<button type="button" data-numr="${k}" class="${NUM.range === k ? 'on' : ''}">${l}</button>`).join('')}<span class="upd">${NUM.busy && !NUM.at ? 'Counting…' : NUM.at ? 'Counted ' + new Date(NUM.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · <button type="button" class="link" data-numr="' + NUM.range + '">Refresh</button>' : ''}</span></div>`;
 function numbersView() {
   if (!NUM.data && !NUM.busy && !NUM.err) { setTimeout(() => loadNums(), 0); return '<p class="empty">Counting…</p>'; }
-  const d = NUM.data, bar = `<div class="numbar">${NRANGE.map(([k, l]) => `<button type="button" data-numr="${k}" class="${NUM.range === k ? 'on' : ''}">${l}</button>`).join('')}<span class="upd">${NUM.busy && !NUM.at ? 'Counting…' : NUM.at ? 'Counted ' + new Date(NUM.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · <button type="button" class="link" data-numr="' + NUM.range + '">Refresh</button>' : ''}</span></div>`;
+  const d = NUM.data, bar = numBar();
   if (NUM.err) return bar + `<p class="empty">${esc(NUM.err)}</p>`;
   if (!d) return bar;
   const tile = (n, l) => `<div><b>${fmt(n)}</b><span>${l}</span></div>`;
@@ -2554,6 +2562,27 @@ function numbersView() {
     return `<button type="button" class="panel gcard numcard ${g && g.id === x.id ? 'on' : ''}" data-numg="${x.id}" aria-expanded="${!!(g && g.id === x.id)}"><h2>${esc(x.name)}</h2><span class="ntop">${((n) => n + ' player' + (n === 1 ? '' : 's'))(x.players.filter(p => p.active).length)}${top && (top.b_paid || top.q_done) ? ` · Top: <b style="display:inline;font:inherit;color:var(--gold2)">${esc(top.name)}</b>` : ''}</span>
       <div class="nrow"><div><b>${fmt(t.b_paid)}</b><small>bounties paid of ${fmt(t.b_in)}</small></div><div><b>${fmt(t.q_done)}</b><small>quests done of ${fmt(t.q_in)}</small></div><div><b>${fmt(t.xp)}</b><small>XP earned</small></div></div>
       <span class="ntop">${t.b_wait ? `<span class="badge">${t.b_wait}</span> waiting to be paid · ` : ''}${fmt(t.b_bonus)} daily bonus${t.b_bonus === 1 ? '' : 'es'} · ${fmt(t.gold)} gold · ${g && g.id === x.id ? 'Showing each player ▾' : 'Click for each player'}</span></button>`; }).join('')}</div>${g ? table(g) : ''}`;
+}
+// When each hero clicks their free spin: a row each on one clock, midnight to midnight Eastern, with everyone's total by the hour on top.
+const ET_HM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+const etMin = t => { const o = {}; ET_HM.formatToParts(t * 1000).forEach(p => o[p.type] = +p.value); return o.hour % 24 * 60 + o.minute; };
+const etTime = t => new Date(t * 1000).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+const etDay = t => new Date(t * 1000).toLocaleDateString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric' });
+const hr = h => `${h % 12 || 12} ${h % 24 < 12 ? 'AM' : 'PM'}`;
+function spinsView() {
+  if (!NUM.data && !NUM.busy && !NUM.err) { setTimeout(() => loadNums(), 0); return '<p class="empty">Counting…</p>'; }
+  const d = NUM.data; if (NUM.err) return numBar() + `<p class="empty">${esc(NUM.err)}</p>`; if (!d) return numBar();
+  const all = d.spins || [], on = all.filter(p => p.at.length), none = all.filter(p => !p.at.length), one = d.range === 'today' || d.range === 'yesterday', say = NRANGE.find(r => r[0] === d.range)[1].toLowerCase();
+  const byHr = ats => { const h = Array(24).fill(0); ats.forEach(t => h[etMin(t) / 60 | 0]++); return h; }, tot = byHr(on.flatMap(p => p.at)), n = tot.reduce((a, b) => a + b, 0), top = Math.max(...tot), many = x => `${fmt(x)} spin${x === 1 ? '' : 's'}`;
+  const who = p => esc(p.name) + (p.id === S.me.id ? ' (you)' : ''), side = m => m < 180 ? ' l' : m > 1260 ? ' r' : '';
+  // the hours someone clicks in most, once there's a pattern to speak of
+  const most = ats => { const h = byHr(ats), t = Math.max(...h), hs = h.map((v, i) => v === t ? i : -1).filter(i => i >= 0); return t > 1 && hs.length < 3 ? `Most often ${hs.map(i => `${hr(i)} to ${hr(i + 1)}`).join(' and ')}` : 'No set time'; };
+  if (!n) return numBar() + `<p class="empty">Nobody used a free spin ${d.range === 'all' ? 'yet' : say}.</p>`;
+  const axis = `<div class="sprow spaxis" aria-hidden="true"><span></span><div>${[0, 3, 6, 9, 12, 15, 18, 21, 24].map(h => `<i style="left:${h / .24}%">${hr(h)}</i>`).join('')}</div><span></span></div>`;
+  return numBar() + `<section class="panel spins"><div class="sprow sptot"><span class="spn"><b>Everyone</b><small>${many(n)}</small></span><div class="sptrack">${tot.map((v, h) => `<i class="spbar${side(h * 60 + 30)}" data-tip="${hr(h)} to ${hr(h + 1)}: ${many(v)}"><u style="height:calc((100% - 18px) * ${v / top})">${v === top ? `<em>${v}</em>` : ''}</u></i>`).join('')}</div><span class="spx">Busiest: ${tot.map((v, h) => v === top ? `${hr(h)} to ${hr(h + 1)}` : '').filter(Boolean).slice(0, 2).join(' and ')}</span></div>${axis}
+    ${on.map(p => { const open = NUM.spin === p.id, days = {}; p.at.forEach(t => (days[etDay(t)] ||= []).unshift(etTime(t)));
+      return `<button type="button" class="sprow sphero${open ? ' on' : ''}" data-spinp="${p.id}" aria-expanded="${open}"><span class="spn"><b>${who(p)}</b><small>${esc(guildName(p.guild_id) || '')}</small></span><span class="sptrack">${p.at.map(t => { const m = etMin(t); return `<i class="spdot${side(m)}" style="left:${m / 14.4}%" data-tip="${one ? '' : etDay(t) + ', '}${etTime(t)}"></i>`; }).join('')}</span><span class="spx">${one ? [...p.at].reverse().map(etTime).join(', ') : `<b>${many(p.at.length)}</b> ${most(p.at)}`}</span></button>${open ? `<div class="splist">${Object.entries(days).map(([k, v]) => `<p><b>${k}</b> ${v.join(', ')}</p>`).join('')}</div>` : ''}`; }).join('')}</section>
+    ${none.length ? `<p class="spnone"><b>No free spins ${d.range === 'all' ? 'yet' : say}:</b> ${none.map(who).join(', ')}</p>` : ''}<p class="spnone">Times are Eastern. A free spin comes back 8 hours after the last one, so nobody can click more than 3 times a day.</p>`;
 }
 // The owner's Reports page: the numbers, then every quest turned in and by whom.
 function viewReports() {
@@ -2576,7 +2605,9 @@ function viewReports() {
     ${made.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>Made</th><th>Quest</th><th>Made by</th><th>For</th><th class="n">XP</th><th>Now</th></tr></thead><tbody>
     ${made.map(m => `<tr><td style="white-space:nowrap">${when(m.at)}</td><td>${questName(m.id, m.title)}${m.limited ? ' <span class="tag">Limited</span>' : ''}</td><td><b>${m.role === 'admin' ? 'You' : esc(m.name || '')}</b>${m.role === 'admin' ? '' : ` <small style="color:#bfa77c">${esc(guildName(m.from_guild) || '')}</small>`}</td>
       <td>${esc(forG(m))}</td><td class="n">${fmt(m.xp)}</td><td>${m.pending ? '<span class="res wt">Waiting for your approval</span>' : '<span class="res ok">Posted</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No quests made in this stretch.</p>'}</section>`;
-  return `<h1 class="h1">Reports</h1><p class="sub">Only you see this. What every guild turned in and earned, the quests made, and every quest turned in. Click a guild to see each of its players.</p>${numbersView()}${mk}${tis}`;
+  const head = `<h1 class="h1">Reports</h1><div class="gtabs" role="tablist">${[['nums', 'Quests and bounties'], ['spins', 'Free spins']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${NUM.tab === k}" class="${NUM.tab === k ? 'on' : ''}" data-rtab="${k}">${l}</button>`).join('')}</div>`;
+  if (NUM.tab === 'spins') return `${head}<p class="sub">Only you see this. Each dot is one click of the free spin button, placed at the time of day it was clicked. Click a name for the exact times.</p>${spinsView()}`;
+  return `${head}<p class="sub">Only you see this. What every guild turned in and earned, the quests made, and every quest turned in. Click a guild to see each of its players.</p>${numbersView()}${mk}${tis}`;
 }
 // Quests Guildmasters posted, waiting for the owner. Approve puts them up; Edit opens them in their guild; Turn down deletes them.
 function questApprovals() {
@@ -2792,6 +2823,8 @@ document.addEventListener('click', async e => {
       async (fd, which) => { await api('POST', `/master/quests/${q.id}/review`, { approve: which === 'approve', feedback: fd.get('feedback') }); if (which === 'approve') chime(true); toast(which === 'approve' ? 'Approved. Rewards paid.' : 'Sent back to the hero'); }); return; }
   if ('editq' in d) { editQ = d.editq === 'new' ? 'new' : d.editq ? +d.editq : null; if (editQ !== 'new' || !DRAFT?.scribe) DRAFT = null; gtab = 'quests'; setG(S.quests.find(q => q.id === editQ)?.guild_id || G());
     if (location.hash !== '#guild') { location.hash = '#guild'; return; } render(); scrollTo(0, 0); return; }
+  if (d.rtab) { NUM.tab = d.rtab; render(); return; }
+  if (d.spinp) { NUM.spin = NUM.spin === d.spinp ? null : d.spinp; render(); return; }
   if (d.numr) { loadNums(d.numr); return; }
   if ('numg' in d && t.closest('#app')) { const id = +d.numg; NUM.guild = NUM.guild === id ? null : id; render();
     const o = document.getElementById('numopen'); if (o && o.getBoundingClientRect().top > innerHeight - 120) o.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }

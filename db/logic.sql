@@ -1495,8 +1495,15 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
   qm as (select k.id, k.created_at as at, k.title, k.guild_id as for_guild, k.pending, k.limited, k.org_wide, k.xp,
                 p.name, coalesce(p.role, 'admin') as role, p.guild_id as from_guild
            from quest.quests k cross join r left join quest.players p on p.id = k.posted_by
-          where k.created_at >= r.t0 and k.created_at < r.t1 order by k.created_at desc limit 500)
+          where k.created_at >= r.t0 and k.created_at < r.t1 order by k.created_at desc limit 500),
+  -- when each hero used their free spin (Unix seconds, newest first), the owner included, and everyone who has the Shop but didn't
+  fs as (select p.id, p.name, p.role, p.guild_id, p.active, coalesce(s.at, '[]'::jsonb) as at
+           from quest.players p cross join r
+           left join lateral (select jsonb_agg(extract(epoch from x.created_at)::bigint order by x.created_at desc) as at from quest.xp_log x
+                 where x.player_id = p.id and x.reason = 'Shop: free daily spin' and x.created_at >= r.t0 and x.created_at < r.t1) s on true
+          where s.at is not null or (p.active and quest.can(p, 'shop')))
   select jsonb_build_object('range', r.name, 'from', r.t0, 'to', least(r.t1, now()),
+    'spins', coalesce((select jsonb_agg(to_jsonb(fs) order by jsonb_array_length(fs.at) desc, fs.name) from fs), '[]'::jsonb),
     'made', coalesce((select jsonb_agg(to_jsonb(qm) order by qm.at desc) from qm), '[]'::jsonb),
     'turnins', coalesce((select jsonb_agg(jsonb_build_object('id', ti.id, 'at', ti.at, 'player_id', ti.player_id, 'name', ti.name, 'guild_id', ti.guild_id, 'quest_id', ti.quest_id,
         'title', ti.title, 'xp', ti.xp, 'limited', ti.limited, 'reviewed_at', ti.reviewed_at,
