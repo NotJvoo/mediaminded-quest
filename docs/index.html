@@ -1306,7 +1306,7 @@ function uGets() {
   return `<p class="payline" style="margin:14px 0 0">It pops up for: ${gs.map(({ g, ps }) => `<b>${esc(g.name)}</b> (${ps.map(p => esc(p.name)).join(', ') || 'nobody'}) <button class="link" type="button" data-ugets="${g.id}" aria-label="Change who gets it in ${esc(g.name)}">Change</button>`).join(' · ')}</p>
     <p class="payline" style="margin:6px 0 0">Guildmasters who can send orders too: ${S.players.filter(p => p.active && p.role === 'gm').map(p => `<b>${esc(p.name)}</b> (${p.orders ? 'yes' : 'no'}) <button class="link" type="button" data-uposter="${p.id}" data-on="${p.orders ? '' : 1}" aria-label="${p.orders ? 'Stop' : 'Let'} ${esc(p.name)} ${p.orders ? 'sending' : 'send'} orders">${p.orders ? 'Turn off' : 'Turn on'}</button>`).join(' · ') || 'nobody'}</p>`;
 }
-// "Send to the King", a bookmark for the owner. Clicked on an open lead in LeadPerfection, it opens this page with the link, the number and the town in the form.
+// "Send to the King", a bookmark for whoever may send orders. Clicked on an open lead in LeadPerfection, it opens this page with the link, the number and the town in the form.
 // It reads those off the page on the screen, nothing else, and sends nothing: they come over in the address after #orders, which never leaves the browser.
 const U_MARK = 'javascript:' + encodeURIComponent(`(()=>{const h=location.hostname,n=new URLSearchParams(location.search.toLowerCase()).get('custid');if(!/^[a-z0-9-]+\\.leadperfection\\.com$/.test(h)||!/^\\d+$/.test(n||'')){alert('Open a lead in LeadPerfection first, then click this.');return}const c=document.getElementById('city1'),w=open('${location.origin + location.pathname}#orders&at='+h+'&lead='+n+'&town='+encodeURIComponent((c?c.textContent:'').trim()),'mmq-orders');if(w)w.focus()})()`);
 let uFill = null;
@@ -1314,17 +1314,19 @@ function uTake() {   // what the bookmark brought, taken out of the address righ
   const m = location.hash.match(/^#orders&(.+)$/); if (!m) { if (location.hash !== '#orders') uFill = null; return; }
   const q = new URLSearchParams(m[1]), at = q.get('at') || '', lead = q.get('lead') || '';
   history.replaceState(null, '', location.pathname + location.search + '#orders');
-  uFill = /^[a-z0-9-]+\.leadperfection\.com$/.test(at) && /^\d{1,12}$/.test(lead) ? { lead, link: `https://${at}/leaddetail.html?custid=${lead}`, town: (q.get('town') || '').trim().slice(0, 60) } : null;
+  uFill = /^[a-z0-9-]+\.leadperfection\.com$/.test(at) && /^\d{1,12}$/.test(lead) ? { lead, link: `https://${at}/leaddetail.html?custid=${lead}`, town: (q.get('town') || '').trim().slice(0, 60), fresh: true } : null;
 }
+// a Guildmaster's form is under the orders, so go down to it once it's filled in
+function uShow() { const el = document.querySelector('.ufill'); if (!uFill?.fresh || !el) return; uFill.fresh = false; if (!isOwner()) el.scrollIntoView({ block: 'center', behavior: 'instant' }); }
 function uForm() {
-  const f = isOwner() && uFill || {};
+  const f = uFill || {};
   return `${f.lead ? `<p class="say ufill">${f.town ? `Lead ${f.lead} in ${esc(f.town)} is filled in.` : `Lead ${f.lead} is filled in, but its page didn’t show a town. You can type one.`}</p>` : ''}<form class="form" id="urgform"><label class="field wide"><span>Link to the lead</span><input type="url" name="link_url" id="ur-link" maxlength="1000" placeholder="https://" required autocomplete="off" value="${esc(f.link || '')}"></label>
       <label class="field wide"><span>What happened <small>(optional)</small></span><textarea name="note" id="ur-note" maxlength="1000"></textarea></label>
       <label class="field"><span>Who can answer</span><select name="who" id="ur-who">${Object.entries(UWHO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
       <label class="field"><span>Needed by <small>(optional)</small></span><input type="datetime-local" name="due_at" id="ur-due"></label>
       <label class="field"><span>Prospect number <small>(optional)</small></span><input type="text" name="lead" id="ur-lead" maxlength="40" autocomplete="off" placeholder="Read from the link" value="${esc(f.lead || '')}"></label>
-      ${isOwner() ? `<label class="field"><span>Town <small>(optional)</small></span><input type="text" name="town" id="ur-town" maxlength="60" autocomplete="off" value="${esc(f.town || '')}"></label>` : ''}
-      <div class="wide" style="text-align:center"><button class="btn red" type="submit">Send the order</button></div></form>`;
+      <label class="field"><span>Town <small>(optional)</small></span><input type="text" name="town" id="ur-town" maxlength="60" autocomplete="off" value="${esc(f.town || '')}"></label>
+      <div class="wide" style="text-align:center"><button class="btn red" type="submit">Send the order</button></div></form><div class="umark"><a class="btn sm" href="${esc(U_MARK)}" data-umark>Send to the King</a><p>Drag this button up to your bookmarks bar once. Then click it on any open lead, and the link, number and town fill in here.</p></div>`;
 }
 function viewOrders() {
   const own = isOwner(), posts = !!S.me.orders, open = uAll('open'), wait = uAll('submitted'), off = uAll('closed').sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at)), done = uAll('done').sort((a, b) => Date.parse(b.reviewed_at) - Date.parse(a.reviewed_at));
@@ -1333,7 +1335,7 @@ function viewOrders() {
     ${uAsk() && !own ? '<div class="ualert"><span>Turn on desktop alerts so you hear the King’s orders while you’re in another window.</span><button class="btn sm" type="button" data-ubell>Turn on alerts</button></div>' : ''}
     <div class="kpage">${kScroll(`<p class="say">${own ? 'Post a lead that needs a new appointment right away. It pops up on the screen of everyone listed below, and stays up until someone sets the new appointment.' : 'These customers need a new appointment right away. They’re open to everyone, and the first to set the new appointment gets 200 XP and 100 gold once it’s approved.'}</p>
     ${own ? sec('Waiting for your approval', wait) : ''}
-    ${own ? uForm() + `<div class="umark"><a class="btn sm" href="${esc(U_MARK)}" data-umark>Send to the King</a><p>Drag this button up to your bookmarks bar once. Then click it on any open lead, and the link, number and town fill in here.</p></div>` : ''}
+    ${own ? uForm() : ''}
     ${sec(own ? 'On the board' : 'Open to everyone', open) || (own ? '' : '<p class="none">The King has no orders right now.</p><p class="say">When he does, they pop up on your screen.</p>')}${own ? '' : sec('Waiting for the King’s approval', wait)}${posts && !own ? '<h2 class="usec">Send out an order</h2><p class="say">It pops up for everyone who gets the King’s orders. You can answer it too, and the King approves it.</p>' + uForm() : ''}`)}
     ${own ? uGets() : ''}
     ${off.length ? `<h2 class="usec">Taken off, no new appointment</h2><div class="ucards">${off.map(r => uCard(r)).join('')}</div>` : ''}
@@ -1652,6 +1654,7 @@ function render() {
   const m = document.getElementById('main');
   m.innerHTML = v === 'expedition' ? '<iframe id="expframe" class="expframe" src="expedition/?embed" title="Expedition"></iframe>' : v === 'raid' ? '<iframe id="expframe" class="expframe" src="raid/?embed" title="Raid"></iframe>' : v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'rewards' ? viewRewards() : v === 'shop' ? viewShop() : v === 'guild' ? viewGuild() : v === 'reports' ? viewReports() : v === 'orders' ? viewOrders() : v === 'bounties' ? viewBounties() : viewQuests();
   slotMount();
+  if (uFill?.fresh) setTimeout(uShow, 50);
   requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
   const fr = document.getElementById('expframe');   // the Expedition and the Raid grow to fit their content, so the page scrolls as one
   if (fr) fr.onload = () => { try { const d = fr.contentDocument, fit = () => fr.style.height = Math.ceil(d.body.getBoundingClientRect().height) + 'px'; d.documentElement.style.overflow = 'hidden'; new ResizeObserver(fit).observe(d.body); fit(); } catch (e) {} };
