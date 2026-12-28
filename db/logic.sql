@@ -281,7 +281,7 @@ create or replace function quest.crowns(org int) returns jsonb language sql stab
   select coalesce(jsonb_agg(to_jsonb(w) - 'last' order by w.kind desc), '[]'::jsonb)
     from (select distinct on (kind) * from c where kind is not null order by kind, day desc, n desc, last, player_id) w
 $f$;
--- Urgent reschedules. Setters or confirmers? Read from the board someone hunts on, like the crowns.
+-- Orders From the King (the `reschedules` part). Setters or confirmers? Read from the board someone hunts on, like the crowns.
 create or replace function quest.team_of(p quest.players) returns text language sql stable as $f$
   select quest.hunt_kind(title) from quest.bounties where id = quest.board_of(p)
 $f$;
@@ -324,7 +324,7 @@ begin
       raise exception '[409] That lead is already up'; end if;
     insert into quest.rescues(org_id, link_url, lead, note, who, due_at, posted_by) values (quest.org_of(me.guild_id), v_url,
       left(coalesce(nullif(trim(coalesce(b->>'lead', '')), ''), substring(v_url from '(?i)[?&]custid=(\d+)'), ''), 40), v_note, v_who, v_at, me.id) returning * into r;
-    insert into quest.events(kind, player_id, text) values ('u_post', me.id, 'An urgent reschedule went up');
+    insert into quest.events(kind, player_id, text) values ('u_post', me.id, 'New orders from the King went up');
     return jsonb_build_object('ok', true, 'id', r.id);
   end if;
   select * into r from quest.rescues where id = p_id and org_id = quest.org_of(me.guild_id) for update;
@@ -332,13 +332,13 @@ begin
   select name into v_name from quest.players where id = r.claimed_by;
   if act = 'claim' then
     if quest.boss(me) then raise exception '[400] Admins post these; heroes and Guildmasters claim them'; end if;
-    if not quest.can(me, 'reschedules') then raise exception '[403] Reschedules aren''t open to you'; end if;
+    if not quest.can(me, 'reschedules') then raise exception '[403] The King''s orders aren''t open to you'; end if;
     if not quest.may_rescue(me, r.who) then raise exception '[403] This one is for the %', case r.who when 'sets' then 'setters' else 'confirmers' end; end if;
     if r.status <> 'open' then raise exception '[409] %', case when r.claimed_by = me.id then 'You already have this one' else coalesce(v_name, 'Someone') || ' already has this one' end; end if;
     perform pg_advisory_xact_lock(hashtext('rescue' || me.id));
     if exists (select 1 from quest.rescues where claimed_by = me.id and status = 'claimed') then raise exception '[400] Finish the lead you have first'; end if;
     update quest.rescues set status = 'claimed', claimed_by = me.id, claimed_at = now(), claim_expires_at = now() + hold, new_at = null, proof = '', feedback = '', submitted_at = null where id = r.id;
-    insert into quest.events(kind, player_id, text) values ('u_claim', me.id, me.name || ' claimed an urgent reschedule');
+    insert into quest.events(kind, player_id, text) values ('u_claim', me.id, me.name || ' answered the King''s order');
   elsif act in ('submit', 'back') then
     if r.status <> 'claimed' or r.claimed_by is distinct from me.id then raise exception '[403] You don''t have this lead right now'; end if;
     if act = 'submit' then
@@ -346,29 +346,29 @@ begin
       if v_at is null then raise exception '[400] Add the new appointment''s date and time'; end if;
       if v_at <= now() then raise exception '[400] The new appointment has to be in the future'; end if;
       update quest.rescues set status = 'submitted', new_at = v_at, proof = v_note, submitted_at = now(), claim_expires_at = null where id = r.id;
-      insert into quest.events(kind, player_id, text) values ('u_submit', me.id, me.name || ' turned in an urgent reschedule');
+      insert into quest.events(kind, player_id, text) values ('u_submit', me.id, me.name || ' carried out the King''s order');
     else
       if v_note = '' then raise exception '[400] Say what you tried, so the next person knows'; end if;
       insert into quest.rescue_tries(rescue_id, player_id, kind, note) values (r.id, me.id, 'tried', v_note);
       update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, claim_expires_at = null, feedback = '', up_at = now() where id = r.id;
-      insert into quest.events(kind, player_id, text) values ('u_back', me.id, me.name || ' couldn''t reach the customer, so an urgent reschedule is up again');
+      insert into quest.events(kind, player_id, text) values ('u_back', me.id, me.name || ' couldn''t reach the customer, so the King''s order is up again');
     end if;
   elsif act = 'review' then
     if r.status <> 'submitted' then raise exception '[400] Nothing to approve on this one'; end if;
     if coalesce((b->>'approve')::boolean, false) then
       update quest.rescues set status = 'done', feedback = v_note, reviewed_at = now() where id = r.id;
-      insert into quest.xp_log(player_id, amount, gold, reason) values (r.claimed_by, r.xp, r.gold, 'Reschedule: ' || coalesce(nullif('lead ' || r.lead, 'lead '), 'number ' || r.id));
+      insert into quest.xp_log(player_id, amount, gold, reason) values (r.claimed_by, r.xp, r.gold, 'King''s order: ' || coalesce(nullif('lead ' || r.lead, 'lead '), 'number ' || r.id));
       perform quest.share_xp(r.claimed_by, r.xp);
       insert into quest.events(kind, player_id, text) values ('u_paid', r.claimed_by, v_name || ' saved an appointment (+' || r.xp || ' XP and ' || r.gold || ' gold)');
     else
-      update quest.rescues set status = 'claimed', claim_expires_at = now() + hold, feedback = coalesce(nullif(v_note, ''), 'This one isn''t rescheduled yet.') where id = r.id;
-      insert into quest.events(kind, player_id, text) values ('u_reject', r.claimed_by, 'An urgent reschedule went back to ' || v_name);
+      update quest.rescues set status = 'claimed', claim_expires_at = now() + hold, feedback = coalesce(nullif(v_note, ''), 'This one doesn''t have a new appointment yet.') where id = r.id;
+      insert into quest.events(kind, player_id, text) values ('u_reject', r.claimed_by, 'The King sent an order back to ' || v_name);
     end if;
   elsif act = 'free' then
     if r.status <> 'claimed' then raise exception '[400] Nobody is working on this one'; end if;
     insert into quest.rescue_tries(rescue_id, player_id, kind) values (r.id, r.claimed_by, 'freed');
     update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, claim_expires_at = null, feedback = '', up_at = now() where id = r.id;
-    insert into quest.events(kind, player_id, text) values ('u_free', r.claimed_by, 'An urgent reschedule was taken from ' || v_name || ' and is up again');
+    insert into quest.events(kind, player_id, text) values ('u_free', r.claimed_by, 'The King''s order was taken from ' || v_name || ' and is up again');
   elsif act = 'remove' then
     if r.status = 'done' then raise exception '[400] This one is already paid'; end if;
     update quest.rescues set status = 'removed' where id = r.id;
@@ -548,12 +548,12 @@ begin
     insert into quest.events(kind, player_id, quest_id, text, created_at)
       values ('expired', r.claimed_by, r.quest_id, r.who || '''s claim on ' || r.title || ' ran out. The quest is up for grabs again.', r.claim_expires_at);
   end loop;
-  -- an urgent reschedule nobody finished in time goes back up, and pops up for everyone again
+  -- a King's order nobody finished in time goes back up, and pops up for everyone again
   for r in select x.id, x.claimed_by, p.name as who from quest.rescues x join quest.players p on p.id = x.claimed_by
             where x.status = 'claimed' and x.claim_expires_at <= now() for update of x skip locked loop
     insert into quest.rescue_tries(rescue_id, player_id, kind) values (r.id, r.claimed_by, 'expired');
     update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, claim_expires_at = null, feedback = '', up_at = now() where id = r.id;
-    insert into quest.events(kind, player_id, text) values ('u_expired', r.claimed_by, r.who || ' ran out of time, so an urgent reschedule is up again');
+    insert into quest.events(kind, player_id, text) values ('u_expired', r.claimed_by, r.who || ' ran out of time, so the King''s order is up again');
   end loop;
 end $f$;
 
@@ -867,7 +867,7 @@ begin
     return jsonb_build_object('ok', true);
   end if;
 
-  -- ---------- urgent reschedules (quest.rescue_api) ----------
+  -- ---------- Orders From the King (quest.rescue_api) ----------
   m := regexp_match(p_path, '^/rescues(?:/(\d{1,9})/(claim|submit|back|review|free|remove))?$');
   if p_method = 'POST' and m is not null then return quest.rescue_api(me, coalesce(m[2], 'post'), m[1]::int, b); end if;
 
@@ -1455,8 +1455,8 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
   ev as (select e.player_id, count(*) filter (where e.kind = 'submit') as q_in, count(*) filter (where e.kind = 'reject') as q_back,
                 count(*) filter (where e.kind = 'b_bonus') as b_bonus
            from quest.events e, r where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
-  xl as (select x.player_id, count(*) filter (where x.quest_id is not null) as q_done, count(*) filter (where x.reason like 'Reschedule:%') as r_done, coalesce(sum(x.amount), 0) as xp,
-                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%' or x.reason like 'Reschedule:%'), 0) as gold
+  xl as (select x.player_id, count(*) filter (where x.quest_id is not null) as q_done, count(*) filter (where x.reason like 'King''s order:%') as r_done, coalesce(sum(x.amount), 0) as xp,
+                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%' or x.reason like 'King''s order:%'), 0) as gold
            from quest.xp_log x, r where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
   pl as (select p.id, p.name, p.role, p.active, p.guild_id,
                 coalesce(bt.b_in, 0) b_in, coalesce(bt.b_paid, 0) b_paid, coalesce(bt.b_back, 0) b_back, coalesce(bt.b_wait, 0) b_wait,

@@ -165,13 +165,20 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .mk.lim{color:#d9b3ff;border-color:#a35cff;text-shadow:0 0 10px #a35cff;box-shadow:0 0 10px #6a12c9aa}
 .qgrp.lim h3{color:#d9b3ff}
 /* urgent reschedules: the red bar on every page, the big pop-up and the board */
-.urgbar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:10px 16px;text-decoration:none;text-align:center;color:#fff;font:700 17px Cinzel,serif;border-bottom:1px solid #ff8a75;background:linear-gradient(90deg,#5c0f08,#b3261a 50%,#5c0f08);box-shadow:0 2px 16px #b3261a88}.urgbar:hover{filter:brightness(1.12)}
-.urgbar .lt,.urgtag{font:800 12px Cinzel,serif;letter-spacing:.12em;text-transform:uppercase;border:1px solid #ffc2b5;border-radius:20px;padding:2px 12px;background:#3d0905;color:#ffe3dc}.urgbar .timer{color:#fff;background:#3d0905;border:1px solid #ff8a75;border-radius:6px;padding:1px 8px}
-.urgpop{position:fixed;inset:0;z-index:57;display:grid;place-items:center;padding:20px;overflow:hidden auto;background:radial-gradient(circle at 50% 45%,#6b120af0,#140202f7 70%);animation:fade .25s}
-.urgbox{width:min(720px,100%);text-align:center;color:var(--ink);background:radial-gradient(ellipse at 20% 0,#fbf1d8,transparent 55%),linear-gradient(var(--parch),var(--parch2));border-radius:8px;box-shadow:0 0 0 4px #000,0 0 0 9px #c93423,0 0 0 11px #000,0 0 90px #ff3b22;padding:clamp(20px,4vw,38px);animation:pop .5s cubic-bezier(.2,1.4,.4,1);outline:none}
-.urgbox .urgtag{display:inline-block;font-size:16px;padding:5px 20px;background:#a5210f;border-color:#5c0f08;color:#fff}.urgbox h2{font-size:clamp(30px,5.4vw,50px);font-weight:800;color:#7b1509;margin:14px 0 18px}
-.urgbox .foot{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:18px}.urgbox .link{color:#7b2c10}.urgbox .ucard{background:#fff8e6}
-.ucards{display:grid;gap:14px}.ucard{text-align:left;color:var(--ink);background:linear-gradient(var(--parch),var(--parch2));border:1px solid #a77a20;border-left:7px solid #b3261a;border-radius:8px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;overflow-wrap:anywhere}
+.urgbar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:6px 16px;text-decoration:none;text-align:center;color:#fff;font:700 17px Cinzel,serif;border-bottom:1px solid #f2bb52;background:linear-gradient(90deg,#4a0a10,#9c0c1a 50%,#4a0a10);box-shadow:0 2px 16px #9c0c1a88}.urgbar:hover{filter:brightness(1.12)}.urgbar img{width:42px;height:42px}
+.urgbar .lt{color:#ffd76a}.urgbar .timer{color:#fff;background:#3d0509;border:1px solid #f2bb52;border-radius:6px;padding:1px 8px}.urgbar .timer.low{color:#ffd76a}
+.kwrap{container-type:inline-size;overflow:hidden}.kscroll{--u:calc(100cqw/20);position:relative;width:calc(20*var(--u));left:50%;transform:translateX(-50%);color:var(--ink)}
+.kmid{position:absolute;left:calc(2*var(--u));width:calc(16*var(--u));top:calc(7.1*var(--u));bottom:calc(7.3*var(--u));background:url(orders/mid.webp) 0 0/calc(16*var(--u)) calc(8*var(--u)) repeat-y}
+.ktop,.kft{position:absolute;left:0;width:100%;height:auto;display:block;pointer-events:none}.ktop{top:0}.kft{bottom:0}
+.kin{position:relative;width:calc(13.2*var(--u));margin:0 auto;padding:calc(7.1*var(--u)) 0 calc(6.7*var(--u));min-height:calc(15*var(--u))}
+.kin>.usec{color:#7d0a12;margin:24px 0 10px;text-align:center}.kin>.say{text-align:center;font-weight:600;max-width:58ch;margin:0 auto 6px;text-wrap:balance}.kin .none{text-align:center;font:700 20px Cinzel,serif;color:#7d0a12;margin:20px 0 4px}.kin .form{margin-top:18px}.kin .link{color:#7b2c10}
+.kpage{max-width:900px;margin:0 auto}
+.urgpop{position:fixed;inset:0;z-index:57;display:grid;place-items:center;padding:10px;overflow:hidden auto;background:radial-gradient(circle at 50% 45%,#8a5a12e6,#4a0a10f2 45%,#120203fa 85%);animation:fade .25s}
+.urgbox{width:min(780px,100%,max(88vh,350px));animation:pop .5s cubic-bezier(.2,1.4,.4,1);outline:none}.urgbox .kin{padding-bottom:calc(6.1*var(--u));min-height:0}
+.urgbox h2{font-size:clamp(20px,3.4cqw,28px);font-weight:800;color:#4a2a0f;margin:0 0 12px;text-align:center;text-wrap:balance}
+.urgbox .foot{display:flex;gap:4px 14px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:12px}
+@container(max-width:620px){.kscroll{--u:calc(100cqw/15.4)}.kin{width:calc(13.9*var(--u))}}
+.ucards{display:grid;gap:14px}.ucard{text-align:left;color:var(--ink);background:#fff8e6a8;border:1px solid #a77a20;border-left:7px solid #9c0c1a;border-radius:8px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;overflow-wrap:anywhere}
 .ucard>div:first-child{flex:1 1 300px}.ucard h3{font-size:23px;color:#4a2a0f}.ucard p{margin:6px 0 0}.ucard .umeta{color:var(--soft);font-weight:600}.ucard .udue{color:#96190c;font-weight:700}.ucard .timer{color:#96190c}.ucard a{color:#7b2c10;font-weight:600}.ucard ul{margin:8px 0 0;padding-left:20px;color:#5b4128}
 .ucard .uacts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.ucard.mine{border:3px solid #b3261a;border-left-width:9px;padding:22px 24px}.ucard.mine h3{font-size:28px}
 .usec{font-size:24px;color:var(--gold2);margin:28px 0 12px}.ualert{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 20px;padding:12px 18px;border:1px solid #c93423;border-radius:8px;background:#3a120c;color:#ffe3dc}.ualert span{flex:1 1 280px}
@@ -1048,7 +1055,7 @@ function notify() {
     const fresh = S.events.filter(e => +e.id > last).sort((a, b) => a.id - b.id);
     const subs = fresh.filter(e => e.kind === 'b_submit' && e.player_id !== S.me.id && (byGm(e) ? isAdmin() : myJob(e.guild_id)));   // one pop-up for all of them
     for (const e of fresh) {
-      if (e.kind === 'u_submit' ? isOwner() : U_SAY[e.kind] && e.player_id === S.me.id) { alertNote(U_SAY[e.kind], e.kind === 'u_submit' ? e.text + '.' : e.kind === 'u_reject' ? 'It’s still yours, with a fresh 30 minutes.' : 'It’s up for grabs again.', null, 'reschedules'); continue; }
+      if (e.kind === 'u_submit' ? isOwner() : U_SAY[e.kind] && e.player_id === S.me.id) { alertNote(U_SAY[e.kind], e.kind === 'u_submit' ? e.text + '.' : e.kind === 'u_reject' ? 'It’s still yours, with a fresh 30 minutes.' : 'It’s up for grabs again.', null, 'orders'); continue; }
       if (e.kind === 'takeback' && e.player_id === S.me.id) { alertNote('Rewards taken back', e.text + '.', S.quests.find(x => x.id === e.quest_id)); continue; }
       const q = S.quests.find(x => x.id === e.quest_id);
       if (isMaster()) {
@@ -1207,11 +1214,11 @@ let hallAll = ls.get('mmq-hall', true);   // an admin's Guild Hall: the list of 
 const setG = g => { if (isAdmin() && g) { viewG = g; ls.set('mmq-guild', g); hallAll = false; ls.set('mmq-hall', false); } };
 const guildOf = id => S.guilds.find(g => g.id === id), guildName = id => guildOf(id)?.name || 'the guild';
 // the parts of the site an admin can switch on or off for a guild (quest.guilds.features; the server checks them too)
-const PARTS = { quests: ['Quest Log', 'Quests heroes claim, work on and turn in'], bounties: ['Bounty Board', 'Daily wanted posters. Each one is good for one turn-in'], reschedules: ['Reschedules', 'Urgent leads that pop up on their screen'], expedition: ['Expedition', 'Solo boss runs that pay gold'], raid: ['Raid', 'The group boss fight for loot'], shop: ['Shop', 'Spins for gear, and the Forge'], rewards: ['Level rewards', 'The real prizes, starting with a free lunch at level 10'] };
+const PARTS = { quests: ['Quest Log', 'Quests heroes claim, work on and turn in'], bounties: ['Bounty Board', 'Daily wanted posters. Each one is good for one turn-in'], reschedules: ["King’s Orders", 'Orders From the King: urgent leads that pop up on their screen'], expedition: ['Expedition', 'Solo boss runs that pay gold'], raid: ['Raid', 'The group boss fight for loot'], shop: ['Shop', 'Spins for gear, and the Forge'], rewards: ['Level rewards', 'The real prizes, starting with a free lunch at level 10'] };
 const gHas = (g, k) => guildOf(g)?.features?.[k] !== false, has = k => isAdmin() || (gHas(S.me.guild_id, k) && !(isHero() && S.me.off?.includes(k)));
 const pGets = (p, k) => k === 'bounties' ? p.board !== false : !p.off?.includes(k);   // switched on for this hero (their guild needs it too)
 const hasQuests = () => has('quests') || S.quests.some(q => q.limited && inGroup(q) && q.active), hasBoard = () => has('bounties') && (isMaster() || S.me.board), homeTab = () => hasQuests() ? 'quests' : hasBoard() ? 'bounties' : has('expedition') ? 'expedition' : 'hero';
-const canOpen = v => ({ quests: hasQuests, bounties: hasBoard, guild: isMaster, reports: isOwner }[v] || (() => !PARTS[v] || has(v)))();
+const canOpen = v => ({ quests: hasQuests, bounties: hasBoard, guild: isMaster, reports: isOwner, orders: () => has('reschedules') }[v] || (() => !PARTS[v] || has(v)))();
 const byGm = x => pById(x.player_id)?.role === 'gm';
 const questsIn = g => S.quests.filter(q => q.guild_id === g || (!isMaster() && (q.org_wide || (q.limited && inGroup(q))))), toReview = g => questsIn(g).filter(q => q.status === 'submitted').length + waitingIn(g);
 const waitQ = () => isOwner() ? S.quests.filter(q => q.pending) : [];
@@ -1220,8 +1227,8 @@ const myJob = g => g === S.me.guild_id || (isAdmin() && !gmsOf(g).length);   // 
 const waitingIn = g => S.turnins.filter(t => t.status === 'pending' && t.guild_id === g && judges(t)).length;
 const guildPick = () => isAdmin() && S.guilds.length > 1 ? `<div class="gsel"><label for="gsel">Guild</label><select id="gsel">${S.guilds.map(g => `<option value="${g.id}" ${g.id === G() ? 'selected' : ''}>${esc(g.name)}${waitingIn(g.id) ? ` (${waitingIn(g.id)} waiting)` : ''}</option>`).join('')}</select></div>` : '';
 
-// ---------- urgent reschedules ----------
-// The owner posts a lead; it pops up for the whole org, whatever page they're on, until each person closes it. One hero at a time has it.
+// ---------- Orders From the King ----------
+// The owner posts a lead that needs a new appointment (quest.rescues in the database; the part is called `reschedules`). It pops up for the whole org, whatever page they're on, until each person closes it. One hero at a time has it.
 const UWHO = { all: 'Everyone', sets: 'The setters', confirms: 'The confirmers' }, TITLE = document.title;
 const uAll = s => (S?.rescues || []).filter(r => r.status === s), uMine = () => uAll('claimed').find(r => r.claimed_by === S.me.id);
 const uName = r => r.lead ? 'Lead ' + r.lead : 'A lead', uKey = r => r.id + '@' + r.up_at, uLeft = t => Date.parse(t) - nowS();
@@ -1230,11 +1237,13 @@ const uWhen = t => new Date(t).toLocaleString('en-US', { weekday: 'short', month
 const uShut = () => ls.get('mmq-urg-' + S.me.id, []), uRung = new Set();
 const uNew = () => !S?.me?.class || isOwner() ? [] : uAll('open').filter(r => r.last_by !== S.me.id && !uShut().includes(uKey(r)));
 const uClose = keys => ls.set('mmq-urg-' + S.me.id, [...uShut(), ...keys].slice(-200));
+const kScroll = inner => `<div class="kwrap"><div class="kscroll"><div class="kmid"></div><img class="ktop" src="orders/head.webp" alt="" width="1800" height="855"><img class="kft" src="orders/foot.webp" alt="" width="1800" height="756"><div class="kin">${inner}</div></div></div>`;
+const kNeed = n => n === 1 ? 'A customer needs a new appointment' : n + ' customers need new appointments';
 function urgBar() {
   const up = uAll('open').length, mine = uMine(), wait = isOwner() ? uAll('submitted').length : 0, out = [];
-  if (mine) out.push(`<a class="urgbar" href="#reschedules"><span class="lt">Yours</span><span>${esc(uName(mine))} is waiting on you</span>${uTimer(mine.claim_expires_at)}</a>`);
-  if (up) out.push(`<a class="urgbar" href="#reschedules"><span class="lt">Urgent</span><span>${up === 1 ? 'A customer needs' : up + ' customers need'} rescheduling</span></a>`);
-  if (wait) out.push(`<a class="urgbar" href="#reschedules"><span class="lt">Approve</span><span>${wait === 1 ? 'A reschedule is' : wait + ' reschedules are'} waiting for you</span></a>`);
+  if (mine) out.push(`<a class="urgbar" href="#orders"><img src="orders/crown.webp" alt="" width="160" height="160"><span class="lt">Your order</span><span>${esc(uName(mine))} is waiting on you</span>${uTimer(mine.claim_expires_at)}</a>`);
+  if (up) out.push(`<a class="urgbar" href="#orders"><img src="orders/crown.webp" alt="" width="160" height="160"><span class="lt">By order of the King</span><span>${kNeed(up)}</span></a>`);
+  if (wait) out.push(`<a class="urgbar" href="#orders"><img src="orders/crown.webp" alt="" width="160" height="160"><span class="lt">Your orders</span><span>${wait === 1 ? 'One is' : wait + ' are'} done and waiting for your approval</span></a>`);
   return out.join('');
 }
 // a horn, so it doesn't sound like the other alerts
@@ -1248,18 +1257,19 @@ function uHorn() {
 }
 const uAsk = () => 'Notification' in window && Notification.permission === 'default';
 // It sits on top of whatever is open and never redraws the page under it, so nothing being typed is lost. Only a raid fight holds it back.
-let uBack = null;
+let uBack = null, uPics;
 function urgAlert() {
+  if (has('reschedules')) uPics ||= ['head', 'mid', 'foot', 'crown'].map(n => { const i = new Image(); i.src = `orders/${n}.webp`; return i; });   // ready before the first order pops up
   const list = uNew(), o = document.getElementById('urgpop'), hold = location.hash === '#raid';
-  document.title = list.length ? '(!) Urgent reschedule' : TITLE;
+  document.title = list.length ? '(!) Orders From the King' : TITLE;
   if (!list.length || hold) { if (o) { const ids = o.dataset.ids.split(','), got = !list.length && uAll('claimed').find(r => ids.includes(String(r.id)) && r.claimed_by !== S.me.id); o.remove(); uBack?.isConnected && uBack.focus({ preventScroll: true }); uBack = null; if (got) toast(`${got.claimed_name} got ${uName(got) === 'A lead' ? 'the lead' : uName(got).toLowerCase()}`); } }
   else {
     const sig = list.map(r => uKey(r) + (r.due_at && uLeft(r.due_at) <= 0)).join() + uAsk() + !!uMine();
     if (!o || o.dataset.sig !== sig) {
       const el = o || document.createElement('div'); el.id = 'urgpop'; el.className = 'urgpop'; el.dataset.sig = sig; el.dataset.ids = list.map(r => r.id).join();
-      el.innerHTML = `<div class="urgbox" role="alertdialog" aria-modal="true" aria-labelledby="urgh" tabindex="-1"><span class="urgtag">Urgent</span><h2 id="urgh">${list.length === 1 ? 'A customer needs rescheduling' : list.length + ' customers need rescheduling'}</h2>
+      el.innerHTML = `<div class="urgbox" role="alertdialog" aria-modal="true" aria-labelledby="urgh" tabindex="-1">${kScroll(`<h2 id="urgh"><span class="vh">Orders From the King: </span>${kNeed(list.length)} right away</h2>
         <div class="ucards">${list.map(r => uCard(r)).join('')}</div>
-        <div class="foot"><button class="btn dark" type="button" data-ulater>${list.some(r => r.can) ? 'Not now' : 'Got it'}</button>${uAsk() ? '<button class="link" type="button" data-ubell>Alert me on my desktop too</button>' : ''}</div></div>`;
+        <div class="foot"><button class="btn dark" type="button" data-ulater>${list.some(r => r.can) ? 'Not now' : 'Got it'}</button>${uAsk() ? '<button class="link" type="button" data-ubell>Alert me on my desktop too</button>' : ''}</div>`)}</div>`;
       if (!o) { uBack = document.activeElement; document.body.appendChild(el); el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); uLater(); } }); }
       if (!o || !el.contains(document.activeElement)) el.firstChild.focus({ preventScroll: true });
     }
@@ -1268,7 +1278,7 @@ function urgAlert() {
   if (ring.length && !hold) {
     ring.forEach(r => uRung.add(uKey(r))); uHorn();
     if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') try {
-      const n = new Notification('Urgent: a customer needs rescheduling', { body: ring.map(r => uName(r) + (r.note ? ': ' + r.note : '')).join('\n').slice(0, 200), tag: 'mmq-urgent-' + uKey(ring[0]), requireInteraction: true, icon: document.querySelector('link[rel=icon]').href });
+      const n = new Notification('Orders From the King: ' + kNeed(ring.length).toLowerCase(), { body: ring.map(r => uName(r) + (r.note ? ': ' + r.note : '')).join('\n').slice(0, 200), tag: 'mmq-urgent-' + uKey(ring[0]), requireInteraction: true, icon: document.querySelector('link[rel=icon]').href });
       n.onclick = () => { focus(); n.close(); }; } catch (e) {}
   }
 }
@@ -1276,11 +1286,11 @@ function uLater() { uClose(uNew().map(uKey)); urgAlert(); }
 const U_TRY = { expired: 'ran out of time', freed: 'was taken off it' };
 function uCard(r, big) {
   const mine = r.claimed_by === S.me.id, log = (r.log || []).slice(-4), own = isOwner();
-  const acts = r.status === 'open' ? (r.can ? (uMine() ? '<b>Finish the one you have first</b>' : `<button class="btn red" type="button" data-uclaim="${r.id}">Claim it</button>`) : own ? '' : `<b>For ${UWHO[r.who].toLowerCase()}</b>`)
-    : r.status === 'claimed' ? (mine ? `<button class="btn" type="button" data-udone="${r.id}">It’s rescheduled</button><button class="btn dark" type="button" data-uback="${r.id}">Couldn’t reach them</button>` : own ? `<button class="btn sm dark" type="button" data-ufree="${r.id}">Free it up</button>` : '')
+  const acts = r.status === 'open' ? (r.can ? (uMine() ? '<b>Finish the one you have first</b>' : `<button class="btn red" type="button" data-uclaim="${r.id}">Answer the King</button>`) : own ? '' : `<b>For ${UWHO[r.who].toLowerCase()}</b>`)
+    : r.status === 'claimed' ? (mine ? `<button class="btn" type="button" data-udone="${r.id}">Appointment set</button><button class="btn dark" type="button" data-uback="${r.id}">Couldn’t reach them</button>` : own ? `<button class="btn sm dark" type="button" data-ufree="${r.id}">Free it up</button>` : '')
     : own ? `<button class="btn" type="button" data-uok="${r.id}">Pay ${pay(r.xp, r.gold)}</button><button class="btn sm dark" type="button" data-uno="${r.id}">Send back</button>` : '';
   return `<article class="ucard ${big ? 'mine' : ''}"><div><h3>${esc(uName(r))}</h3><p class="umeta">Pays ${pay(r.xp, r.gold)}${own && r.who !== 'all' ? ` · For ${UWHO[r.who].toLowerCase()}` : ''} · Posted ${rel(r.created_at)}</p>
-    ${r.due_at && r.status !== 'submitted' ? `<p class="udue">Reschedule by ${uWhen(r.due_at)} · ${uTimer(r.due_at)}</p>` : ''}${r.note ? `<p>${esc(r.note).replace(/\n/g, '<br>')}</p>` : ''}
+    ${r.due_at && r.status !== 'submitted' ? `<p class="udue">Needed by ${uWhen(r.due_at)} · ${uTimer(r.due_at)}</p>` : ''}${r.note ? `<p>${esc(r.note).replace(/\n/g, '<br>')}</p>` : ''}
     ${r.status === 'claimed' ? `<p><b>${mine ? 'You have it' : esc(r.claimed_name) + ' has it'}</b> · ${uTimer(r.claim_expires_at)}</p>` : ''}${r.status === 'submitted' ? `<p><b>${mine ? 'You' : esc(r.claimed_name)}</b> turned it in ${rel(r.submitted_at)}${r.new_at ? `. New appointment: <b>${uWhen(r.new_at)}</b>` : ''}</p>${r.proof ? `<p>${esc(r.proof).replace(/\n/g, '<br>')}</p>` : ''}${mine ? '<p>You’re paid once it’s approved.</p>' : ''}` : ''}
     ${r.feedback && r.status === 'claimed' ? `<div class="banner r">Sent back: ${esc(r.feedback)}</div>` : ''}
     ${log.length ? `<ul>${log.map(t => `<li>${esc(t.name)} ${U_TRY[t.kind] || 'tried'} ${rel(t.at)}${t.note ? `: ${esc(t.note)}` : ''}</li>`).join('')}</ul>` : ''}
@@ -1292,20 +1302,22 @@ function uGets() {
   const gs = S.guilds.filter(g => g.org_id === S.org?.id).map(g => ({ g, ps: gHas(g.id, 'reschedules') ? S.players.filter(p => p.active && p.guild_id === g.id && (p.role === 'gm' || (p.role === 'player' && pGets(p, 'reschedules')))) : [] }));
   return `<p class="payline" style="margin:14px 0 0">It pops up for: ${gs.map(({ g, ps }) => `<b>${esc(g.name)}</b> (${ps.map(p => esc(p.name)).join(', ') || 'nobody'}) <button class="link" type="button" data-ugets="${g.id}" aria-label="Change who gets it in ${esc(g.name)}">Change</button>`).join(' · ')}</p>`;
 }
-function viewReschedules() {
+function viewOrders() {
   const own = isOwner(), mine = uMine(), open = uAll('open'), busyNow = uAll('claimed').filter(r => r !== mine), wait = uAll('submitted'), done = uAll('done').sort((a, b) => Date.parse(b.reviewed_at) - Date.parse(a.reviewed_at));
   const sec = (h, rs) => rs.length ? `<h2 class="usec">${h}</h2><div class="ucards">${rs.map(r => uCard(r)).join('')}</div>` : '';
-  return `<h1 class="h1">Urgent Reschedules</h1><p class="sub">${own ? 'Post a lead that needs a new appointment right away. It pops up on the screen of everyone listed under the form, and the first person to claim it gets 30 minutes.' : 'These customers need a new appointment right away. The first person to claim one gets 30 minutes. Each one pays 200 XP and 100 gold once it’s approved.'}</p>
-    ${uAsk() && !own ? '<div class="ualert"><span>Turn on desktop alerts so you hear about these while you’re in another window.</span><button class="btn sm" type="button" data-ubell>Turn on alerts</button></div>' : ''}
-    ${mine ? `<h2 class="usec">Yours right now</h2>${uCard(mine, true)}` : ''}${own ? sec('Waiting for your approval', wait) : ''}
-    ${own ? `<form class="form dark-in panel" id="urgform"><label class="field wide"><span>Link to the lead</span><input type="url" name="link_url" id="ur-link" maxlength="1000" placeholder="https://" required autocomplete="off"></label>
-      <label class="field wide"><span>Why it needs rescheduling <small>(optional)</small></span><textarea name="note" id="ur-note" maxlength="1000"></textarea></label>
-      <label class="field"><span>Who can claim it</span><select name="who" id="ur-who">${Object.entries(UWHO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-      <label class="field"><span>Reschedule by <small>(optional)</small></span><input type="datetime-local" name="due_at" id="ur-due"></label>
+  return `<h1 class="vh">Orders From the King</h1>
+    ${uAsk() && !own ? '<div class="ualert"><span>Turn on desktop alerts so you hear the King’s orders while you’re in another window.</span><button class="btn sm" type="button" data-ubell>Turn on alerts</button></div>' : ''}
+    <div class="kpage">${kScroll(`<p class="say">${own ? 'Post a lead that needs a new appointment right away. It pops up on the screen of everyone listed below, and the first to answer has 30 minutes.' : 'These customers need a new appointment right away. The first to answer the King has 30 minutes. Each one pays 200 XP and 100 gold once it’s approved.'}</p>
+    ${mine ? `<h2 class="usec">Your order</h2>${uCard(mine, true)}` : ''}${own ? sec('Waiting for your approval', wait) : ''}
+    ${own ? `<form class="form" id="urgform"><label class="field wide"><span>Link to the lead</span><input type="url" name="link_url" id="ur-link" maxlength="1000" placeholder="https://" required autocomplete="off"></label>
+      <label class="field wide"><span>What happened <small>(optional)</small></span><textarea name="note" id="ur-note" maxlength="1000"></textarea></label>
+      <label class="field"><span>Who can answer</span><select name="who" id="ur-who">${Object.entries(UWHO).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+      <label class="field"><span>Needed by <small>(optional)</small></span><input type="datetime-local" name="due_at" id="ur-due"></label>
       <label class="field"><span>Prospect number <small>(optional)</small></span><input type="text" name="lead" id="ur-lead" maxlength="40" autocomplete="off" placeholder="Read from the link"></label>
-      <div class="wide"><button class="btn red" type="submit">Post it</button></div></form>${uGets()}` : ''}
-    ${sec('Up for grabs', open) || (mine || own ? '' : '<p class="empty">No urgent leads right now. When one goes up, it pops up on your screen.</p>')}${sec('Being worked on', busyNow)}${own ? '' : sec('Waiting for approval', wait)}
-    ${done.length ? `<h2 class="usec">Saved in the last 7 days</h2><div class="scroll"><table class="tbl"><thead><tr><th>Lead</th><th>Saved by</th><th>When</th>${own ? '<th>New appointment</th>' : ''}</tr></thead><tbody>${done.map(r => `<tr><td>${own ? `<a href="${esc(r.link_url)}" target="_blank" rel="noopener noreferrer">${esc(uName(r))}</a>` : esc(uName(r))}</td><td><b>${esc(r.claimed_name || 'unknown')}</b> <small style="color:#bfa77c">${esc(r.claimed_guild || '')}</small></td><td>${rel(r.reviewed_at)}</td>${own ? `<td>${r.new_at ? uWhen(r.new_at) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}`;
+      <div class="wide" style="text-align:center"><button class="btn red" type="submit">Send the order</button></div></form>` : ''}
+    ${sec('Waiting for an answer', open) || (mine || own ? '' : '<p class="none">The King has no orders right now.</p><p class="say">When he does, they pop up on your screen.</p>')}${sec('Being carried out', busyNow)}${own ? '' : sec('Waiting for the King’s approval', wait)}`)}
+    ${own ? uGets() : ''}
+    ${done.length ? `<h2 class="usec">Carried out in the last 7 days</h2><div class="scroll"><table class="tbl"><thead><tr><th>Lead</th><th>Carried out by</th><th>When</th>${own ? '<th>New appointment</th>' : ''}</tr></thead><tbody>${done.map(r => `<tr><td>${own ? `<a href="${esc(r.link_url)}" target="_blank" rel="noopener noreferrer">${esc(uName(r))}</a>` : esc(uName(r))}</td><td><b>${esc(r.claimed_name || 'unknown')}</b> <small style="color:#bfa77c">${esc(r.claimed_guild || '')}</small></td><td>${rel(r.reviewed_at)}</td>${own ? `<td>${r.new_at ? uWhen(r.new_at) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}</div>`;
 }
 // the pay, once the owner approves it
 function urgPaid() {
@@ -1313,9 +1325,9 @@ function urgPaid() {
   const k = 'mmq-urgpd-' + S.me.id, was = ls.get(k, []), won = uAll('done').filter(r => r.claimed_by === S.me.id && !was.includes(r.id)); if (!won.length) return;
   ls.set(k, [...was, ...won.map(r => r.id)].slice(-100));
   const say = won.find(r => r.feedback);
-  overlay(`<h2>Appointment saved!</h2><p class="what">${esc(won.map(uName).join(', '))}</p>${gains(won.reduce((a, r) => a + r.xp, 0), won.reduce((a, r) => a + r.gold, 0))}${say ? `<p style="color:#e0cca0;font-style:italic">“${esc(say.feedback)}”</p>` : ''}<button class="btn" data-close>Claim rewards</button>`, null, true);
+  overlay(`<h2>The King is pleased!</h2><p class="what">${esc(won.map(uName).join(', '))}</p>${gains(won.reduce((a, r) => a + r.xp, 0), won.reduce((a, r) => a + r.gold, 0))}${say ? `<p style="color:#e0cca0;font-style:italic">“${esc(say.feedback)}”</p>` : ''}<button class="btn" data-close>Claim rewards</button>`, null, true);
 }
-const U_SAY = { u_submit: 'Reschedule turned in', u_reject: 'Your reschedule was sent back', u_expired: 'Your 30 minutes ran out', u_free: 'A lead was taken off you' };
+const U_SAY = { u_submit: 'Your order was carried out', u_reject: 'The King sent it back', u_expired: 'Your 30 minutes ran out', u_free: 'A lead was taken off you' };
 async function urgClick(t, d) {
   const go = async (path, body, ok) => { t.disabled = true; try { await api('POST', '/rescues' + path, body); if (ok) toast(ok); await load(); } catch (err) { toast(err.message, true); t.disabled = false; await load(true); } return true; };
   const by = id => S.rescues.find(r => r.id === +id), sure = (say, path, ok) => { if (d.armed) return go(path, {}, ok); d.armed = 1; const was = t.textContent; t.textContent = say; setTimeout(() => { if (t.isConnected) { delete d.armed; t.textContent = was; } }, 3500); return true; };
@@ -1323,7 +1335,7 @@ async function urgClick(t, d) {
   if ('ulater' in d) { uLater(); return true; }
   if ('ubell' in d) { try { await Notification.requestPermission(); } catch (err) {} if (Notification.permission === 'granted') toast('Desktop alerts are on'); urgAlert(); if (!busy()) render(); return true; }
   if (d.uclaim) { t.disabled = true;
-    try { await api('POST', `/rescues/${d.uclaim}/claim`); uClose(uNew().map(uKey)); chime(true); toast('It’s yours. You have 30 minutes.'); if (location.hash !== '#reschedules') { if (ovOpen) toast('It’s yours. Find it under Reschedules.'); else location.hash = '#reschedules'; } await load(); }
+    try { await api('POST', `/rescues/${d.uclaim}/claim`); uClose(uNew().map(uKey)); chime(true); toast('It’s yours. You have 30 minutes.'); if (location.hash !== '#orders') { if (ovOpen) toast('It’s yours. Find it under King’s Orders.'); else location.hash = '#orders'; } await load(); }
     catch (err) { toast(err.message, true); t.disabled = false; await load(true); } return true; }
   if (d.ufree) return sure('Click again to free it', `/${d.ufree}/free`, 'It’s up for grabs again');
   if (d.udel) return sure('Click again to take it down', `/${d.udel}/remove`, 'Taken down');
@@ -1332,7 +1344,7 @@ async function urgClick(t, d) {
     modal(`<h2 style="font-size:28px;color:#4a2a0f">Send ${esc(uName(r).toLowerCase())} back?</h2><p>${esc(r.claimed_name)} keeps the lead and gets a fresh 30 minutes. Nothing is paid yet.</p><label class="field"><span>What’s wrong <small>(optional)</small></span><textarea name="note" id="un-note" maxlength="1000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn red" type="submit">Send it back</button></div>`, async fd => { await api('POST', `/rescues/${r.id}/review`, { approve: false, note: fd.get('note') }); toast('Sent back'); }); return true; }
   if (d.udone) { const r = by(d.udone);
-    modal(`<h2 style="font-size:28px;color:#4a2a0f">${esc(uName(r))} is rescheduled</h2><p>You get ${pay(r.xp, r.gold)} once it’s approved.</p><label class="field"><span>New appointment</span><input type="datetime-local" name="new_at" id="ud-at" required></label>
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">${esc(uName(r))} has a new appointment</h2><p>You get ${pay(r.xp, r.gold)} once it’s approved.</p><label class="field"><span>New appointment</span><input type="datetime-local" name="new_at" id="ud-at" required></label>
       <label class="field"><span>Anything else to know <small>(optional)</small></span><textarea name="note" id="ud-note" maxlength="1000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Not yet</button><button class="btn" type="submit">Turn it in</button></div>`,
       async fd => { await api('POST', `/rescues/${r.id}/submit`, { new_at: new Date(fd.get('new_at')).toISOString(), note: fd.get('note') }); chime(); toast('Turned in. You’re paid once it’s approved.'); }); return true; }
@@ -1483,7 +1495,7 @@ function guildPlayers() {
   const adm = isAdmin(), mayEdit = p => isOwner() || (adm ? p.id === S.me.id || !['admin', 'orgadmin'].includes(p.role) : p.role === 'player');
   return `<form class="form dark-in panel" id="addplayer" style="margin-bottom:18px"><label class="field"><span>Name they sign in with</span><input type="text" name="name" id="np-name" maxlength="40" required autocomplete="off"></label>
       <label class="field"><span>PIN (4 to 12 digits${adm ? ', 6 or more for a Guildmaster' : ''})</span><input type="text" name="pin" id="np-pin" inputmode="numeric" pattern="[0-9]{4,12}" required autocomplete="off"></label>
-      ${adm ? `<label class="field"><span>Role</span><select name="role" id="np-role">${roleOpts('player')}</select></label><label class="field"><span>Guild</span><select name="guild_id" id="np-guild">${guildOpts(G())}</select></label>${gHas(G(), 'bounties') ? '<label class="field"><span>What a hero gets</span><select name="gets" id="np-gets"><option value="all">Everything their guild has</option><option value="bounties">Bounties and reschedules only</option></select></label>' : ''}${gHas(G(), 'bounties') && boardsOf(G()).length > 1 ? `<label class="field"><span>Their Bounty Board</span><select name="board_id" id="np-board">${boardsOf(G()).map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}` : ''}
+      ${adm ? `<label class="field"><span>Role</span><select name="role" id="np-role">${roleOpts('player')}</select></label><label class="field"><span>Guild</span><select name="guild_id" id="np-guild">${guildOpts(G())}</select></label>${gHas(G(), 'bounties') ? '<label class="field"><span>What a hero gets</span><select name="gets" id="np-gets"><option value="all">Everything their guild has</option><option value="bounties">Bounties and King’s Orders only</option></select></label>' : ''}${gHas(G(), 'bounties') && boardsOf(G()).length > 1 ? `<label class="field"><span>Their Bounty Board</span><select name="board_id" id="np-board">${boardsOf(G()).map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></label>` : ''}` : ''}
       <div style="align-self:end"><button class="btn" type="submit">Add to guild</button></div></form>
     <div class="scroll"><table class="tbl"><thead><tr><th>Player</th><th>Class</th><th>Level</th><th>Last seen</th><th></th></tr></thead><tbody>${S.players.filter(p => p.guild_id === G()).map(p => `<tr style="${p.active ? '' : 'opacity:.5'}"><td><b>${esc(p.name)}</b>${p.role !== 'player' ? ` <span class="tag" style="border-color:#806240">${ROLE[p.role]}</span>` : ''}${p.active ? '' : ' (inactive)'}</td>
       <td>${esc(CLASSES[p.class]?.n || '-')}</td><td>${lvl(p.xp)} <span style="color:#bfa77c">(${fmt(p.xp)} XP)</span></td><td style="white-space:nowrap">${p.last_seen ? rel(p.last_seen) : 'never'}</td>
@@ -1500,7 +1512,7 @@ function guildAccess() {
   return `<form class="panel dark-in" id="accessform" style="margin-top:26px"><h2 style="font-size:24px;color:var(--gold2)">Who gets what</h2><p style="margin:6px 0 14px;color:#e0cca0">Uncheck a box and that part of the site disappears for that hero. They keep everything they earned. Guildmasters always get everything their guild has, and you choose if they hunt bounties in the Bounty Board tab.</p>
     <table class="tbl acc"><thead><tr><th>Hero</th><th>Gets</th>${ks.map(k => `<th>${PARTS[k][0]}</th>`).join('')}</tr></thead><tbody>
       ${hs.length > 1 ? `<tr class="everyone"><td><b>Everyone</b></td><td></td>${ks.map(k => `<td><label class="chk"><input type="checkbox" data-col="${k}" ${hs.every(p => pGets(p, k)) ? 'checked' : ''} aria-label="${PARTS[k][0]} for everyone"><span>${PARTS[k][0]}</span></label></td>`).join('')}</tr>` : ''}
-      ${hs.map(p => `<tr data-hero="${p.id}"><td><b>${esc(p.name)}</b></td><td><select data-preset aria-label="What ${esc(p.name)} gets">${[['all', 'Everything'], ks.includes('bounties') && ks.length > 1 && ['bounties', ks.includes('reschedules') ? 'Bounties and reschedules' : 'Bounty Board only'], ['none', 'Nothing'], ['mix', 'Custom']].filter(Boolean).map(([v, l]) => `<option value="${v}" ${v === presetOf(ks.map(k => [k, pGets(p, k)])) ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+      ${hs.map(p => `<tr data-hero="${p.id}"><td><b>${esc(p.name)}</b></td><td><select data-preset aria-label="What ${esc(p.name)} gets">${[['all', 'Everything'], ks.includes('bounties') && ks.length > 1 && ['bounties', ks.includes('reschedules') ? 'Bounties and King’s Orders' : 'Bounty Board only'], ['none', 'Nothing'], ['mix', 'Custom']].filter(Boolean).map(([v, l]) => `<option value="${v}" ${v === presetOf(ks.map(k => [k, pGets(p, k)])) ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
         ${ks.map(k => `<td><label class="chk"><input type="checkbox" data-part1="${k}" ${pGets(p, k) ? 'checked' : ''} aria-label="${PARTS[k][0]} for ${esc(p.name)}"><span>${PARTS[k][0]}</span></label>${k === 'bounties' && boardsOf(g).length > 1 ? `<select data-board1 aria-label="Which Bounty Board ${esc(p.name)} gets">${boardsOf(g).map(b => `<option value="${b.id}" ${b.id === p.board_id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>` : ''}</td>`).join('')}</tr>`).join('')}</tbody></table>
     ${note}<div style="margin-top:14px"><button class="btn" type="submit">Save changes</button></div></form>`;
 }
@@ -1598,7 +1610,7 @@ function render() {
   if (!S) { app.innerHTML = '<div class="gate"><p class="cz" style="color:var(--gold2)">Opening the guild hall&hellip;</p></div>'; return; }
   if (!S.me.class || picking) return renderPick();
   let v = (location.hash || '#' + homeTab()).slice(1);
-  if (!['quests', 'bounties', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild', 'reports', 'reschedules'].includes(v) || !canOpen(v)) v = homeTab();
+  if (!['quests', 'bounties', 'expedition', 'raid', 'board', 'hero', 'rewards', 'shop', 'guild', 'reports', 'orders'].includes(v) || !canOpen(v)) v = homeTab();
   if (v !== 'board') skyShown = false;
   if (v === 'hero' && heroTab === 'titles') seeTitles();   // before the tabs are drawn, so the Hero number clears right away
   const pending = isMaster() ? S.guilds.reduce((n, g) => n + (myJob(g.id) ? toReview(g.id) : S.turnins.filter(t => t.guild_id === g.id && t.status === 'pending' && byGm(t)).length), 0) + (isOwner() ? S.reward_claims.filter(c => !c.delivered_at).length + waitQ().length : 0) : 0;
@@ -1608,14 +1620,14 @@ function render() {
   const tab = (id, label, n) => `<a href="#${id}" class="${v === id ? 'on' : ''}">${label}${n ? `<span class="badge">${n}</span>` : ''}</a>`;
   app.innerHTML = `<header class="top"><div class="wrap topin">
       <a class="brand" href="#${homeTab()}">MediaMinded <b>Quest</b></a>
-      <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${hasBoard() ? tab('bounties', 'Bounty Board') : ''}${!has('reschedules') ? '' : tab('reschedules', 'Reschedules', isOwner() ? uAll('submitted').length : uAll('open').filter(r => r.can).length + (uMine() ? 1 : 0))}${has('expedition') ? tab('expedition', 'Expedition') : ''}${has('raid') ? tab('raid', 'Raid') : ''}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length + newTitles().length)}${has('rewards') ? tab('rewards', 'Rewards', rwReady) : ''}${!has('shop') ? '' : `<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>`}${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}${isOwner() ? tab('reports', 'Reports') : ''}</nav>
+      <nav class="tabs" aria-label="Main">${hasQuests() ? tab('quests', 'Quest Log', mineReady) : ''}${hasBoard() ? tab('bounties', 'Bounty Board') : ''}${!has('reschedules') ? '' : tab('orders', 'King’s Orders', isOwner() ? uAll('submitted').length : uAll('open').filter(r => r.can).length + (uMine() ? 1 : 0))}${has('expedition') ? tab('expedition', 'Expedition') : ''}${has('raid') ? tab('raid', 'Raid') : ''}${tab('board', 'Leaderboard')}${tab('hero', 'Hero', readyTiers().length + newTitles().length)}${has('rewards') ? tab('rewards', 'Rewards', rwReady) : ''}${!has('shop') ? '' : `<a href="#shop" class="${v === 'shop' ? 'on' : ''}${freeReady() ? ' pinged' : ''}"${freeReady() ? ' aria-label="Shop, free spin ready"' : ''}>Shop${unopened().length ? `<span class="badge">${unopened().length}</span>` : ''}${freeReady() ? '<span class="ping" aria-hidden="true"></span>' : ''}</a>`}${isMaster() ? tab('guild', 'Guild Hall', pending) : ''}${isOwner() ? tab('reports', 'Reports') : ''}</nav>
       <a class="me" id="mebar" href="#hero" title="Open your hero"></a>
       ${canAlert ? '<button class="bell" id="bell" type="button" title="Get a desktop alert when a quest is posted, a new Bounty Board goes up or a raid opens"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3a1.5 1.5 0 0 0-3 0v1.16A7 7 0 0 0 5 11v5l-2 2v1h18v-1z"/></svg>Alerts</button>' : ''}
       <button class="snd" id="snd" type="button" aria-label="${sound ? 'Turn sound off' : 'Turn sound on'}" title="Sound">${sound ? '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm18.4 3l2.1-2.1-1.4-1.4L20 10.6l-2.1-2.1-1.4 1.4 2.1 2.1-2.1 2.1 1.4 1.4 2.1-2.1 2.1 2.1 1.4-1.4z"/></svg>'}</button>
     </div></header><div id="urgslot">${urgBar()}</div>${limBar()}<main class="wrap" id="main"></main>`;
   refreshTop();
   const m = document.getElementById('main');
-  m.innerHTML = v === 'expedition' ? '<iframe id="expframe" class="expframe" src="expedition/?embed" title="Expedition"></iframe>' : v === 'raid' ? '<iframe id="expframe" class="expframe" src="raid/?embed" title="Raid"></iframe>' : v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'rewards' ? viewRewards() : v === 'shop' ? viewShop() : v === 'guild' ? viewGuild() : v === 'reports' ? viewReports() : v === 'reschedules' ? viewReschedules() : v === 'bounties' ? viewBounties() : viewQuests();
+  m.innerHTML = v === 'expedition' ? '<iframe id="expframe" class="expframe" src="expedition/?embed" title="Expedition"></iframe>' : v === 'raid' ? '<iframe id="expframe" class="expframe" src="raid/?embed" title="Raid"></iframe>' : v === 'board' ? viewBoard() : v === 'hero' ? viewHero() : v === 'rewards' ? viewRewards() : v === 'shop' ? viewShop() : v === 'guild' ? viewGuild() : v === 'reports' ? viewReports() : v === 'orders' ? viewOrders() : v === 'bounties' ? viewBounties() : viewQuests();
   slotMount();
   requestAnimationFrame(() => document.querySelectorAll('[data-w]').forEach(el => el.style.width = el.dataset.w));
   const fr = document.getElementById('expframe');   // the Expedition and the Raid grow to fit their content, so the page scrolls as one
@@ -2471,7 +2483,7 @@ function viewGuild() {
 // ---------- the owner's numbers: each guild's turn-ins and earnings over a stretch of time, then each player ----------
 const NUM = { range: 'today', data: null, busy: false, err: '', guild: null, sort: 'b_paid', at: 0 };
 const NRANGE = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month'], ['all', 'All time']];
-const NCOLS = [['b_in', 'Bounties in'], ['b_paid', 'Paid'], ['b_back', 'Sent back'], ['b_wait', 'Waiting'], ['b_bonus', 'Daily bonus'], ['q_in', 'Quests in'], ['q_done', 'Quests done'], ['q_back', 'Sent back'], ['r_done', 'Reschedules'], ['xp', 'XP'], ['gold', 'Gold']];
+const NCOLS = [['b_in', 'Bounties in'], ['b_paid', 'Paid'], ['b_back', 'Sent back'], ['b_wait', 'Waiting'], ['b_bonus', 'Daily bonus'], ['q_in', 'Quests in'], ['q_done', 'Quests done'], ['q_back', 'Sent back'], ['r_done', 'King’s Orders'], ['xp', 'XP'], ['gold', 'Gold']];
 const nSum = ps => Object.fromEntries(NCOLS.map(([k]) => [k, ps.reduce((a, p) => a + (+p[k] || 0), 0)]));
 // quiet: the page's own 20-second refresh. It keeps what's on screen until the new count is in, and a failed one leaves the last count up.
 async function loadNums(range = NUM.range, quiet) {
@@ -2486,7 +2498,7 @@ function numbersView() {
   if (NUM.err) return bar + `<p class="empty">${esc(NUM.err)}</p>`;
   if (!d) return bar;
   const tile = (n, l) => `<div><b>${fmt(n)}</b><span>${l}</span></div>`;
-  const sumTiles = t => `<div class="numsum">${tile(t.b_paid, `bounties paid of ${fmt(t.b_in)} turned in`)}${tile(t.b_bonus, 'daily bonuses won')}${tile(t.q_done, `quests done of ${fmt(t.q_in)} turned in`)}${tile(t.b_wait, 'bounties waiting to be paid')}${tile(t.xp, 'XP earned')}${tile(t.gold, 'gold from quests, bounties and reschedules')}</div>`;
+  const sumTiles = t => `<div class="numsum">${tile(t.b_paid, `bounties paid of ${fmt(t.b_in)} turned in`)}${tile(t.b_bonus, 'daily bonuses won')}${tile(t.q_done, `quests done of ${fmt(t.q_in)} turned in`)}${tile(t.b_wait, 'bounties waiting to be paid')}${tile(t.xp, 'XP earned')}${tile(t.gold, 'gold from quests, bounties and the King’s orders')}</div>`;
   const all = nSum(d.guilds.flatMap(x => x.players)), g = NUM.guild != null && d.guilds.find(x => x.id === NUM.guild);
   // the open guild's players, right under the cards: one at a time, and clicking another guild swaps it
   const table = g => { const k = NUM.sort, ps = [...g.players].sort((a, b) => (b[k] - a[k]) || a.name.localeCompare(b.name)), t = nSum(ps);

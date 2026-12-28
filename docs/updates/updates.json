@@ -2,15 +2,15 @@
   {
     "v": "3.0",
     "date": "2026-12-28",
-    "title": "Urgent Reschedules",
-    "summary": "When a customer needs a new appointment right away, it now pops up on your screen. The first person to claim it gets it.",
+    "title": "Orders From the King",
+    "summary": "When a customer needs a new appointment right away, the King sends an order and it pops up on your screen. The first hero to answer gets it.",
     "new": [
-      "Urgent Reschedules: when a lead needs a new appointment right away, a big red pop-up comes up on your screen, whatever page you're on. A red banner stays across the top until someone claims it.",
-      "The first person to claim a lead has 30 minutes to reschedule it. Enter the new date, turn it in, and you get 200 XP and 100 gold once it's approved.",
+      "Orders From the King: when a customer needs a new appointment right away, a royal scroll pops up on your screen, whatever page you're on. A banner with the King's crown stays across the top until someone answers.",
+      "The first hero to answer the King has 30 minutes to set a new appointment. Enter the new date, turn it in, and you get 200 XP and 100 gold once it's approved.",
       "Couldn't reach the customer? Say what you tried and put it back. It pops up again for the next person, and they can see what's already been tried.",
-      "The new Reschedules tab shows every lead that's up, who has one, and who saved an appointment in the last 7 days.",
-      "Turn on desktop alerts to hear about a lead while you're in another window.",
-      "Admins can pick who gets Reschedules in the Guild Hall, under Players, next to the other switches."
+      "The new King's Orders tab shows every order that's up, who has one, and who carried one out in the last 7 days.",
+      "Turn on desktop alerts to hear about an order while you're in another window.",
+      "Admins can pick who gets the King's Orders in the Guild Hall, under Players, next to the other switches."
     ],
     "changed": [
       "Pages left open in a background tab now check for news about once a minute."
