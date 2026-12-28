@@ -88,6 +88,9 @@ main.wrap{padding-block:20px 60px}
 /* quest log */
 .log{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
 .qlist{display:grid;gap:14px;position:sticky;top:96px;max-height:calc(100vh - 120px);overflow:auto;padding:4px}
+.oldbar{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 14px;background:#2a1b10;border:1px solid #5c4027;border-radius:8px;color:#e8d6ad;font:700 15px Alegreya,serif;text-align:left;cursor:pointer}
+.oldbar:hover{border-color:var(--gold2);color:var(--gold2)}.oldbar svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2.5;transition:transform .15s}.oldbar[aria-expanded=true] svg{transform:rotate(180deg)}
+.tbl td.oldtd{padding:14px 0 8px;border-bottom:0}.qgrp .oldbar+.qi{margin-top:6px}
 .qgrp h3{font-size:14px;color:#cdb68a;margin:0 0 6px;font-family:Alegreya,serif;font-weight:700}
 .qi{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:8px;border:1px solid #5c4027;background:#24170d;cursor:pointer;color:var(--parch);min-height:52px}
 .qi:hover{border-color:var(--gold);background:#2f1e11}
@@ -1482,6 +1485,9 @@ function refreshTop() {
     <div class="xpbar" title="${fmt(p.xp)} XP"><i data-w="${pct}%" style="width:${pct}%"></i></div><div class="xpt"><span>Lv ${L} · ${fmt(p.gold)}g</span><span>${L >= 60 ? 'Max' : fmt(b - p.xp) + ' to Lv ' + (L + 1)}</span></div></div>`;
 }
 
+// finished quests (and limited ones that ran out of time) wait under a bar that opens on a click, so the lists show what's still in play
+const oldOpen = { hall: false, log: false }, isOld = q => !q.pending && (q.status === 'complete' || (limOver(q) && q.status !== 'submitted'));
+const oldBar = (k, label, n) => `<button class="oldbar" type="button" data-oldq="${k}" aria-expanded="${oldOpen[k]}"><span>${label} (${n})</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>`;
 function qStatus(q) {
   const n = q.objectives.length, done = q.checked.filter(Boolean).length, who = pById(q.claimed_by), mine = q.claimed_by === S.me.id;
   if (q.status === 'complete') return { mk: '✓', cls: 'd', label: 'Completed' + (q.limited ? ' by the guild' : who ? ' by ' + who.name : '') };
@@ -1520,7 +1526,7 @@ function viewQuests() {
   const flat = groups.flatMap(g => g[1]);
   if (!flat.length) return newsBar() + head + `${guildPick()}<p class="sub">${adm && !gHas(G(), 'quests') ? 'The Quest Log is off for this guild. Turn it on in the Guild Hall, under Guild settings.' : `No quests yet. ${adm ? 'Post the first one from the Guild Hall.' : 'The Guildmaster hasn’t posted any quests for you yet.'}`}</p>`;
   if (!flat.some(q => q.id === selQ)) selQ = flat[0].id;
-  const list = groups.map(([t, qs]) => `<div class="qgrp${t === 'Limited time' ? ' lim' : ''}"><h3>${esc(t)}</h3>${qs.map(q => { const s = qStatus(q);
+  const list = groups.map(([t, qs]) => `<div class="qgrp${t === 'Limited time' ? ' lim' : ''}">${t === 'Completed' ? oldBar('log', t, qs.length) : `<h3>${esc(t)}</h3>`}${(t === 'Completed' && !oldOpen.log ? [] : qs).map(q => { const s = qStatus(q);
     return `<button class="qi ${q.id === selQ ? 'on' : ''}" data-q="${q.id}" type="button"><span class="mk ${s.cls}">${s.mk}</span><span><span class="t">${esc(q.title)}</span><br><span class="s">${esc(s.label)}${q.elite && !q.limited ? ' · Elite' : ''}</span></span></button>`; }).join('')}</div>`).join('');
   return newsBar() + head + `<p class="sub">${!has('quests') ? 'Your guild doesn’t have the Quest Log, so this shows only the limited quests you’re in. Tick objectives and turn it in with everyone else.' : adm ? 'See who has claimed what and how long they have left. Heroes claim quests; you approve the turn-ins.' : 'Claim a quest to make it yours. You have a set time to finish and turn it in, or it goes back on the board for someone else. XP lands when the Guildmaster approves it.'}</p>${guildPick()}
     <div class="log"><div class="qlist">${list}</div>${questDetail(S.quests.find(q => q.id === selQ))}</div>`;
@@ -2279,9 +2285,13 @@ function viewGuild() {
       return `<div class="parch ti"><h2 style="font-size:24px;color:#4a2a0f">${esc(q.title)}</h2><p class="meta" style="margin:0">Turned in by ${esc(sub?.name || 'unknown')} ${rel(q.submitted_at)} · Pays ${fmt(q.xp)} XP${q.gold ? ' and ' + q.gold + 'g' : ''}</p>
        ${q.note ? `<div class="banner y">“${esc(q.note)}”</div>` : '<p class="empty" style="padding:0">No note left.</p>'}
        <div class="acts"><button class="btn" type="button" data-review="${q.id}">Review</button><button class="link" type="button" data-goq="${q.id}">Open quest</button></div></div>`; }).join('')}</div>` : '<p class="empty">No quests waiting for approval.</p>';
-  if (gtab === 'quests') body = (!on('quests') && !adm && editQ === null ? `<p class="payline" style="margin:0 0 14px">${esc(guildOf(g)?.name || "Your guild")} doesn’t have the Quest Log, but you can still write quests and send them to another guild in ${esc(S.org?.name || 'the org')}.</p>` : '') + (editQ !== null ? questEditor() : SC.open ? scribeView() : `<p class="gacts" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-editq="new">Post a new quest</button><button class="btn claude" type="button" data-scribe>✦ Write one with Claude</button>${S.scribe_left != null ? `<span style="color:#cdb68a">${S.scribe_left} message${S.scribe_left === 1 ? '' : 's'} left today</span>` : ''}</p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>Pays</th><th></th></tr></thead><tbody>${qs.map(q => `<tr><td><b>${esc(q.title)}</b>${q.pending ? ` <span class="tag wait">${isOwner() ? 'Needs your approval' : 'Waiting for approval'}</span>` : ''}${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${q.pending ? 'Not posted yet' : esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
-      <td style="white-space:nowrap">${q.pending && isOwner() ? `<button class="btn sm" type="button" data-okq="${q.id}">Approve</button> ` : ''}<button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button> ${rewriteBtn(q)}${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`);
+  if (gtab === 'quests') {
+    const at = q => Date.parse(q.reviewed_at || q.ends_at) || 0, old = qs.filter(isOld).sort((x, y) => at(y) - at(x)), now = qs.filter(q => !isOld(q));
+    const row = q => `<tr><td><b>${esc(q.title)}</b>${q.pending ? ` <span class="tag wait">${isOwner() ? 'Needs your approval' : 'Waiting for approval'}</span>` : ''}${q.active ? '' : ' <span class="tag">Hidden</span>'}</td><td>${q.pending ? 'Not posted yet' : esc(qStatus(q).label)}</td><td>${esc(q.party.map(pById).filter(Boolean).map(p => p.name).join(', ') || 'Anyone')}</td><td style="white-space:nowrap">${pay(q.xp, q.gold) || 'Nothing'}</td>
+      <td style="white-space:nowrap">${q.pending && isOwner() ? `<button class="btn sm" type="button" data-okq="${q.id}">Approve</button> ` : ''}<button class="btn sm dark" type="button" data-editq="${q.id}">Edit</button> ${rewriteBtn(q)}${q.status === 'complete' || q.status === 'submitted' ? ` <button class="btn sm dark" type="button" data-reopen="${q.id}">Put back on board</button>` : ''}</td></tr>`;
+    body = (!on('quests') && !adm && editQ === null ? `<p class="payline" style="margin:0 0 14px">${esc(guildOf(g)?.name || "Your guild")} doesn’t have the Quest Log, but you can still write quests and send them to another guild in ${esc(S.org?.name || 'the org')}.</p>` : '') + (editQ !== null ? questEditor() : SC.open ? scribeView() : `<p class="gacts" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="btn" type="button" data-editq="new">Post a new quest</button><button class="btn claude" type="button" data-scribe>✦ Write one with Claude</button>${S.scribe_left != null ? `<span style="color:#cdb68a">${S.scribe_left} message${S.scribe_left === 1 ? '' : 's'} left today</span>` : ''}</p>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Quest</th><th>Status</th><th>Who can claim</th><th>Pays</th><th></th></tr></thead><tbody>${now.map(row).join('') || '<tr><td colspan="5">No quests in play right now.</td></tr>'}${old.length ? `<tr><td class="oldtd" colspan="5">${oldBar('hall', 'Finished quests', old.length)}</td></tr>${oldOpen.hall ? old.map(row).join('') : ''}` : ''}</tbody></table></div>`);
+  }
   if (gtab === 'players') body = guildPlayers();
   if (gtab === 'bonus') body = `<form class="form dark-in panel" id="bonusform"><label class="field"><span>Player</span><select name="player_id" id="bx-player" required><option value="">Choose a player</option>${S.guilds.map(x => `<optgroup label="${esc(x.name)}">${S.players.filter(p => p.active && p.guild_id === x.id).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <label class="field"><span>XP (negative to remove)</span><input type="number" name="amount" id="bx-amount" step="1" value="250"></label>
@@ -2529,6 +2539,7 @@ document.addEventListener('click', async e => {
   if (d.deliver) { const [pid, key] = d.deliver.split('|'); try { await api('POST', '/admin/rewards/deliver', { player_id: pid, reward_key: key, undo: !!d.undo }); toast(d.undo ? 'Marked as not delivered' : 'Marked delivered'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.extend) { try { await api('POST', `/master/quests/${d.extend}/extend`); toast('Timer reset'); await load(); } catch (err) { toast(err.message, true); } return; }
   if (d.q) { selQ = +d.q; render(); if (innerWidth < 900) document.querySelector('.qd')?.scrollIntoView({ behavior: 'smooth' }); return; }
+  if (d.oldq) { oldOpen[d.oldq] = !oldOpen[d.oldq]; render(); document.querySelector(`[data-oldq="${d.oldq}"]`)?.focus(); return; }
   if (d.board) { boardMode = d.board; render(); return; }
   if ('recap' in d) { openRecap(); return; }
   if ('titles' in d) { heroTab = 'titles'; if (location.hash === '#hero') render(); else location.hash = '#hero';
