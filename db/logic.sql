@@ -153,7 +153,8 @@ begin
       end if;
     end if;
     if k.reward_border <> '' and not exists (select 1 from quest.xp_log x join quest.quests q2 on q2.id = x.quest_id where x.player_id = r.id and q2.reward_border = k.reward_border) then
-      update quest.players set border = '' where id = r.id and border = k.reward_border;
+      update quest.players set borders = array_remove(borders, k.reward_border),   -- if it was on, back to the last one they earned before it
+        border = case when border = k.reward_border then coalesce((array_remove(borders, k.reward_border))[1], '') else border end where id = r.id;
     end if;
     v_got := null;
     if v_item <> '' then   -- items from before quest_id was kept are found by name
@@ -238,7 +239,7 @@ create or replace function quest.pub(p quest.players) returns jsonb language sql
 $f$;
 -- The portrait borders a quest can give (only an elite one). Anything else is saved as no border.
 create or replace function quest.border_ok(v text, elite boolean) returns text language sql immutable as $f$
-  select case when elite and v in ('voidfire') then v else '' end
+  select case when elite and v in ('voidfire', 'storm') then v else '' end
 $f$;
 -- Who is in a limited quest. With no one picked: every active hero in its guild who gets the Quest Log.
 -- With people picked (its party): exactly those active heroes, from any guild, Quest Log or not.
@@ -467,6 +468,7 @@ select jsonb_build_object(
              from quest.guilds gs where gs.id = me.guild_id and me.role = 'gm' and gs.gm_share > 0),
           'titles', coalesce((select jsonb_agg(jsonb_build_object('title', ti.title, 'seen', ti.seen, 'at', ti.earned_at, 'quest', tk.title) order by ti.earned_at desc, ti.title)
              from quest.titles ti left join quest.quests tk on tk.id = ti.quest_id where ti.player_id = me.id), '[]'::jsonb),
+          'borders', to_jsonb(me.borders),
           'streak', quest.streak(me.id) || jsonb_build_object('rewards', coalesce((select jsonb_agg(to_jsonb(sr) - 'player_id' order by sr.created_at desc)
              from quest.streak_rewards sr where sr.player_id = me.id and sr.created_at > now() - interval '30 days'), '[]'::jsonb))),
   'players', coalesce((
@@ -637,6 +639,12 @@ begin
     if v_name <> '' and not exists (select 1 from quest.titles where player_id = me.id and title = v_name) then raise exception '[403] You have not earned that title'; end if;
     update quest.players set title = v_name where id = me.id;
     update quest.titles set seen = true where player_id = me.id and title = v_name;
+    return jsonb_build_object('ok', true);
+  end if;
+  if p_method = 'POST' and p_path = '/me/border' then   -- any border they earned, or '' for the plain gold ring
+    v_name := coalesce(b->>'border', '');
+    if v_name <> '' and not v_name = any(me.borders) then raise exception '[403] You have not earned that border'; end if;
+    update quest.players set border = v_name where id = me.id;
     return jsonb_build_object('ok', true);
   end if;
   if p_method = 'POST' and p_path = '/me/titles/seen' then
@@ -1118,7 +1126,7 @@ begin
           insert into quest.titles(player_id, title, quest_id) select pid, k.reward_title, qid from unnest(coalesce(ids, '{}')) pid on conflict do nothing;   -- theirs to put on; it never replaces the one they wear
         end if;
         if k.reward_border <> '' then
-          update quest.players set border = k.reward_border where id = any(coalesce(ids, '{}'));
+          update quest.players set border = k.reward_border, borders = array_prepend(k.reward_border, array_remove(borders, k.reward_border)) where id = any(coalesce(ids, '{}'));
         end if;
         perform quest.give_item(pid, k.reward_item, k.elite) from unnest(coalesce(ids, '{}')) pid;   -- the item, as a loot box in the Shop
         update quest.gear set quest_id = qid where id in (select max(id) from quest.gear where player_id = any(coalesce(ids, '{}')) group by player_id) and not opened and name <> '' and position(name in k.reward_item) = 1;

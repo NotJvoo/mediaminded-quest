@@ -50,6 +50,9 @@ textarea{min-height:90px;resize:vertical}
 /* portrait borders won from elite quests: flames drawn on a canvas around the ring (fireTick) */
 .por canvas.flame{position:absolute;left:50%;top:50%;width:240%;height:240%;transform:translate(-50%,-60%);pointer-events:none}
 .por.bd-voidfire{border-color:#12031f;box-shadow:0 0 0 2px #a35cff,0 0 14px 3px #6a12c9bb,0 3px 8px #000a}
+.por.bd-storm{border-color:#04122b;box-shadow:0 0 0 2px #46b1ff,0 0 14px 3px #1273e6bb,0 3px 8px #000a}
+.ico.bd.storm{border-color:#46b1ff;background:radial-gradient(circle at 50% 60%,#0d4a94,#04122b);color:#d5efff;box-shadow:0 0 10px #1273e6aa}
+.bdpick{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 26px}.bdpick .ac{flex:1 1 190px;flex-direction:column;align-items:center;text-align:center;padding:44px 14px 16px;gap:14px}.bdpick .ac>div:nth-child(2){margin-top:4px}
 .ico.bd{border-color:#a35cff;background:radial-gradient(circle at 50% 70%,#3b0a6b,#12031f);color:#e3c4ff;box-shadow:0 0 10px #6a12c9aa}
 .por .pin .hspr{filter:drop-shadow(0 2px 0 #0008)}
 .herospr{display:flex;justify-content:center;align-items:flex-end;min-height:150px;margin:-4px 0 6px;filter:drop-shadow(0 6px 4px #000a)}
@@ -943,8 +946,9 @@ function crownAlert() {
 }
 // ---------- portrait borders: an elite quest can give one (quests.reward_border, the server keeps the list in quest.border_ok) ----------
 // hot: the glowing cores, from the hottest to the dying tip. dark: the black tongues around them.
-const BORDERS = { voidfire: { n: 'Voidfire border', d: 'Black and purple flames burn around your portrait', hot: [[196, 120, 255], [160, 70, 245], [122, 36, 214], [86, 14, 160], [50, 4, 96]], dark: [[16, 2, 28], [10, 0, 18], [6, 0, 12], [3, 0, 6], [1, 0, 2]] } };
-const borderItem = q => BORDERS[q.reward_border] ? `<div class="item"><div class="ico bd" aria-hidden="true">&#128293;</div><span>${BORDERS[q.reward_border].n}: ${BORDERS[q.reward_border].d.toLowerCase()}</span></div>` : '';
+const BORDERS = { voidfire: { n: 'Voidfire border', d: 'Black and purple flames burn around your portrait', hot: [[196, 120, 255], [160, 70, 245], [122, 36, 214], [86, 14, 160], [50, 4, 96]], dark: [[16, 2, 28], [10, 0, 18], [6, 0, 12], [3, 0, 6], [1, 0, 2]], ic: '&#128293;', say: '#d9b3ff' },
+  storm: { n: 'Stormcaller border', d: 'Blue lightning crackles around your portrait', hot: [[225, 245, 255], [120, 200, 255], [50, 140, 255]], dark: [], ic: '&#9889;&#xFE0E;', say: '#a9dcff', storm: true } };
+const borderItem = q => BORDERS[q.reward_border] ? `<div class="item"><div class="ico bd ${q.reward_border}" aria-hidden="true">${BORDERS[q.reward_border].ic}</div><span>${BORDERS[q.reward_border].n}: ${BORDERS[q.reward_border].d.toLowerCase()}</span></div>` : '';
 const fireSprites = {}, fireState = new WeakMap(); let fireOn = false, fireLast = 0;
 function fireSprite(bd) {   // one soft blob per colour stage, drawn once and reused
   const blob = ([r, g, b], a) => { const k = document.createElement('canvas'); k.width = k.height = 64; const x = k.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -972,16 +976,41 @@ function fireDraw(c, f) {
   x.globalCompositeOperation = 'lighter'; for (const q of f.ps) if (!q.dark) tongue(sp.hot[st(q)], q, .5);   // hot cores where the fire meets the ring
   x.globalAlpha = 1; x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(cx, cy, R - 2, 0, 7); x.fill();   // keep the face clear
 }
+// Blue lightning: a live ring with bolts crawling along it, forks snapping off it, and sparks thrown from both. It never flashes as a whole.
+function stormStep(f) {
+  const { R, cx, cy } = f, rnd = Math.random, TAU = Math.PI * 2, bs = (f.bs || []).filter(b => ++b.age < b.life); f.bs = bs; f.t++;
+  const spark = (x, y, a, v) => f.ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, s: R * (.05 + rnd() * .06), age: 0, life: 9 + rnd() * 16 });
+  while (bs.filter(b => !b.fork).length < 4) bs.push({ a: rnd() * TAU, w: .5 + rnd() * 1.1, v: (rnd() - .5) * .1, age: 0, life: 9 + rnd() * 15 });
+  if (rnd() < .14 && bs.filter(b => b.fork).length < 3) { const b = { fork: true, a: rnd() * TAU, len: R * (.35 + rnd() * .4), age: 0, life: 6 + rnd() * 6 }, r = R + b.len; bs.push(b);
+    for (let i = 0; i < 4; i++) spark(cx + Math.cos(b.a) * r, cy + Math.sin(b.a) * r, b.a + (rnd() - .5) * 2.4, R * (.02 + rnd() * .05)); }
+  for (const b of bs) { if (b.v) b.a += b.v; if (b.p && b.age % 3) continue;   // each bolt finds a new path every few frames
+    if (b.fork) { const n = 6, side = rnd() < .5 ? 1 : -1; b.p = []; for (let i = 0; i <= n; i++) { const k = i / n, r = R + b.len * k, o = i ? (rnd() - .5) * b.len * .34 : 0; b.p.push([cx + Math.cos(b.a) * r - Math.sin(b.a) * o, cy + Math.sin(b.a) * r + Math.cos(b.a) * o]); }
+      const [x, y] = b.p[3], a = b.a + side * .7; b.q = [[x, y]]; for (let i = 1; i < 4; i++) { const r = b.len * .16 * i, o = (rnd() - .5) * b.len * .16; b.q.push([x + Math.cos(a) * r - Math.sin(a) * o, y + Math.sin(a) * r + Math.cos(a) * o]); } }
+    else { const n = Math.max(5, Math.round(b.w * 9)); b.p = []; for (let i = 0; i <= n; i++) { const a = b.a + b.w * (i / n - .5), r = R * (1.03 + (i % n ? (rnd() - .4) * .24 : 0)); b.p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } } }
+  for (let i = 0, n = R > 30 ? 2 : 1; i < n; i++) if (rnd() < .6) { const a = rnd() * TAU; spark(cx + Math.cos(a) * R * 1.04, cy + Math.sin(a) * R * 1.04, a + (rnd() - .5) * 1.6, R * (.012 + rnd() * .035)); }
+  f.ps = f.ps.filter(q => (q.age += 1 / q.life) < 1); for (const q of f.ps) { q.x += q.vx; q.y += q.vy; q.vx *= .96; q.vy = q.vy * .96 - R * .0006; }
+}
+function stormDraw(c, f) {
+  const x = f.x, sp = fireSprite(c.dataset.fire).hot, { R, cx, cy } = f, w = k => Math.max(k * R, k * 30);
+  x.setTransform(f.dpr, 0, 0, f.dpr, 0, 0); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, f.w, f.h); x.globalCompositeOperation = 'lighter'; x.lineJoin = x.lineCap = 'round';
+  const pulse = .34 + .08 * Math.sin(f.t * .17), glow = x.createRadialGradient(cx, cy, R * .9, cx, cy, R * 1.55); glow.addColorStop(0, `rgba(30,120,255,${pulse})`); glow.addColorStop(1, 'rgba(10,50,160,0)'); x.fillStyle = glow; x.beginPath(); x.arc(cx, cy, R * 1.6, 0, 7); x.fill();
+  const line = (p, a, k = 1) => { x.beginPath(); p.forEach(([px, py], i) => i ? x.lineTo(px, py) : x.moveTo(px, py)); for (const [lw, col, al] of [[.2, '#1564ff', .22], [.085, '#46b1ff', .6], [.034, '#f0faff', 1]]) { x.lineWidth = w(lw * k); x.strokeStyle = col; x.globalAlpha = al * a; x.stroke(); } };
+  const ring = []; for (let i = 0; i <= 72; i++) { const a = i / 72 * Math.PI * 2; ring.push([cx + Math.cos(a) * R * (1.03 + .022 * Math.sin(a * 7 + f.t * .31) + .02 * Math.sin(a * 11 - f.t * .43)), cy + Math.sin(a) * R * (1.03 + .022 * Math.sin(a * 7 + f.t * .31) + .02 * Math.sin(a * 11 - f.t * .43))]); }
+  line(ring, .42, .8);
+  for (const b of f.bs) { const a = Math.pow(1 - b.age / b.life, .5) * Math.min(1, (b.age + 1) / 3); line(b.p, a); if (b.q) line(b.q, a * .8, .7); }
+  for (const q of f.ps) { const a = Math.pow(1 - q.age, .8), s = q.s * 2.6 * a; x.globalAlpha = a; x.drawImage(sp[1], q.x - s, q.y - s, s * 2, s * 2); x.drawImage(sp[0], q.x - s * .4, q.y - s * .4, s * .8, s * .8); }
+  x.globalAlpha = 1; x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(cx, cy, R - 2, 0, 7); x.fill();   // keep the face clear
+}
 function fireTick(t) {
   const cs = document.querySelectorAll('canvas.flame'); if (!cs.length) { fireOn = false; return; }
   requestAnimationFrame(fireTick); if (document.hidden || t - fireLast < 32) return; fireLast = t;   // about 30 frames a second is plenty for fire
   for (const c of cs) {
     const b = c.getBoundingClientRect(); if (!b.width || b.bottom < 0 || b.top > innerHeight) continue;
-    let f = fireState.get(c); const dpr = Math.min(2, devicePixelRatio || 1);
+    const [step, draw] = BORDERS[c.dataset.fire]?.storm ? [stormStep, stormDraw] : [fireStep, fireDraw]; let f = fireState.get(c); const dpr = Math.min(2, devicePixelRatio || 1);
     if (!f || f.w !== b.width || f.dpr !== dpr) { c.width = Math.round(b.width * dpr); c.height = Math.round(b.height * dpr);
-      f = { x: c.getContext('2d'), w: b.width, h: b.height, dpr, cx: b.width / 2, cy: b.height * .6, R: b.width / 2.4 / 2 + 2, ps: [], t: 0 }; fireState.set(c, f); for (let i = 0; i < 36; i++) fireStep(f); }
+      f = { x: c.getContext('2d'), w: b.width, h: b.height, dpr, cx: b.width / 2, cy: b.height * .6, R: b.width / 2.4 / 2 + 2, ps: [], t: 0 }; fireState.set(c, f); for (let i = 0; i < 36; i++) step(f); }
     else if (RM && f.drawn) continue;   // reduced motion: one still frame
-    if (!RM) fireStep(f); fireDraw(c, f); f.drawn = true;
+    if (!RM) step(f); draw(c, f); f.drawn = true;
   }
 }
 new MutationObserver(() => { if (!fireOn && document.querySelector('canvas.flame')) { fireOn = true; requestAnimationFrame(fireTick); } }).observe(document.documentElement, { childList: true, subtree: true });
@@ -1014,7 +1043,7 @@ function limAlert() {
   const me = meP(), bd = BORDERS[q.reward_border];
   overlay(`<span class="limtag">Limited quest</span><h2>${esc(q.title)}</h2><p class="what">Everyone in it, together</p>
     ${q.flavor ? `<p style="color:#e0cca0">${esc(q.flavor)}</p>` : ''}
-    ${bd ? `<div class="bdprev">${por({ ...me, border: q.reward_border }, 120)}<p>${isHero() ? 'Finish it and this is yours' : 'Everyone who finishes it gets this'}: ${esc(bd.n)}</p></div>` : ''}
+    ${bd ? `<div class="bdprev">${por({ ...me, border: q.reward_border }, 120)}<p style="color:${bd.say}">${isHero() ? 'Finish it and this is yours' : 'Everyone who finishes it gets this'}: ${esc(bd.n)}</p></div>` : ''}
     <div class="gains"><div class="item"><div class="ico xp">XP</div><span>${fmt(q.xp)} experience each</span></div>
     ${q.gold ? `<div class="item"><div class="ico co">G</div><span>${fmt(q.gold)} gold each</span></div>` : ''}
     ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
@@ -1113,8 +1142,10 @@ function seeTitles() {
 function titlesView(p) {
   const list = myTitles(), row = (v, name, sub) => { const on = (p.title || '') === v;
     return `<div class="ac ttl ${on ? 'on' : ''}"><div><b>${esc(name)}${titleNew.has(v) ? ' <span class="badge">New</span>' : ''}</b><span>${esc(sub)}</span></div>${on ? '<span class="tag">Wearing</span>' : `<button class="btn sm" type="button" data-wear="${esc(v)}" aria-label="${v ? 'Wear ' + esc(name) : 'Wear no title'}">Wear</button>`}</div>`; };
-  if (!list.length) return '<p class="empty">No titles yet. Some quests give you one when they’re approved.</p>';
-  return `<p style="margin:0 0 16px;color:#cdb68a">Every title you’ve earned. The one you wear shows next to your name for the whole guild.</p>
+  const bs = (S.me.borders || []).filter(k => BORDERS[k]), bcard = (k, n, d) => { const on = (p.border || '') === k; return `<div class="ac ttl ${on ? 'on' : ''}">${por({ ...p, border: k }, 84)}<div><b>${n}</b><span>${d}</span></div>${on ? '<span class="tag">Wearing</span>' : `<button class="btn sm" type="button" data-wearb="${k}" aria-label="Wear ${k ? 'the ' + n : 'the plain gold ring'}">Wear</button>`}</div>`; };
+  const bhtml = bs.length ? `<h3 class="cz" style="margin:0 0 4px;color:var(--gold2)">Portrait borders</h3><p style="margin:0 0 12px;color:#cdb68a">Every border you’ve earned. Switch whenever you like.</p><div class="bdpick">${bs.map(k => bcard(k, BORDERS[k].n, BORDERS[k].d)).join('')}${bcard('', 'Gold ring', 'The plain border everyone starts with')}</div><h3 class="cz" style="margin:0 0 4px;color:var(--gold2)">Titles</h3>` : '';
+  if (!list.length) return bhtml + '<p class="empty">No titles yet. Some quests give you one when they’re approved.</p>';
+  return bhtml + `<p style="margin:0 0 16px;color:#cdb68a">Every title you’ve earned. The one you wear shows next to your name for the whole guild.</p>
     <div class="ach ttls">${list.map(t => row(t.title, t.title, (t.quest ? `From ${t.quest} · ` : '') + new Date(t.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))).join('')}${row('', 'No title', 'Show your class instead')}</div>`;
 }
 // Yesterday's Hunt: the first time a hero is here after a board day ends, how they did and how the whole company did.
@@ -2815,6 +2846,7 @@ document.addEventListener('click', async e => {
   if ('recap' in d) { openRecap(); return; }
   if ('titles' in d) { heroTab = 'titles'; if (location.hash === '#hero') render(); else location.hash = '#hero';
     setTimeout(() => { const el = document.getElementById('htab-titles'); if (el && el.getBoundingClientRect().bottom > innerHeight * .7) el.scrollIntoView({ block: 'start', behavior: RM ? 'auto' : 'smooth' }); }, 80); return; }
+  if ('wearb' in d) { t.disabled = true; try { await api('POST', '/me/border', { border: d.wearb }); toast(d.wearb ? `You’re wearing the ${BORDERS[d.wearb].n}` : 'Back to the gold ring'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
   if ('wear' in d) { t.disabled = true; try { await api('POST', '/me/title', { title: d.wear }); toast(d.wear ? `You are now ${d.wear}` : 'Title taken off'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
   if (d.htab) { heroTab = d.htab; render(); document.querySelector(`[data-htab="${d.htab}"]`)?.focus(); return; }
   if (d.gtab) { gtab = d.gtab; editQ = null; newB = false; render(); return; }
