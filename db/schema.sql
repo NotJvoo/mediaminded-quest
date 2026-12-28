@@ -465,3 +465,5 @@ insert into quest.titles(player_id, title, quest_id, seen, earned_at)
 alter table quest.players add column if not exists recap_seen date;
 -- The Guildmaster's share (2026-12-26): percent of the XP their guild's heroes earn that its Guildmaster also gets. See quest.share_xp().
 alter table quest.guilds add column if not exists gm_share int not null default 0 check (gm_share between 0 and 100);
+-- Which quest gave this item (2026-12-28), so putting the quest back on the board can take it back. See quest.take_back().
+alter table quest.gear add column if not exists quest_id int references quest.quests(id) on delete set null;

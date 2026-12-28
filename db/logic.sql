@@ -133,6 +133,40 @@ begin
   insert into quest.gear(player_id, slot, rarity, name) values (pid, v_slot, v_rar, v_name);
 end $f$;
 
+-- A finished quest goes back on the board: everything its last approval paid is taken back, as if it never happened. XP, gold, the
+-- Guildmaster's share, and the title, border and item it gave. Something another quest also gave them stays. Gold they already spent
+-- leaves them below zero; an item they sold or forged can't come back (item: false). Real rewards they claimed aren't touched.
+create or replace function quest.take_back(k quest.quests, paid_at timestamptz) returns jsonb language plpgsql as $f$
+declare r record; v_item text := trim(regexp_replace(coalesce(k.reward_item, ''), '\s*\([^()]*\)\s*$', '')); v_title text; v_other int; v_got boolean; res jsonb := '[]';
+begin
+  for r in select x.player_id as id, p.name, sum(x.amount)::int as xp, sum(x.gold)::int as gold from quest.xp_log x join quest.players p on p.id = x.player_id
+            where x.quest_id = k.id and x.created_at = paid_at group by 1, 2 order by 2 loop
+    delete from quest.xp_log where quest_id = k.id and created_at = paid_at and player_id = r.id;
+    delete from quest.xp_log where created_at = paid_at and quest_id is null and bounty_id is null and reason = 'Guild share: ' || r.name;
+    select title into v_title from quest.titles where player_id = r.id and quest_id = k.id;
+    if v_title is not null then
+      select q2.id into v_other from quest.xp_log x join quest.quests q2 on q2.id = x.quest_id where x.player_id = r.id and q2.reward_title = v_title limit 1;
+      if v_other is not null then update quest.titles set quest_id = v_other where player_id = r.id and title = v_title;
+      else
+        delete from quest.titles where player_id = r.id and title = v_title;
+        update quest.players set title = '' where id = r.id and title = v_title;
+      end if;
+    end if;
+    if k.reward_border <> '' and not exists (select 1 from quest.xp_log x join quest.quests q2 on q2.id = x.quest_id where x.player_id = r.id and q2.reward_border = k.reward_border) then
+      update quest.players set border = '' where id = r.id and border = k.reward_border;
+    end if;
+    v_got := null;
+    if v_item <> '' then   -- items from before quest_id was kept are found by name
+      delete from quest.gear where id = (select g.id from quest.gear g where g.player_id = r.id and (g.quest_id = k.id or (g.quest_id is null and g.name = v_item)) order by g.quest_id nulls last, g.created_at desc limit 1);
+      v_got := found;
+    end if;
+    insert into quest.events(kind, player_id, quest_id, text) values ('takeback', r.id, k.id, k.title || ' went back on the board, so ' || r.name || ' gave back its rewards ('
+      || to_char(r.xp, 'FM999,999,990') || ' XP and ' || to_char(r.gold, 'FM999,999,990') || ' gold)');
+    res := res || jsonb_build_object('name', r.name, 'xp', r.xp, 'gold', r.gold, 'item', v_got);
+  end loop;
+  return res;
+end $f$;
+
 -- The raid that is open now, or the next one. 7:30 to 8 am and 9 to 9:30 pm US Eastern, every day. Heroes can only join
 -- and start a fight inside those 30 minutes; a fight that has started may finish.
 create or replace function quest.raid_window(at timestamptz default now()) returns jsonb language sql stable as $f$
@@ -912,13 +946,14 @@ begin
       end if;
       if m[2] in ('reopen', 'release') then
         if m[2] = 'release' and (s.claimed_by is null or s.status = 'complete') then raise exception '[400] Nobody is working on this quest right now'; end if;
+        objs := case when s.status = 'complete' then quest.take_back(k, s.reviewed_at) else '[]'::jsonb end;
         update quest.quest_state set status = 'active', claimed_by = null, claimed_at = null, claim_expires_at = null, checked = '[]',
           note = '', feedback = '', submitted_by = null, submitted_at = null, reviewed_at = null, updated_at = now() where quest_id = qid;
         insert into quest.events(kind, player_id, quest_id, text)
           values ('release', s.claimed_by, qid, case when m[2] = 'release'
             then 'The Guildmaster freed ' || k.title || ' from ' || coalesce((select name from quest.players where id = s.claimed_by), 'its claim') || '. It is up for grabs again.'
             else k.title || ' is back on the board and up for grabs.' end);
-        return jsonb_build_object('ok', true);
+        return jsonb_build_object('ok', true, 'took', objs);
       end if;
       if m[2] = 'extend' then
         if s.claimed_by is null or s.status not in ('active', 'rejected') then raise exception '[400] Only a claimed quest that is still being worked can get more time'; end if;
@@ -941,6 +976,7 @@ begin
           update quest.players set border = k.reward_border where id = any(coalesce(ids, '{}'));
         end if;
         perform quest.give_item(pid, k.reward_item, k.elite) from unnest(coalesce(ids, '{}')) pid;   -- the item, as a loot box in the Shop
+        update quest.gear set quest_id = qid where id in (select max(id) from quest.gear where player_id = any(coalesce(ids, '{}')) group by player_id) and not opened and name <> '' and position(name in k.reward_item) = 1;
         select string_agg(name, ' & ' order by name) into names from quest.players where id = any(coalesce(ids, '{}'));
         insert into quest.events(kind, quest_id, text)
           values ('complete', qid, coalesce(names, 'A hero') || ' completed ' || k.title || ' (+' || to_char(k.xp, 'FM999,999,999') || ' XP)');
@@ -1324,10 +1360,10 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
           where p.role <> 'admin' and (p.active or bt.player_id is not null or ev.player_id is not null or xl.player_id is not null)),
   -- every quest turned in, by whom, and what became of that turn-in: the first approval or send-back after it
   ti as (select e.id, e.created_at as at, e.player_id, p.name, p.guild_id, e.quest_id, coalesce(k.title, regexp_replace(e.text, '^.*? turned in ', '')) as title, k.xp, coalesce(k.limited, false) as limited,
-                o.kind as outcome, o.created_at as reviewed_at, s.status as now_status
+                case when o.kind = 'complete' and (select u.kind from quest.events u where u.quest_id = e.quest_id and u.kind in ('complete', 'takeback') and u.id > o.id order by u.id limit 1) = 'takeback' then 'takeback' else o.kind end as outcome, o.created_at as reviewed_at, s.status as now_status
            from quest.events e cross join r join quest.players p on p.id = e.player_id
            left join quest.quests k on k.id = e.quest_id left join quest.quest_state s on s.quest_id = e.quest_id
-           left join lateral (select o.kind, o.created_at from quest.events o where o.quest_id = e.quest_id and o.kind in ('complete', 'reject') and o.created_at >= e.created_at order by o.created_at limit 1) o on true
+           left join lateral (select o.id, o.kind, o.created_at from quest.events o where o.quest_id = e.quest_id and o.kind in ('complete', 'reject') and o.created_at >= e.created_at order by o.created_at limit 1) o on true
           where e.kind = 'submit' and e.created_at >= r.t0 and e.created_at < r.t1 order by e.created_at desc limit 500),
   -- every quest made, and who made it. Quests from before we kept track (no posted_by) were the owner's: nobody else could post then.
   qm as (select k.id, k.created_at as at, k.title, k.guild_id as for_guild, k.pending, k.limited, k.org_wide, k.xp,
@@ -1338,7 +1374,7 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
     'made', coalesce((select jsonb_agg(to_jsonb(qm) order by qm.at desc) from qm), '[]'::jsonb),
     'turnins', coalesce((select jsonb_agg(jsonb_build_object('id', ti.id, 'at', ti.at, 'player_id', ti.player_id, 'name', ti.name, 'guild_id', ti.guild_id, 'quest_id', ti.quest_id,
         'title', ti.title, 'xp', ti.xp, 'limited', ti.limited, 'reviewed_at', ti.reviewed_at,
-        'result', case ti.outcome when 'complete' then 'approved' when 'reject' then 'back' else case when ti.now_status = 'submitted' then 'waiting' else 'gone' end end) order by ti.at desc) from ti), '[]'::jsonb),
+        'result', case ti.outcome when 'complete' then 'approved' when 'reject' then 'back' when 'takeback' then 'undone' else case when ti.now_status = 'submitted' then 'waiting' else 'gone' end end) order by ti.at desc) from ti), '[]'::jsonb),
     'guilds', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name,
         'players', coalesce((select jsonb_agg(to_jsonb(pl) - 'guild_id' order by pl.b_paid desc, pl.q_done desc, pl.name) from pl where pl.guild_id = g.id), '[]'::jsonb))
         order by g.id) from quest.guilds g), '[]'::jsonb))

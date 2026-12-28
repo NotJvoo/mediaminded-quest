@@ -1000,6 +1000,9 @@ function celebrate(prev) {
   const me = meP(), key = 'mmq-seen-' + S.me.id;
   const seen = ls.get(key, null);
   const mine = S.quests.filter(q => q.status === 'complete' && (q.limited ? inGroup(q) : q.claimed_by === S.me.id));
+  // a quest that went back on the board (and a level lost with it) can be celebrated again
+  const redo = id => S.quests.some(q => q.id === id && q.status !== 'complete');
+  if (seen && (seen.q.some(redo) || seen.l > lvl(me.xp))) { seen.q = seen.q.filter(id => !redo(id)); seen.l = Math.min(seen.l || 1, lvl(me.xp)); ls.set(key, seen); }
   const L = lvl(me.xp), paid = S.turnins.filter(t => t.status === 'approved' && t.player_id === S.me.id), keep = () => ls.set(key, { q: [...new Set([...(ls.get(key, null)?.q || []), ...mine.map(q => q.id)])], l: L, b: paid.map(t => t.id), bb: bon.map(x => x.board_day) }), bon = S.board_bonuses.filter(x => x.player_id === S.me.id);
   if (!seen) { keep(); return; }
   const pays = paid.filter(t => !(seen.b || []).includes(t.id)), wins = bon.filter(x => !(seen.bb || []).includes(x.board_day));
@@ -1032,6 +1035,7 @@ function notify() {
     const fresh = S.events.filter(e => +e.id > last).sort((a, b) => a.id - b.id);
     const subs = fresh.filter(e => e.kind === 'b_submit' && e.player_id !== S.me.id && (byGm(e) ? isAdmin() : myJob(e.guild_id)));   // one pop-up for all of them
     for (const e of fresh) {
+      if (e.kind === 'takeback' && e.player_id === S.me.id) { alertNote('Rewards taken back', e.text + '.', S.quests.find(x => x.id === e.quest_id)); continue; }
       const q = S.quests.find(x => x.id === e.quest_id);
       if (isMaster()) {
         if (e.kind === 'b_reject' && e.player_id === S.me.id) sentBack(e);
@@ -2360,7 +2364,7 @@ function viewReports() {
   const list = d ? d.turnins.filter(t => !g || t.guild_id === g.id) : [];
   const day = NUM.range === 'today' || NUM.range === 'yesterday';
   const when = a => { const t = new Date(a); return (day ? '' : t.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ') + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); };
-  const res = { approved: ['Approved', 'ok'], back: ['Sent back', 'no'], waiting: ['Waiting for you', 'wt'], gone: ['Closed', ''] };
+  const res = { approved: ['Approved', 'ok'], back: ['Sent back', 'no'], undone: ['Put back, rewards returned', 'no'], waiting: ['Waiting for you', 'wt'], gone: ['Closed', ''] };
   const tis = !d ? '' : `<section class="numti"><h2 class="cz">Quests turned in${g ? ` · ${esc(g.name)}` : ''} <small>${list.length} ${NRANGE.find(r => r[0] === NUM.range)[1].toLowerCase()}${g ? ' · <button type="button" class="link" data-numg="' + g.id + '">Show every guild</button>' : ''}</small></h2>
     ${list.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>When</th><th>Hero</th>${g ? '' : '<th>Guild</th>'}<th>Quest</th><th class="n">XP</th><th>What happened</th></tr></thead><tbody>
     ${list.map(t => { const [l, c] = res[t.result] || res.gone; return `<tr><td style="white-space:nowrap">${when(t.at)}</td><td><b>${esc(t.name)}</b></td>${g ? '' : `<td>${esc(guildName(t.guild_id) || '')}</td>`}<td>${questName(t.quest_id, t.title, t.at)}${t.limited ? ' <span class="tag">Limited</span>' : ''}</td><td class="n">${t.xp == null ? '' : fmt(t.xp)}</td>
@@ -2598,7 +2602,13 @@ document.addEventListener('click', async e => {
   if (d.declq) { if (t.dataset.armed) { try { await api('DELETE', '/master/quests/' + d.declq); toast('Quest turned down'); await load(); } catch (err) { toast(err.message, true); } } else { t.dataset.armed = 1; t.textContent = 'Click again to delete it'; } return; }
   if ('delq' in d) { if (t.dataset.armed) { try { await api('DELETE', '/master/quests/' + editQ); editQ = null; toast('Quest deleted'); await load(); } catch (err) { toast(err.message, true); } }
     else { t.dataset.armed = 1; t.textContent = 'Click again to delete for good'; setTimeout(() => { if (document.body.contains(t)) { delete t.dataset.armed; t.textContent = 'Delete quest'; } }, 3500); } return; }
-  if (d.reopen) { try { await api('POST', `/master/quests/${d.reopen}/reopen`); toast('Quest is back on the board'); await load(); } catch (err) { toast(err.message, true); } return; }
+  if (d.reopen) { const q = S.quests.find(x => x.id === +d.reopen), who = q?.limited ? 'everyone it paid' : pById(q?.claimed_by || q?.submitted_by)?.name || 'whoever finished it';
+    const back = async () => { const r = await api('POST', `/master/quests/${d.reopen}/reopen`), t = r.took || [], gone = t.filter(x => x.item === false).map(x => x.name);
+      toast(!t.length ? 'Quest is back on the board' : `Back on the board. Took ${pay(t[0].xp, t[0].gold) || 'the rewards'} back from ${t.length > 1 ? t.length + ' heroes' : t[0].name}.${gone.length ? ` ${gone.join(', ')} no longer had the item.` : ''}`); };
+    if (q?.status !== 'complete') { try { await back(); await load(); } catch (err) { toast(err.message, true); } return; }
+    modal(`<h2 style="font-size:28px;color:#4a2a0f">Put “${esc(q.title)}” back on the board?</h2><p>This takes back everything it paid to <b>${esc(who)}</b>: the XP and gold, and any title, border or item it gave. If they already spent the gold, they’ll go below zero.</p>
+      <p>What they wrote when they turned it in is erased too. Then anyone who can claim the quest can earn it again.</p>
+      <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Leave it finished</button><button class="btn red" type="submit">Put it back and take the rewards</button></div>`, back, true); return; }
   if (d.setpin) { const p = pById(d.setpin);
     modal(`<h2 style="font-size:26px;color:#4a2a0f">New PIN for ${esc(p.name)}</h2><p>They will be signed out everywhere and need the new PIN.</p>
       <label class="field"><span>PIN (${p.role !== 'player' ? '6' : '4'} to 12 digits)</span><input type="text" name="pin" id="sp-pin" inputmode="numeric" pattern="[0-9]{4,12}" required autocomplete="off"></label>
