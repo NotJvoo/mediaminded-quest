@@ -510,3 +510,5 @@ alter table quest.rescues add column if not exists town text not null default ''
 -- closed = someone reached the customer, who can't do another day for now. It's off the board and pays nobody; the owner can put it back up
 alter table quest.rescues drop constraint if exists rescues_status_check;
 alter table quest.rescues add constraint rescues_status_check check (status in ('open', 'claimed', 'submitted', 'done', 'removed', 'closed'));
+-- a try that ended in "can't reschedule" pays the hero a little for the call, once per order
+alter table quest.rescue_tries add column if not exists paid boolean not null default false;

@@ -292,6 +292,10 @@ $f$;
 create or replace function quest.may_order(p quest.players) returns boolean language sql stable as $f$
   select p.role = 'admin' or (p.role = 'gm' and p.posts_orders and quest.can(p, 'reschedules'))
 $f$;
+-- Whether "can't reschedule" pays this hero: once per order, and never on an order they sent out themselves (nobody approves it).
+create or replace function quest.call_pays(me quest.players, r quest.rescues) returns boolean language sql stable as $f$
+  select r.posted_by is distinct from me.id and not exists (select 1 from quest.rescue_tries t where t.rescue_id = r.id and t.player_id = me.id and t.paid)
+$f$;
 -- What someone sees: every lead that's up in their org, and a week of finished ones. Nothing if the part is switched off for them. Once someone sets the appointment it's off
 -- the board, so only they and the owner still see it while it waits for approval. The link and what was tried only go to people who can answer it and to the owner.
 create or replace function quest.rescue_list(me quest.players) returns jsonb language sql stable as $f$
@@ -299,7 +303,10 @@ create or replace function quest.rescue_list(me quest.players) returns jsonb lan
            'created_at', r.created_at, 'up_at', r.up_at, 'claimed_by', r.claimed_by, 'claimed_name', c.name, 'claimed_guild', g.name, 'submitted_at', r.submitted_at, 'reviewed_at', r.reviewed_at, 'can', a.can,
            'mine', r.posted_by = me.id, 'from', (select o.name from quest.players o where o.id = r.posted_by and o.role <> 'admin'),
            'last_by', (select t.player_id from quest.rescue_tries t where t.rescue_id = r.id and t.kind <> 'closed' order by t.id desc limit 1),
-           'tries', (select count(*) from quest.rescue_tries t where t.rescue_id = r.id and t.kind = 'tried'))
+           'tries', (select count(*) from quest.rescue_tries t where t.rescue_id = r.id and t.kind = 'tried'),
+           -- the 25 for the call: on a closed order, whether it was paid; on an open one, whether this hero would get it
+           'tip', case when r.status = 'closed' then coalesce((select t.paid from quest.rescue_tries t where t.rescue_id = r.id and t.kind = 'closed' order by t.id desc limit 1), false)
+                       else a.can and quest.call_pays(me, r) end)
          || case when a.can or me.role = 'admin' then jsonb_build_object('link_url', r.link_url, 'log', coalesce((select jsonb_agg(jsonb_build_object('name', h.name, 'kind', t.kind, 'note', t.note, 'at', t.created_at) order by t.id)
               from quest.rescue_tries t join quest.players h on h.id = t.player_id where t.rescue_id = r.id), '[]'::jsonb)) else '{}'::jsonb end
          || case when me.role = 'admin' or r.claimed_by = me.id then jsonb_build_object('new_at', r.new_at, 'proof', r.proof, 'feedback', r.feedback) else '{}'::jsonb end
@@ -311,9 +318,9 @@ create or replace function quest.rescue_list(me quest.players) returns jsonb lan
 $f$;
 -- Everything that happens to one. review is the owner's, and so are post and remove, except that a Guildmaster the owner picked can post and take down their own; submit and back are the hero's. Nobody claims one: it's open to everyone until the first person
 -- sets the new appointment (submit). back leaves a note about a try, and the order stays up.
--- close is for a customer who can't do another day for now: it comes off the board, pays nobody, and the owner can put it back up (reopen).
+-- close is for a customer who can't do another day for now: it comes off the board, pays the hero 25 XP and 25 gold for the call right away, and the owner can put it back up (reopen; the 25 stays paid).
 create or replace function quest.rescue_api(me quest.players, act text, p_id int, b jsonb) returns jsonb language plpgsql as $f$
-declare r quest.rescues; v_url text; v_who text; v_at timestamptz; v_note text := left(trim(coalesce(b->>'note', '')), 1000); v_name text;
+declare r quest.rescues; v_url text; v_who text; v_at timestamptz; v_note text := left(trim(coalesce(b->>'note', '')), 1000); v_name text; v_tip boolean;
 begin
   if (act in ('review', 'reopen') and me.role <> 'admin') or (act in ('post', 'remove') and not quest.may_order(me)) then raise exception '[403] Only the owner can do that'; end if;
   if act = 'post' then
@@ -353,8 +360,14 @@ begin
     elsif act = 'close' then
       if v_note = '' then raise exception '[400] Say what the customer told you'; end if;
       update quest.rescues set status = 'closed', claimed_by = me.id, claimed_at = now(), submitted_at = now() where id = r.id;
-      insert into quest.rescue_tries(rescue_id, player_id, kind, note) values (r.id, me.id, 'closed', v_note);
-      insert into quest.events(kind, player_id, text) values ('u_close', me.id, me.name || ' took ' || coalesce(nullif('lead ' || r.lead, 'lead '), 'an order') || ' off the board with no new appointment');
+      v_tip := quest.call_pays(me, r);
+      insert into quest.rescue_tries(rescue_id, player_id, kind, note, paid) values (r.id, me.id, 'closed', v_note, v_tip);
+      if v_tip then
+        insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 25, 25, 'King''s call: ' || coalesce(nullif('lead ' || r.lead, 'lead '), 'number ' || r.id));
+        perform quest.share_xp(me.id, 25);
+      end if;
+      insert into quest.events(kind, player_id, text) values ('u_close', me.id, me.name || ' took ' || coalesce(nullif('lead ' || r.lead, 'lead '), 'an order') || ' off the board with no new appointment' || case when v_tip then ' (+25 XP and 25 gold)' else '' end);
+      return jsonb_build_object('ok', true, 'paid', v_tip);
     else
       if v_note = '' then raise exception '[400] Say what you tried, so the others know'; end if;
       insert into quest.rescue_tries(rescue_id, player_id, kind, note) values (r.id, me.id, 'tried', v_note);
@@ -1463,7 +1476,7 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
                 count(*) filter (where e.kind = 'b_bonus') as b_bonus
            from quest.events e, r where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
   xl as (select x.player_id, count(*) filter (where x.quest_id is not null) as q_done, count(*) filter (where x.reason like 'King''s order:%') as r_done, coalesce(sum(x.amount), 0) as xp,
-                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%' or x.reason like 'King''s order:%'), 0) as gold
+                coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%' or x.reason like 'King''s order:%' or x.reason like 'King''s call:%'), 0) as gold
            from quest.xp_log x, r where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
   pl as (select p.id, p.name, p.role, p.active, p.guild_id,
                 coalesce(bt.b_in, 0) b_in, coalesce(bt.b_paid, 0) b_paid, coalesce(bt.b_back, 0) b_back, coalesce(bt.b_wait, 0) b_wait,
