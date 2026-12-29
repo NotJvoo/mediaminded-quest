@@ -1127,6 +1127,7 @@ function limAlert() {
     ${bd ? `<div class="bdprev">${por({ ...me, border: q.reward_border }, 120)}<p style="color:${bd.say}">${isHero() ? 'Finish it and this is yours' : 'Everyone who finishes it gets this'}: ${esc(bd.n)}</p></div>` : ''}
     <div class="gains"><div class="item"><div class="ico xp">XP</div><span>${fmt(q.xp)} experience each</span></div>
     ${q.gold ? `<div class="item"><div class="ico co">G</div><span>${fmt(q.gold)} gold each</span></div>` : ''}
+    ${has('expedition') ? `<div class="item"><div class="ico co">✦</div><span>2 Expedition tokens each</span></div>` : ''}
     ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
     ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}</div>
     <p class="limclock">${soon ? `Opens ${esc(startsText(q))} · in ${limTimer(q)}<br>Ends ${esc(endsText(q))}` : `Ends ${esc(endsText(q))} · ${limTimer(q)}`}</p>
@@ -1148,7 +1149,7 @@ function celebrate(prev) {
   const up = L > (seen.l || 1);
   if (!fresh.length && !up && !pays.length && !wins.length) return;
   keep();
-  if (pays.length) { const say = pays.find(t => t.feedback); alertNote(pays.length > 1 ? pays.length + ' bounties paid' : 'Bounty paid', `+${pay(pays.reduce((a, t) => a + t.xp, 0), pays.reduce((a, t) => a + t.gold, 0))} for ${pays.length > 1 ? 'what you turned in' : pays[0].target}.${say ? ` “${say.feedback}”` : ''}`, null, hasBoard() ? 'bounties' : null); }
+  if (pays.length) { const got = has('expedition') && prev?.exp?.tokens && S.exp?.tokens ? S.exp.tokens.have - prev.exp.tokens.have : 0, say = pays.find(t => t.feedback); alertNote(pays.length > 1 ? pays.length + ' bounties paid' : 'Bounty paid', `+${pay(pays.reduce((a, t) => a + t.xp, 0), pays.reduce((a, t) => a + t.gold, 0))} for ${pays.length > 1 ? 'what you turned in' : pays[0].target}.${got > 0 ? ` You earned ${got === 1 ? 'an Expedition token' : got + ' Expedition tokens'}.` : ''}${say ? ` “${say.feedback}”` : ''}`, null, hasBoard() ? 'bounties' : null); }
   const show = (i) => {
     if (i < fresh.length) return overlay(questDoneHtml(fresh[i]), () => show(i + 1), true);
     if (wins.length) return overlay(bonusHtml(wins.shift()), () => show(i), true);
@@ -1293,6 +1294,7 @@ function questDoneHtml(q) {
   return `<h2>Quest complete!</h2><p class="what">${esc(q.title)}</p>
     <div class="gains"><div class="item"><div class="ico xp">XP</div><span>+${fmt(q.xp)} experience</span></div>
     ${q.gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(q.gold)} gold</span></div>` : ''}
+    ${has('expedition') ? `<div class="item"><div class="ico co">✦</div><span>+2 Expedition tokens</span></div>` : ''}
     ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>New title: ${esc(q.reward_title)}. Put it on from your Hero page.</span></div>` : ''}
     ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}, in a loot box in the Shop</span></div>` : ''}${borderItem(q)}</div>
     ${q.feedback ? `<p style="color:#e0cca0;font-style:italic">The Guildmaster says: “${esc(q.feedback)}”</p>` : ''}
@@ -1577,13 +1579,15 @@ function streakLine(pid) {
 }
 // lost an Expedition: the gate stays shut until enough leads are in. The server counts them.
 const gateLine = () => { const g = S.exp?.lock; return g?.shut && has('expedition') ? `<p class="strk">The Expedition gate is shut: <b>${g.have} of ${g.need}</b> leads in. Turn in ${g.need - g.have} more to go again.</p>` : ''; };
+// every Expedition run costs a token: 2 for a finished quest, 1 for every 3 approved leads. The server counts them (null = plays for free).
+const tokLine = () => { const t = S.exp?.tokens; return t && has('expedition') ? `<p class="strk">Expedition tokens: <b>${t.have}</b>. ${t.sets ? `<b>${t.sets} of 3</b> leads approved toward the next one.` : 'Every 3 approved leads give you one.'}</p>` : ''; };
 // the day's progress: one link of the bar per bounty, with the bonus chest at the end
 function huntBar(b, pid, small) {
   const ts = onDay(pid), done = cnt(ts, 'approved'), wait = cnt(ts, 'pending'), won = bonusWon(pid), full = Math.min(done, b.goal), left = b.goal - done, prize = pay(b.bonus_xp, b.bonus_gold);
   const bar = `<div class="hbar" role="progressbar" aria-label="Paid today" aria-valuemin="0" aria-valuemax="${b.goal}" aria-valuenow="${full}">${Array.from({ length: b.goal }, (_, i) => `<i class="${i < done ? 'on' : i < done + wait ? 'wait' : ''}"></i>`).join('')}</div>`;
   if (small) return bar;
   return `<div class="hunt ${won ? 'won' : ''}"><div class="hmid"><div class="htop"><b>${done} of ${b.goal} paid today</b><span>${wait ? `${wait} waiting for approval` : ''}</span></div>${bar}
-    <p>${won ? `You won today’s bonus: ${prize}. Every one you bring in still pays.` : !prize ? '' : left > 0 ? `${left === b.goal ? `Bring in ${b.goal} before the board resets and win` : `${left} more paid from today’s board wins`} <b>${prize}</b> on top.` : `Bonus: ${prize}`}</p>${prize && pid === S.me.id ? streakLine(pid) : ''}${pid === S.me.id ? gateLine() : ''}</div>${prize ? '<div class="hchest" aria-hidden="true"></div>' : ''}</div>`;
+    <p>${won ? `You won today’s bonus: ${prize}. Every one you bring in still pays.` : !prize ? '' : left > 0 ? `${left === b.goal ? `Bring in ${b.goal} before the board resets and win` : `${left} more paid from today’s board wins`} <b>${prize}</b> on top.` : `Bonus: ${prize}`}</p>${prize && pid === S.me.id ? streakLine(pid) : ''}${pid === S.me.id ? gateLine() + tokLine() : ''}</div>${prize ? '<div class="hchest" aria-hidden="true"></div>' : ''}</div>`;
 }
 // turned in or paid: a large X painted over the poster and a dagger through the middle. Sent back: the poster is open again, like it never happened
 const SLAIN = '<span class="slain" aria-hidden="true"><i></i><i></i><img src="bounty/knife.webp" alt="" width="420" height="420"></span>';
@@ -1932,6 +1936,7 @@ function questDetail(q) {
       <h3>Rewards</h3>
       <div class="rew"><div class="item"><div class="ico xp">XP</div><span>${fmt(q.xp)} experience</span></div>
         ${q.gold ? `<div class="item"><div class="ico co">G</div><span>${fmt(q.gold)} gold</span></div>` : ''}
+        ${has('expedition') ? `<div class="item"><div class="ico co">✦</div><span>2 Expedition tokens</span></div>` : ''}
         ${q.reward_title ? `<div class="item"><div class="ico ep">T</div><span>Title: ${esc(q.reward_title)}</span></div>` : ''}
         ${q.reward_item ? `<div class="item"><div class="ico ep">!</div><span>${esc(q.reward_item)}</span></div>` : ''}${borderItem(q)}</div>
     </div></div>

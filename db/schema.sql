@@ -537,3 +537,10 @@ create index if not exists exp_runs_player on quest.exp_runs(player_id, started_
 alter table quest.bounty_turnins add column if not exists refunded boolean not null default false;
 -- What a switched-off account is told when its owner signs in with the right PIN (2026-12-29). Empty = the usual wrong-PIN message. Reactivating clears it.
 alter table quest.players add column if not exists suspend_note text not null default '';
+-- Expedition tokens (2026-12-29): a run costs a token (quest.tokens()), and each run pays its win once. Runs from before are all settled.
+do $$ begin
+  if not exists (select 1 from pg_attribute where attrelid = 'quest.exp_runs'::regclass and attname = 'banked' and not attisdropped) then
+    alter table quest.exp_runs add column banked boolean not null default false;
+    update quest.exp_runs set banked = true where result <> 'playing';
+  end if;
+end $$;
