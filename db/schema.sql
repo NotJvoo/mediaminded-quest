@@ -516,6 +516,11 @@ alter table quest.rescues drop constraint if exists rescues_status_check;
 alter table quest.rescues add constraint rescues_status_check check (status in ('open', 'claimed', 'submitted', 'done', 'removed', 'closed'));
 -- a try that ended in "can't reschedule" pays the hero a little for the call, once per order
 alter table quest.rescue_tries add column if not exists paid boolean not null default false;
+-- The board is wiped every morning at 7 Eastern (2026-12-29): off_at is the wipe that takes an open order off it. Nothing runs at 7 and no row is deleted, so an order that is
+-- still 'open' past its off_at is one nobody handled, and the Reports count it that way. Orders already up when this was added go at the next 7 am.
+alter table quest.rescues add column if not exists off_at timestamptz;
+update quest.rescues set off_at = (((now() at time zone 'America/New_York') - interval '7 hours')::date + 1 + time '07:00') at time zone 'America/New_York' where off_at is null;
+alter table quest.rescues alter column off_at set not null;
 -- Every Expedition run (2026-12-28), for the owner's Reports: when it started, how it ended and how long they played. The game reports it (POST /me/expedition/run).
 create table if not exists quest.exp_runs (
   id         bigserial primary key,

@@ -184,7 +184,7 @@ pre{margin:0;overflow-x:auto;background:#24160c;color:#f0e0b8;border-radius:6px;
 .ucards{display:grid;gap:14px}.ucard{text-align:left;color:var(--ink);background:#fff8e6a8;border:1px solid #a77a20;border-left:7px solid #9c0c1a;border-radius:8px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;overflow-wrap:anywhere}
 .ucard>div:first-child{flex:1 1 300px}.ucard h3{font-size:23px;color:#4a2a0f}.ucard p{margin:6px 0 0}.ucard .umeta{color:var(--soft);font-weight:600}.ucard .udue{color:#96190c;font-weight:700}.ucard .timer{color:#96190c}.ucard a{color:#7b2c10;font-weight:600}.ucard h3 a{font-weight:inherit}.kpage>.ucards .ucard{background:#f1e4c3}.umark{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:18px 0 0;padding-top:16px;border-top:1px solid #8a5a2a55}.umark p{margin:0;flex:1 1 260px;max-width:46ch}.umark .btn{cursor:grab}.kin>.ufill{color:#1f5a22}.ucard ul{margin:8px 0 0;padding-left:20px;color:#5b4128}
 .ucard .uacts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-.usec{font-size:24px;color:var(--gold2);margin:28px 0 12px}.ualert{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 20px;padding:12px 18px;border:1px solid #c93423;border-radius:8px;background:#3a120c;color:#ffe3dc}.ualert span{flex:1 1 280px}
+.kolog small{color:#cdb68a;overflow-wrap:anywhere}.kolog td{vertical-align:top}.kolog td:nth-child(3){min-width:240px}.usec{font-size:24px;color:var(--gold2);margin:28px 0 12px}.ualert{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin:0 0 20px;padding:12px 18px;border:1px solid #c93423;border-radius:8px;background:#3a120c;color:#ffe3dc}.ualert span{flex:1 1 280px}
 input[type=datetime-local]{width:100%;font-size:16px;padding:10px 12px;border-radius:6px;border:2px solid #6b4a2b;background:#fff8e6;color:var(--ink);min-height:44px;color-scheme:light}.dark-in input[type=datetime-local]{background:#140c06;color:var(--parch);border-color:#806240;color-scheme:dark}
 @media(prefers-reduced-motion:reduce){.urgpop,.urgbox{animation:none}}
 .celeb .limtag{display:inline-block;font:800 13px Cinzel,serif;letter-spacing:.14em;text-transform:uppercase;color:#f0dcff;background:linear-gradient(90deg,#3b0a6b,#7a1fd6,#3b0a6b);border:1px solid #c79bff;border-radius:20px;padding:5px 16px;box-shadow:0 0 18px #7a1fd6aa}
@@ -1420,8 +1420,9 @@ function uCard(r, pop) {
     <div class="uacts">${acts}${(own && r.status !== 'closed') || (r.mine && r.status === 'open' && !pop) ? `<button class="link" type="button" data-udel="${r.id}">Take it down</button>` : ''}</div></article>`;
 }
 // for the owner: who it pops up for, and where to change that
+const uFor = g => gHas(g.id, 'reschedules') ? S.players.filter(p => p.active && p.guild_id === g.id && (p.role === 'gm' || (p.role === 'player' && pGets(p, 'reschedules')))) : [];
 function uGets() {
-  const gs = S.guilds.filter(g => g.org_id === S.org?.id).map(g => ({ g, ps: gHas(g.id, 'reschedules') ? S.players.filter(p => p.active && p.guild_id === g.id && (p.role === 'gm' || (p.role === 'player' && pGets(p, 'reschedules')))) : [] }));
+  const gs = S.guilds.filter(g => g.org_id === S.org?.id).map(g => ({ g, ps: uFor(g) }));
   return `<p class="payline" style="margin:14px 0 0">It pops up for: ${gs.map(({ g, ps }) => `<b>${esc(g.name)}</b> (${ps.map(p => esc(p.name)).join(', ') || 'nobody'}) <button class="link" type="button" data-ugets="${g.id}" aria-label="Change who gets it in ${esc(g.name)}">Change</button>`).join(' · ')}</p>
     <p class="payline" style="margin:6px 0 0">Guildmasters who can send orders too: ${S.players.filter(p => p.active && p.role === 'gm').map(p => `<b>${esc(p.name)}</b> (${p.orders ? 'yes' : 'no'}) <button class="link" type="button" data-uposter="${p.id}" data-on="${p.orders ? '' : 1}" aria-label="${p.orders ? 'Stop' : 'Let'} ${esc(p.name)} ${p.orders ? 'sending' : 'send'} orders">${p.orders ? 'Turn off' : 'Turn on'}</button>`).join(' · ') || 'nobody'}</p>`;
 }
@@ -1466,17 +1467,18 @@ function uForm() {
       <div class="wide" style="text-align:center"><button class="btn red" type="submit">Send the order</button></div></form><div class="umark"><a class="btn sm" href="${esc(U_MARK)}" data-umark>Send to the King</a><p>Drag this button up to your bookmarks bar once. Then click it on any open lead, and the link, number and town fill in here.</p></div>`;
 }
 function viewOrders() {
-  const own = isOwner(), posts = !!S.me.orders, open = uAll('open'), wait = uAll('submitted'), off = uAll('closed').sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at)), done = uAll('done').sort((a, b) => Date.parse(b.reviewed_at) - Date.parse(a.reviewed_at));
+  // the server only sends orders that are still up; finished ones stay here until the 7 am wipe, and then they're in the owner's Reports
+  const own = isOwner(), posts = !!S.me.orders, open = uAll('open'), wait = uAll('submitted'), off = uAll('closed').sort((a, b) => Date.parse(b.submitted_at) - Date.parse(a.submitted_at)), done = uAll('done').filter(r => r.today !== false).sort((a, b) => Date.parse(b.reviewed_at) - Date.parse(a.reviewed_at));
   const sec = (h, rs) => rs.length ? `<h2 class="usec">${h}</h2><div class="ucards">${rs.map(r => uCard(r)).join('')}</div>` : '';
   return `<h1 class="vh">Orders From the King</h1>
     ${uAsk() && !own ? '<div class="ualert"><span>Turn on desktop alerts so you hear the King’s orders while you’re in another window.</span><button class="btn sm" type="button" data-ubell>Turn on alerts</button></div>' : ''}
-    <div class="kpage">${kScroll(`<p class="say">${own ? 'Post a lead that needs a new appointment right away. It pops up on the screen of everyone listed below, and stays up until someone sets the new appointment.' : 'These customers need a new appointment right away. They’re open to everyone, and the first to set the new appointment gets 200 XP and 100 gold once it’s approved. If the customer can’t do another day right now, you still get 25 XP and 25 gold for the call.'}</p>
+    <div class="kpage">${kScroll(`<p class="say">${own ? 'Post a lead that needs a new appointment right away. It pops up on the screen of everyone listed below, and stays up until someone sets the new appointment or the board clears at 7 the next morning.' : 'These customers need a new appointment right away. They’re open to everyone, and the first to set the new appointment gets 200 XP and 100 gold once it’s approved. If the customer can’t do another day right now, you still get 25 XP and 25 gold for the call. The board clears every morning at 7.'}</p>
     ${own ? sec('Waiting for your approval', wait) : ''}
     ${own ? uForm() : ''}
     ${sec(own ? 'On the board' : 'Open to everyone', open) || (own ? '' : '<p class="none">The King has no orders right now.</p><p class="say">When he does, they pop up on your screen.</p>')}${own ? '' : sec('Waiting for the King’s approval', wait)}${posts && !own ? '<h2 class="usec">Send out an order</h2><p class="say">It pops up for everyone who gets the King’s orders. You can answer it too, and the King approves it.</p>' + uForm() : ''}`)}
-    ${own ? uGets() : ''}
+    ${own ? uGets() + '<p class="payline" style="margin:6px 0 0">Every order from every day, how it ended and who handled it: <a href="#reports" data-rtab="orders">open the King’s Orders report</a></p>' : ''}
     ${off.length ? `<h2 class="usec">Taken off, no new appointment</h2><div class="ucards">${off.map(r => uCard(r)).join('')}</div>` : ''}
-    ${done.length ? `<h2 class="usec">Carried out in the last 7 days</h2><div class="scroll"><table class="tbl"><thead><tr><th>Lead</th><th>Carried out by</th><th>When</th>${own ? '<th>New appointment</th>' : ''}</tr></thead><tbody>${done.map(r => `<tr><td>${uLead(r)}</td><td><b>${esc(r.claimed_name || 'unknown')}</b> <small style="color:#bfa77c">${esc(r.claimed_guild || '')}</small></td><td>${rel(r.reviewed_at)}</td>${own ? `<td>${r.new_at ? uWhen(r.new_at) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+    ${done.length ? `<h2 class="usec">Carried out today</h2><div class="scroll"><table class="tbl"><thead><tr><th>Lead</th><th>Carried out by</th><th>When</th>${own ? '<th>New appointment</th>' : ''}</tr></thead><tbody>${done.map(r => `<tr><td>${uLead(r)}</td><td><b>${esc(r.claimed_name || 'unknown')}</b> <small style="color:#bfa77c">${esc(r.claimed_guild || '')}</small></td><td>${rel(r.reviewed_at)}</td>${own ? `<td>${r.new_at ? uWhen(r.new_at) : ''}</td>` : ''}</tr>`).join('')}</tbody></table></div>` : ''}</div>`;
 }
 // the pay, once the owner approves it
 function urgPaid() {
@@ -1506,7 +1508,7 @@ async function urgClick(t, d) {
       <label class="field"><span>Anything else to know <small>(optional)</small></span><textarea name="note" id="ud-note" maxlength="1000"></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Not yet</button><button class="btn" type="submit">Turn it in</button></div>`,
       async fd => { await api('POST', `/rescues/${r.id}/submit`, { new_at: new Date(fd.get('new_at')).toISOString(), note: fd.get('note') }); chime(); toast('Turned in. You’re paid once it’s approved.'); }); return true; }
-  if (d.ureopen) return go(`/${d.ureopen}/reopen`, {}, 'It’s back up, and popping up on their screens');
+  if (d.ureopen) { await go(`/${d.ureopen}/reopen`, {}, 'It’s back up, and popping up on their screens'); loadNums(NUM.range, true); return true; }
   if (d.uclose) { const r = by(d.uclose);
     modal(`<h2 style="font-size:28px;color:#4a2a0f">Take ${esc(uName(r).replace(/^[AL]/, m => m.toLowerCase()))} off the board?</h2><p>Only if you talked to the customer and they can’t do another day right now. It comes off the board for everyone. ${r.tip ? `You get ${pay(25, 25)} for the call.` : r.mine ? 'It doesn’t pay on an order you sent out.' : 'You already got paid for calling this one.'}</p><label class="field"><span>What the customer said</span><textarea name="note" id="uc-note" maxlength="1000" required></textarea></label>
       <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>Cancel</button><button class="btn red" type="submit">Take it off</button></div>`, async fd => { const x = await api('POST', `/rescues/${r.id}/close`, { note: fd.get('note') }); if (x.paid) chime(); toast(x.paid ? `It’s off the board. You got ${pay(25, 25)} for the call.` : 'It’s off the board'); }); return true; }
@@ -2713,6 +2715,34 @@ const runsView = () => clockView((NUM.data?.runs || []).map(p => ({ ...p, at: p.
   right: (p, one, many) => { const w = p.runs.filter(r => r.res === 'won').length, t = p.runs.reduce((a, r) => a + (r.secs || 0), 0); return `<b>${many(p.at.length)}</b> ${w} win${w === 1 ? '' : 's'}${t ? ` · ${mins(t)} played` : ''}${one ? `<br>${[...p.at].reverse().map(etTime).join(', ')}` : ''}`; },
   list: p => p.runs.map(r => `<p><b>${etDay(r.at)}</b> ${r.old ? 'finished ' : ''}${etTime(r.at)} · Act ${r.map === 2 ? 'II' : 'I'} · ${runEnd(r)}${r.secs ? ` · ${mins(r.secs)}` : ''}</p>`).join(''),
   foot: '<p class="spnone">Times are Eastern. Every run counts from December 28, 2026. Before that only boss wins were saved, so older losses and unfinished runs aren’t here, and an older win shows when it finished.</p>' });
+// Every King's order sent out: how it ended and who handled it. The board forgets at 7 am; this doesn't.
+const KEND = { set: ['New appointment set', 'ok'], cant: ['Couldn’t be rescheduled', 'no'], missed: ['Nobody handled it', 'wt'], up: ['On the board now', ''], down: ['Taken down', ''] };
+function ordersView() {
+  if (!NUM.data && !NUM.busy && !NUM.err) { setTimeout(() => loadNums(), 0); return '<p class="empty">Counting…</p>'; }
+  const d = NUM.data; if (NUM.err) return numBar() + `<p class="empty">${esc(NUM.err)}</p>`; if (!d) return numBar();
+  const all = d.orders || [], say = NRANGE.find(r => r[0] === d.range)[1].toLowerCase(), one = d.range === 'today' || d.range === 'yesterday', n = (k, list = all) => list.filter(o => o.res === k).length;
+  const foot = '<p class="spnone">An order counts on the day it was sent out. The board clears every morning at 7 AM Eastern, and an order nobody handled by then counts as “Nobody handled it”. Orders taken down don’t count as sent out.</p>';
+  if (!all.length) return numBar() + `<p class="empty">No King’s orders sent out ${d.range === 'all' ? 'yet' : d.range === 'week' ? 'in the ' + say : say}.</p>${foot}`;
+  const sent = all.length - n('down'), did = n('set') + n('cant'), tile = (v, l) => `<div><b>${fmt(v)}</b><span>${l}</span></div>`;
+  const at = t => { const s = Date.parse(t) / 1000; return `${one ? '' : etDay(s) + ', '}${etTime(s)}`; }, full = t => { const s = Date.parse(t) / 1000; return `${etDay(s)}, ${etTime(s)}`; };
+  // who handled them, and who tried and couldn't reach the customer. Everyone who gets the orders is here, even with nothing
+  const ppl = {}, at0 = (id, name) => ppl[id] ||= { id, name, set: 0, cant: 0, tried: 0 };
+  all.forEach(o => { if (o.who_id) at0(o.who_id, o.who)[o.res]++; o.log.forEach(t => { if (t.kind === 'tried') at0(t.id, t.name).tried++; }); });
+  const ps = Object.values(ppl).sort((a, b) => b.set + b.cant - a.set - a.cant || b.set - a.set || b.tried - a.tried || a.name.localeCompare(b.name));
+  const idle = S.guilds.filter(g => g.org_id === S.org?.id).flatMap(uFor).filter(p => !ppl[p.id]).map(p => p.name).sort();
+  const days = Object.entries(all.reduce((a, o) => ((a[etDay(Date.parse(o.at) / 1000)] ||= []).push(o), a), {}));
+  const line = (l, x) => { const s = x.length - n('down', x), h = n('set', x) + n('cant', x); return `<tr><td style="white-space:nowrap">${l}</td>${[s, n('set', x), n('cant', x), n('missed', x), n('up', x)].map(v => `<td class="n">${fmt(v)}</td>`).join('')}<td class="n">${s ? Math.round(h / s * 100) + '%' : ''}</td></tr>`; };
+  return numBar() + `<div class="numsum korep">${tile(sent, 'orders sent out')}${tile(did, `handled${sent ? ` (${Math.round(did / sent * 100)}%)` : ''}`)}${tile(n('set'), 'new appointments set')}${tile(n('cant'), 'couldn’t be rescheduled')}${tile(n('missed'), 'nobody handled')}${tile(n('up'), 'on the board now')}</div>
+    <section class="numti"><h2 class="cz">Who handled them</h2>${ps.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>Hero</th><th class="n">Handled</th><th class="n">Appointment set</th><th class="n">Couldn’t be rescheduled</th><th class="n">Tried, couldn’t reach them</th></tr></thead><tbody>
+      ${ps.map(p => `<tr><td><b>${esc(p.name)}</b></td><td class="n">${fmt(p.set + p.cant)}</td><td class="n">${fmt(p.set)}</td><td class="n">${fmt(p.cant)}</td><td class="n">${fmt(p.tried)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      ${idle.length ? `<p class="spnone"><b>Haven’t answered one ${d.range === 'all' ? 'yet' : d.range === 'week' ? 'in the ' + say : say}:</b> ${idle.map(esc).join(', ')}</p>` : ''}</section>
+    ${days.length > 1 ? `<section class="numti"><h2 class="cz">Day by day</h2><div class="scroll"><table class="tbl numtbl"><thead><tr><th>Day</th><th class="n">Sent out</th><th class="n">Appointment set</th><th class="n">Couldn’t be rescheduled</th><th class="n">Nobody handled</th><th class="n">On the board</th><th class="n">Handled</th></tr></thead><tbody>${days.map(([k, x]) => line(k, x)).join('')}</tbody></table></div></section>` : ''}
+    <section class="numti"><h2 class="cz">Every order <small>${all.length} ${say}</small></h2><div class="scroll"><table class="tbl numtbl kolog"><thead><tr><th>Sent out</th><th>Lead</th><th>What happened</th><th>Who</th><th aria-label="Put it back up"></th></tr></thead><tbody>
+      ${all.map(o => { const [l, c] = KEND[o.res], late = o.log.slice(-6);
+        return `<tr><td style="white-space:nowrap">${at(o.at)}${o.from_role && o.from_role !== 'admin' ? `<br><small>by ${esc(o.from_name)}</small>` : ''}</td><td>${uLead(o)}</td>
+        <td><span class="res ${c}">${l}</span>${o.res === 'set' || o.res === 'cant' ? ` <small>${at(o.end_at)}</small>` : ''}${o.new_at ? `<br><small>New appointment: ${full(o.new_at)}${o.waiting ? ' · waiting for your approval' : ''}</small>` : ''}${late.map(t => `<br><small>${esc(t.name)} ${U_TRY[t.kind] || 'tried'} ${at(t.at)}${t.note ? `: ${esc(t.note)}` : ''}</small>`).join('')}</td>
+        <td>${o.who ? `<b>${esc(o.who)}</b>` : ''}</td><td class="n">${o.again ? `<button class="btn sm" type="button" data-ureopen="${o.id}">Put it back up</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div></section>${foot}`;
+}
 // The owner's Reports page: the numbers, then every quest turned in and by whom.
 function viewReports() {
   const d = NUM.data, g = d && NUM.guild != null ? d.guilds.find(x => x.id === NUM.guild) : null;
@@ -2734,9 +2764,10 @@ function viewReports() {
     ${made.length ? `<div class="scroll"><table class="tbl numtbl"><thead><tr><th>Made</th><th>Quest</th><th>Made by</th><th>For</th><th class="n">XP</th><th>Now</th></tr></thead><tbody>
     ${made.map(m => `<tr><td style="white-space:nowrap">${when(m.at)}</td><td>${questName(m.id, m.title)}${m.limited ? ' <span class="tag">Limited</span>' : ''}</td><td><b>${m.role === 'admin' ? 'You' : esc(m.name || '')}</b>${m.role === 'admin' ? '' : ` <small style="color:#bfa77c">${esc(guildName(m.from_guild) || '')}</small>`}</td>
       <td>${esc(forG(m))}</td><td class="n">${fmt(m.xp)}</td><td>${m.pending ? '<span class="res wt">Waiting for your approval</span>' : '<span class="res ok">Posted</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No quests made in this stretch.</p>'}</section>`;
-  const head = `<h1 class="h1">Reports</h1><div class="gtabs" role="tablist">${[['nums', 'Quests and bounties'], ['spins', 'Free spins'], ['runs', 'Expedition']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${NUM.tab === k}" class="${NUM.tab === k ? 'on' : ''}" data-rtab="${k}">${l}</button>`).join('')}</div>`;
+  const head = `<h1 class="h1">Reports</h1><div class="gtabs" role="tablist">${[['nums', 'Quests and bounties'], ['spins', 'Free spins'], ['runs', 'Expedition'], ['orders', 'King’s Orders']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${NUM.tab === k}" class="${NUM.tab === k ? 'on' : ''}" data-rtab="${k}">${l}</button>`).join('')}</div>`;
   if (NUM.tab === 'spins') return `${head}<p class="sub">Only you see this. Each dot is one click of the free spin button, placed at the time of day it was clicked. Click a name for the exact times.</p>${spinsView()}`;
   if (NUM.tab === 'runs') return `${head}<p class="sub">Only you see this. Each dot is one expedition, placed at the time of day it started. Click a name to see every run.</p>${runsView()}`;
+  if (NUM.tab === 'orders') return `${head}<p class="sub">Only you see this. Every King’s order that was sent out, how it ended and who handled it.</p>${ordersView()}`;
   return `${head}<p class="sub">Only you see this. What every guild turned in and earned, the quests made, and every quest turned in. Click a guild to see each of its players.</p>${numbersView()}${mk}${tis}`;
 }
 // Quests Guildmasters posted, waiting for the owner. Approve puts them up; Edit opens them in their guild; Turn down deletes them.

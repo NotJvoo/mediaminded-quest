@@ -303,11 +303,18 @@ $f$;
 create or replace function quest.call_pays(me quest.players, r quest.rescues) returns boolean language sql stable as $f$
   select r.posted_by is distinct from me.id and not exists (select 1 from quest.rescue_tries t where t.rescue_id = r.id and t.player_id = me.id and t.paid)
 $f$;
--- What someone sees: every lead that's up in their org, and a week of finished ones. Nothing if the part is switched off for them. Once someone sets the appointment it's off
+-- The board of orders starts over at 7 am US Eastern. When it last did, and when it does next.
+create or replace function quest.king_start(at timestamptz default now()) returns timestamptz language sql stable as $f$
+  select (((at at time zone 'America/New_York') - interval '7 hours')::date + time '07:00') at time zone 'America/New_York'
+$f$;
+create or replace function quest.king_ends(at timestamptz default now()) returns timestamptz language sql stable as $f$
+  select (((at at time zone 'America/New_York') - interval '7 hours')::date + 1 + time '07:00') at time zone 'America/New_York'
+$f$;
+-- What someone sees: every lead that's up in their org until the 7 am wipe, and finished ones (`today` = since the last wipe; the older ones, up to a week, are only for the "you got paid" pop-up). Nothing if the part is switched off for them. Once someone sets the appointment it's off
 -- the board, so only they and the owner still see it while it waits for approval. The link and what was tried only go to people who can answer it and to the owner.
 create or replace function quest.rescue_list(me quest.players) returns jsonb language sql stable as $f$
   select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'lead', r.lead, 'town', r.town, 'note', r.note, 'who', r.who, 'due_at', r.due_at, 'status', r.status, 'xp', r.xp, 'gold', r.gold,
-           'created_at', r.created_at, 'up_at', r.up_at, 'claimed_by', r.claimed_by, 'claimed_name', c.name, 'claimed_guild', g.name, 'submitted_at', r.submitted_at, 'reviewed_at', r.reviewed_at, 'can', a.can,
+           'created_at', r.created_at, 'up_at', r.up_at, 'claimed_by', r.claimed_by, 'claimed_name', c.name, 'claimed_guild', g.name, 'submitted_at', r.submitted_at, 'reviewed_at', r.reviewed_at, 'today', coalesce(r.reviewed_at, r.submitted_at, r.up_at) >= quest.king_start(), 'can', a.can,
            'mine', r.posted_by = me.id, 'from', (select o.name from quest.players o where o.id = r.posted_by and o.role <> 'admin'),
            'last_by', (select t.player_id from quest.rescue_tries t where t.rescue_id = r.id and t.kind <> 'closed' order by t.id desc limit 1),
            'tries', (select count(*) from quest.rescue_tries t where t.rescue_id = r.id and t.kind = 'tried'),
@@ -315,17 +322,20 @@ create or replace function quest.rescue_list(me quest.players) returns jsonb lan
            'tip', case when r.status = 'closed' then coalesce((select t.paid from quest.rescue_tries t where t.rescue_id = r.id and t.kind = 'closed' order by t.id desc limit 1), false)
                        else a.can and quest.call_pays(me, r) end)
          || case when a.can or me.role = 'admin' then jsonb_build_object('link_url', r.link_url, 'log', coalesce((select jsonb_agg(jsonb_build_object('name', h.name, 'kind', t.kind, 'note', t.note, 'at', t.created_at) order by t.id)
-              from quest.rescue_tries t join quest.players h on h.id = t.player_id where t.rescue_id = r.id), '[]'::jsonb)) else '{}'::jsonb end
+              from quest.rescue_tries t join quest.players h on h.id = t.player_id   -- with what was tried when the same lead was up on an earlier day
+             where t.rescue_id in (select o.id from quest.rescues o where o.org_id = r.org_id and o.link_url = r.link_url and o.id <= r.id)), '[]'::jsonb)) else '{}'::jsonb end
          || case when me.role = 'admin' or r.claimed_by = me.id then jsonb_build_object('new_at', r.new_at, 'proof', r.proof, 'feedback', r.feedback) else '{}'::jsonb end
          order by r.due_at nulls last, r.created_at), '[]'::jsonb)
     from quest.rescues r left join quest.players c on c.id = r.claimed_by left join quest.guilds g on g.id = c.guild_id
          cross join lateral (select quest.may_rescue(me, r.who) as can) a
-   where r.org_id = quest.org_of(me.guild_id) and quest.can(me, 'reschedules') and (r.status = 'open' or (r.status = 'submitted' and (me.role = 'admin' or r.claimed_by = me.id)) or (r.status = 'done' and r.reviewed_at > now() - interval '7 days')
-          or (r.status = 'closed' and (me.role = 'admin' or r.posted_by = me.id) and r.submitted_at > now() - interval '7 days'))
+   where r.org_id = quest.org_of(me.guild_id) and quest.can(me, 'reschedules') and ((r.status = 'open' and r.off_at > now()) or (r.status = 'submitted' and (me.role = 'admin' or r.claimed_by = me.id)) or (r.status = 'done' and r.reviewed_at > now() - interval '7 days')
+          or (r.status = 'closed' and (me.role = 'admin' or r.posted_by = me.id) and r.submitted_at >= quest.king_start()))
 $f$;
 -- Everything that happens to one. review is the owner's, and so are post and remove, except that a Guildmaster the owner picked can post and take down their own; submit and back are the hero's. Nobody claims one: it's open to everyone until the first person
 -- sets the new appointment (submit). back leaves a note about a try, and the order stays up.
 -- close is for a customer who can't do another day for now: it comes off the board, pays the hero 25 XP and 25 gold for the call right away, and the owner can put it back up (reopen; the 25 stays paid).
+-- Every morning at 7 whatever is still open is wiped off the board (off_at). One that's turned in waits for the owner as long as it takes. Putting back a wiped order, or one closed before
+-- the last wipe, sends it out as a new order, so the day it was on the board keeps its own result in the Reports.
 create or replace function quest.rescue_api(me quest.players, act text, p_id int, b jsonb) returns jsonb language plpgsql as $f$
 declare r quest.rescues; v_url text; v_who text; v_at timestamptz; v_note text := left(trim(coalesce(b->>'note', '')), 1000); v_name text; v_tip boolean;
 begin
@@ -341,10 +351,10 @@ begin
       if v_at <= now() then raise exception '[400] That deadline has already passed'; end if;
     end if;
     perform pg_advisory_xact_lock(hashtext('quest.rescues'));
-    if exists (select 1 from quest.rescues where org_id = quest.org_of(me.guild_id) and link_url = v_url and status in ('open', 'claimed', 'submitted')) then
+    if exists (select 1 from quest.rescues where org_id = quest.org_of(me.guild_id) and link_url = v_url and (status = 'submitted' or (status = 'open' and off_at > now()))) then
       raise exception '[409] That lead is already up'; end if;
-    insert into quest.rescues(org_id, link_url, lead, town, note, who, due_at, posted_by) values (quest.org_of(me.guild_id), v_url,
-      left(coalesce(nullif(trim(coalesce(b->>'lead', '')), ''), substring(v_url from '(?i)[?&]custid=(\d+)'), ''), 40), left(regexp_replace(trim(coalesce(b->>'town', '')), '\s+', ' ', 'g'), 60), v_note, v_who, v_at, me.id) returning * into r;
+    insert into quest.rescues(org_id, link_url, lead, town, note, who, due_at, posted_by, off_at) values (quest.org_of(me.guild_id), v_url,
+      left(coalesce(nullif(trim(coalesce(b->>'lead', '')), ''), substring(v_url from '(?i)[?&]custid=(\d+)'), ''), 40), left(regexp_replace(trim(coalesce(b->>'town', '')), '\s+', ' ', 'g'), 60), v_note, v_who, v_at, me.id, quest.king_ends()) returning * into r;
     insert into quest.events(kind, player_id, text) values ('u_post', me.id, case when me.role = 'admin' then 'New orders from the King went up' else me.name || ' sent out an order' end);
     return jsonb_build_object('ok', true, 'id', r.id);
   end if;
@@ -358,6 +368,7 @@ begin
     if not quest.can(me, 'reschedules') then raise exception '[403] The King''s orders aren''t open to you'; end if;
     if not quest.may_rescue(me, r.who) then raise exception '[403] This one is for the %', case r.who when 'sets' then 'setters' else 'confirmers' end; end if;
     if r.status <> 'open' then raise exception '[409] %', case when r.status = 'closed' then 'That order is already off the board' when r.claimed_by = me.id then 'You already turned this one in' else coalesce(v_name, 'Someone') || ' already set this appointment' end; end if;
+    if r.off_at <= now() then raise exception '[409] The board was cleared at 7 this morning, and this order went with it. Ask the King to put it back up'; end if;
     if act = 'submit' then
       v_at := quest.tots(b->>'new_at');
       if v_at is null then raise exception '[400] Add the new appointment''s date and time'; end if;
@@ -389,15 +400,21 @@ begin
     else
       insert into quest.rescue_tries(rescue_id, player_id, kind, note) values (r.id, r.claimed_by, 'rejected', v_note);
       insert into quest.events(kind, player_id, text) values ('u_reject', r.claimed_by, 'The King sent an order back to ' || v_name);
-      update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, new_at = null, proof = '', submitted_at = null, up_at = now() where id = r.id;   -- up for everyone again
+      update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, new_at = null, proof = '', submitted_at = null, up_at = now(), off_at = quest.king_ends() where id = r.id;   -- up for everyone again
     end if;
   elsif act = 'reopen' then
-    if r.status <> 'closed' then raise exception '[400] That order isn''t off the board'; end if;
+    if r.status <> 'closed' and not (r.status = 'open' and r.off_at <= now()) then raise exception '[400] That order isn''t off the board'; end if;
     perform pg_advisory_xact_lock(hashtext('quest.rescues'));
-    if exists (select 1 from quest.rescues where org_id = r.org_id and link_url = r.link_url and status in ('open', 'claimed', 'submitted')) then raise exception '[409] That lead is already up'; end if;
-    update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, submitted_at = null, due_at = case when due_at > now() then due_at end, up_at = now() where id = r.id;
+    if exists (select 1 from quest.rescues where org_id = r.org_id and link_url = r.link_url and (status = 'submitted' or (status = 'open' and off_at > now()))) then raise exception '[409] That lead is already up'; end if;
+    if r.status = 'open' or r.submitted_at < quest.king_start() then
+      insert into quest.rescues(org_id, link_url, lead, town, note, who, due_at, posted_by, off_at)
+        values (r.org_id, r.link_url, r.lead, r.town, r.note, r.who, case when r.due_at > now() then r.due_at end, me.id, quest.king_ends());
+    else
+      update quest.rescues set status = 'open', claimed_by = null, claimed_at = null, submitted_at = null, due_at = case when due_at > now() then due_at end, up_at = now(), off_at = quest.king_ends() where id = r.id;
+    end if;
   elsif act = 'remove' then
     if r.status = 'done' then raise exception '[400] This one is already paid'; end if;
+    if r.status = 'open' and r.off_at <= now() then raise exception '[400] The 7 am wipe already took this one off the board'; end if;
     if me.role <> 'admin' and (r.posted_by is distinct from me.id or r.status <> 'open') then raise exception '[403] You can only take down your own orders, before someone turns them in'; end if;
     update quest.rescues set status = 'removed' where id = r.id;
   end if;
@@ -1547,8 +1564,20 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
   ex as (select p.id, p.name, p.role, p.guild_id, p.active, coalesce(s.runs, '[]'::jsonb) as runs
            from quest.players p left join (select er.player_id, jsonb_agg(jsonb_build_object('at', extract(epoch from er.at)::bigint, 'map', er.map, 'res', er.res, 'secs', er.secs, 'stop', er.stop, 'old', er.old) order by er.at desc) as runs
                  from er group by 1) s on s.player_id = p.id
-          where s.runs is not null or (p.active and quest.can(p, 'expedition')))
+          where s.runs is not null or (p.active and quest.can(p, 'expedition'))),
+  -- every King's order sent out, what became of it and who did it. set = a new appointment (waiting: the owner hasn't approved it yet), cant = the customer couldn't do another day,
+  -- missed = wiped at 7 am with nobody having handled it, up = still on the board, down = taken down by whoever posted it. again: the owner can put it back up (it's that lead's last order).
+  ko as (select q.id, q.created_at as at, q.lead, q.town, q.link_url, p.name as from_name, p.role as from_role, coalesce(q.submitted_at, q.off_at) as end_at, q.status = 'submitted' as waiting,
+                case when q.status in ('submitted', 'done') then 'set' when q.status = 'closed' then 'cant' when q.status = 'removed' then 'down' when q.off_at <= now() then 'missed' else 'up' end as res,
+                case when q.status in ('submitted', 'done', 'closed') then q.claimed_by end as who_id, case when q.status in ('submitted', 'done', 'closed') then c.name end as who,
+                case when q.status in ('submitted', 'done') then q.new_at end as new_at,
+                (q.status = 'closed' or (q.status = 'open' and q.off_at <= now())) and not exists (select 1 from quest.rescues z where z.org_id = q.org_id and z.link_url = q.link_url and z.id > q.id and z.status <> 'removed') as again,
+                coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'name', h.name, 'kind', t.kind, 'note', t.note, 'at', t.created_at) order by t.id)
+                   from quest.rescue_tries t join quest.players h on h.id = t.player_id where t.rescue_id = q.id), '[]'::jsonb) as log
+           from quest.rescues q cross join r left join quest.players p on p.id = q.posted_by left join quest.players c on c.id = q.claimed_by
+          where q.created_at >= r.t0 and q.created_at < r.t1 order by q.created_at desc limit 2000)
   select jsonb_build_object('range', r.name, 'from', r.t0, 'to', least(r.t1, now()),
+    'orders', coalesce((select jsonb_agg(to_jsonb(ko) order by ko.at desc) from ko), '[]'::jsonb),
     'spins', coalesce((select jsonb_agg(to_jsonb(fs) order by jsonb_array_length(fs.at) desc, fs.name) from fs), '[]'::jsonb),
     'runs', coalesce((select jsonb_agg(to_jsonb(ex) order by jsonb_array_length(ex.runs) desc, ex.name) from ex), '[]'::jsonb),
     'made', coalesce((select jsonb_agg(to_jsonb(qm) order by qm.at desc) from qm), '[]'::jsonb),
