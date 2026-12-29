@@ -360,7 +360,7 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 .gatecard h1{font-size:clamp(30px,6vw,44px);color:#4a2a0f;text-align:center}
 .gatecard p{text-align:center;margin:6px 0 18px;color:var(--soft)}
 .gatecard form{display:grid;gap:14px}
-.err{color:#9e2417;font-weight:700;min-height:1.4em;margin:0}
+#lg-err.out{font:800 clamp(21px,2vw + 13.5px,27px)/1.25 Cinzel,serif;color:#fff3d6;text-align:center;text-wrap:balance;margin:4px 0 14px;padding:18px 16px;border:3px solid #2a0703;border-radius:8px;background:linear-gradient(#c9301c,#86150a);box-shadow:0 0 0 2px #ffcf5a,0 0 26px #e0331fb0;text-shadow:0 2px 3px #000a}.err{color:#9e2417;font-weight:700;min-height:1.4em;margin:0}
 /* the Crown of the Beloved */
 .gname{background:linear-gradient(100deg,#f0b437 0,#ffd76a 18%,#fffbe6 30%,#ffd76a 42%,#eba92c 62%,#ffe38c 80%,#f0b437 100%) 0 0/300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;-webkit-text-fill-color:transparent;text-shadow:none!important;filter:drop-shadow(0 1px 0 #000a) drop-shadow(0 0 7px #ffb52e99);animation:gsheen 6s linear var(--ct,0s) infinite}
 .rcnm .gname,.champ .gname,.rn .gname{font-size:inherit}
@@ -887,7 +887,7 @@ async function api(method, path, body) {
   const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(TOKEN ? { authorization: 'Bearer ' + TOKEN } : {}) }, body: body ? JSON.stringify(body) : undefined });
   let j = {}; try { j = await r.json(); } catch (e) {}
   if (r.status === 401 && path !== '/login') { signOut(); throw new Error(j.error || 'Please sign in again'); }
-  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong'), { status: r.status });
   return j;
 }
 function toast(msg, bad) {
@@ -2887,7 +2887,7 @@ document.addEventListener('submit', async e => {
       toast((editQ === 'new' ? (S.me.role === 'gm' ? (went ? 'Quest sent to ' + went : 'Quest sent') + ' for approval' : 'Quest posted') : e.submitter?.name === 'andok' ? 'Quest approved and posted' : 'Quest saved') + extra); editQ = null; await load();
     }
   } catch (err) {
-    if (f.id === 'login') document.getElementById('lg-err').textContent = err.message; else toast(err.message, true);
+    if (f.id === 'login') { const o = document.getElementById('lg-err'); o.textContent = err.message; o.classList.toggle('out', err.status === 403); } else toast(err.message, true);
   } finally { if (btn && document.body.contains(btn)) btn.disabled = false; }
 });
 document.addEventListener('change', async e => {
