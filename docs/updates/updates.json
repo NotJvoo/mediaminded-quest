@@ -25,8 +25,7 @@
       "Admins can pick who gets the King's Orders in the Guild Hall, under Players, next to the other switches."
     ],
     "changed": [
-      "Every expedition costs an Expedition token now, win or lose. You get 2 tokens for each quest you finish, and 1 for every 3 leads that get approved (bounties and King's Orders both count). Your tokens show on the World Atlas and the Bounty Board.",
-      "Losing an expedition has a price now. If you hunt on the Bounty Board and you're defeated, or you leave in the middle of a fight, the gate shuts until you bring in 6 more leads. Each one counts the moment you turn it in.",
+      "Every expedition costs an Expedition token now, win or lose. You get 2 tokens for each quest you finish, 1 for every King's Order you carry out, and 1 for every 3 bounties that get approved. Your tokens show on the World Atlas and the Bounty Board. A token is all you need: losing no longer shuts the gate.",
       "A bounty that was paid by mistake can be refunded now, in the Guild Hall under Bounty turn-ins. The XP and gold go back, and so does that day's bonus if the hero no longer has enough for it. The hero gets a note saying why, and it can be paid again later.",
       "The Forge goes past legendary: melt 10 legendaries into a radiant, or 15 radiants into a mystique. Everything up to legendary still takes 3 pieces.",
       "Any ring goes on either finger. Pick left or right when you put one on, instead of it always taking the place of the first.",

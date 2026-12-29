@@ -338,7 +338,7 @@ function applyGear(R, gear) {
 }
 let starting = false;   // waiting for the server to take the token
 async function newRun(mapN) {
-  if (starting) return; if (shut() || broke()) { showSetup(); return; }
+  if (starting) return; if (broke()) { showSetup(); return; }
   xEnd('quit');
   const b = heroBase(setup.cls, setup.L);
   R = { mapN: mapN || (R && R.mapN) || setup.map || 1, cls: setup.cls, L: setup.L, name: setup.name, abil: TIERS.filter(t => t <= setup.L).map(t => setup.picks[t]).filter(Boolean),
@@ -819,34 +819,28 @@ const testRun = () => !ME || !ME.token || !R || R.name !== ME.name || /[?&](sim|
 const xPost = (b, keep) => fetch(API + '/me/expedition/run', { method: 'POST', keepalive: !!keep, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ME.token }, body: JSON.stringify(b) }).then(r => r.ok ? r.json() : null).catch(() => null);
 async function xStart() {
   view.querySelectorAll('[data-begin],[data-again]').forEach(b => { b.disabled = true; b.textContent = 'Opening the gate…'; });
-  const j = await xPost({ map: R.mapN }); if (j) { ME.exp.tokens = j.tokens; if (!j.ok) ME.exp.lock = j.lock; }
+  const j = await xPost({ map: R.mapN }); if (j) { ME.exp.tokens = j.tokens; }
   if (j && j.ok) { XR = { id: j.id }; return true; }
   showSetup(); if (!j) { const p = document.getElementById('xerr'); p.hidden = false; p.scrollIntoView({ block: 'center' }); } return false; }
 function xSay(b, keep) { if (XR) xPost({ id: XR.id, stop: R.row + 1, ...b }, keep); }
 function xEnd(result, keep) { if (XR) { xSay({ result }, keep); XR = null; } }
 setInterval(() => { if (XR && !paused && !document.hidden) xSay({}); }, 45000);
-const inFight = () => !!B && (!B.over || B.over === 'lose');
-addEventListener('pagehide', e => { if (e.persisted) { if (XR) xSay({}, true); } else if (XR) { xSay({ result: 'quit', fight: inFight() }, true); XR = null; } });
+addEventListener('pagehide', e => { if (e.persisted) { if (XR) xSay({}, true); } else if (XR) { xSay({ result: 'quit' }, true); XR = null; } });
 
 // ---------- the gate ----------
-// A hero on a Bounty Board who loses has to bring in more leads before the next run. The server keeps the count; exp.lock is null for everyone else.
-const gate = () => (ME && ME.exp && ME.exp.lock) || null, shut = () => !!gate() && gate().shut, leads = n => `${n} more lead${n === 1 ? '' : 's'}`;
-const gateHtml = () => { const g = gate(), left = g.need - g.have; return `<h2>The gate is shut</h2><div class="pips" role="img" aria-label="${g.have} of ${g.need} leads in">${Array.from({ length: g.need }, (_, i) => `<i class="${i < g.have ? 'on' : ''}"></i>`).join('')}</div>
-    <p><b>${g.have} of ${g.need}</b> leads in. Turn in ${leads(left)} on the Bounty Board to go on another expedition.</p>${broke() ? `<p>You’re out of tokens too: ${nextTok()}</p>` : ''}<a class="btn" href="../#bounties" target="_top">Go to the Bounty Board</a>`; };
 // Every run costs an Expedition token. The server counts them; exp.tokens is null for admins, who play for free.
 const tok = () => (ME && ME.exp && ME.exp.tokens) || null, broke = () => !!tok() && tok().have < 1, nToks = n => `${n} token${n === 1 ? '' : 's'}`;
 const TOK = '<svg class="tok" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe9a0"/><stop offset=".5" stop-color="#d99a2b"/><stop offset="1" stop-color="#8a5412"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="#2a1206"/><circle cx="32" cy="32" r="28" fill="url(#tg)"/><circle cx="32" cy="32" r="21" fill="#3a1a0a" stroke="#ffe48a" stroke-width="1.5"/><path d="M32 13l5 14 14 5-14 5-5 14-5-14-14-5 14-5z" fill="url(#tg)" stroke="#2a1206"/><circle cx="32" cy="32" r="3.5" fill="#3a1a0a"/></svg>';
-const nextTok = () => { const t = tok(), a = []; if (t.quests) a.push('each quest you finish gives you 2'); if (t.leads) a.push(`every 3 approved leads give you 1 (<b>${t.sets} of 3</b> so far)`); const s = a.join(', and ') || 'finish a quest to get 2'; return s[0].toUpperCase() + s.slice(1) + '.'; };
-const tokHtml = () => { const t = tok(); return `${TOK}<h2>You’re out of tokens</h2><p>Every expedition costs 1 token. ${nextTok()}</p>${t.leads ? `<div class="pips three" role="img" aria-label="${t.sets} of 3 leads approved">${[0, 1, 2].map(i => `<i class="${i < t.sets ? 'on' : ''}"></i>`).join('')}</div>` : ''}
-    <a class="btn" href="../${t.quests ? '#quests' : '#bounties'}" target="_top">Go to the ${t.quests ? 'Quest Log' : 'Bounty Board'}</a>`; };
-const barred = () => shut() ? gateHtml() : broke() ? tokHtml() : '';
-// While the shut gate is on screen, look now and then whether enough leads came in (they may be turning them in from another tab).
-async function lookAtGate() { if (!barred() || document.hidden || !document.getElementById('gate')) return; const say = e => JSON.stringify([e.lock, e.tokens]), was = say(ME.exp), m = await loadMe(); if (m && document.getElementById('gate') && say(m.exp) !== was) { ME = m; showSetup(); } }
+const nextTok = () => { const t = tok(), a = []; if (t.quests) a.push('each quest you finish gives you 2'); if (t.orders) a.push('every King’s Order you carry out gives you 1'); if (t.leads) a.push(`every 3 approved bounties give you 1 (<b>${t.sets} of 3</b> so far)`); const s = (a.length > 2 ? a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1] : a.join(', and ')) || 'finish a quest to get 2'; return s[0].toUpperCase() + s.slice(1) + '.'; };
+const tokHtml = () => { const t = tok(); return `${TOK}<h2>You’re out of tokens</h2><p>Every expedition costs 1 token. ${nextTok()}</p>${t.leads ? `<div class="pips three" role="img" aria-label="${t.sets} of 3 bounties approved">${[0, 1, 2].map(i => `<i class="${i < t.sets ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+    <a class="btn" href="../${t.quests ? '#quests' : t.leads || !t.orders ? '#bounties' : '#orders'}" target="_top">Go to the ${t.quests ? 'Quest Log' : t.leads || !t.orders ? 'Bounty Board' : 'King’s Orders'}</a>`; };
+const barred = () => broke() ? tokHtml() : '';
+// While "out of tokens" is on screen, look now and then whether one came in.
+async function lookAtGate() { if (!barred() || document.hidden || !document.getElementById('gate')) return; const say = e => JSON.stringify(e.tokens), was = say(ME.exp), m = await loadMe(); if (m && document.getElementById('gate') && say(m.exp) !== was) { ME = m; showSetup(); } }
 setInterval(lookAtGate, 30000); addEventListener('focus', lookAtGate); document.addEventListener('visibilitychange', lookAtGate);
 
 // ---------- end of run ----------
 function endRun(won, killer) {
-  if (!won && XR && gate()) ME.exp.lock = { ...gate(), have: 0, shut: true };
   xEnd(won ? 'won' : 'lost');
   cancelAnimationFrame(raf); R.slamHits = B ? B.slamHits : 0; R.lashHits = B ? B.lashHits : 0; R.killer = B ? B.node.type : 'event'; const bf = B && B.foes.find(e => e.t.boss); R.bossLeft = bf ? Math.max(1, Math.round(bf.hp / bf.max * 100)) : null; B = null;
   const C = CLASSES[R.cls], hasAnswer = R.abil.some(k => ['stun', 'stunall', 'shield'].includes(AB[k][5]));
@@ -928,7 +922,7 @@ function atlas(sel) {
   const line = (i, on) => `<path d="${ROUTE[i]}" stroke="#2a1206" stroke-opacity="${on ? .5 : .25}" stroke-width="9"/><path d="${ROUTE[i]}" stroke="${on ? '#ffe9b0' : '#4a2a14'}" stroke-opacity="${on ? 1 : .6}" stroke-width="${on ? 5 : 4}" stroke-dasharray="${on ? '16 13' : '2 13'}"/>`;
   view.innerHTML = `<h1 class="h1">World Atlas</h1><p class="sub">Choose an act, pick your path through five stops and beat the boss to bank the gold you find. A run takes about 3 to 5 minutes.</p>
     <p class="tip" id="xerr" role="alert" style="margin:0 0 16px;color:#ff9a7c" hidden>Couldn’t reach the server, so your expedition didn’t start. Check your connection and try again.</p>
-    ${barred() ? `<div class="panel gate" id="gate">${barred()}</div>` : tok() ? `<div class="panel toks">${TOK}<p><b>${nToks(tok().have)}.</b> Every expedition costs 1, win or lose. ${nextTok()}</p></div>` : ''}${barred() ? '' : gate() ? `<p class="tip" style="margin:0 0 16px"><b style="color:#ff9a7c">Don’t lose.</b> If you’re defeated, or leave in the middle of a fight, the gate shuts until you bring in ${leads(gate().need)} from the Bounty Board.</p>` : ''}
+    ${barred() ? `<div class="panel gate" id="gate">${barred()}</div>` : tok() ? `<div class="panel toks">${TOK}<p><b>${nToks(tok().have)}.</b> Every expedition costs 1, win or lose. ${nextTok()}</p></div>` : ''}
     <div class="aview" id="av"><div class="aworld" id="aw"><img class="full" alt="" src="art/atlas/${isOpen(2) ? 'world' : 'locked'}.webp">${reveal ? '<img class="full veil" alt="" src="art/atlas/locked.webp">' : ''}
       <svg class="aroute" viewBox="0 0 1600 1000" aria-hidden="true">${line(0, here > 1)}${wins(2) ? line(1, false) : ''}</svg>
       ${[1, 2].map(k => isOpen(k) ? `<img class="patch" data-p="${k}" alt="" style="${box(ATLAS[k].win)}">` : '').join('')}
@@ -959,7 +953,7 @@ function goAct(k) {
   const bb = m && ART[B1.art].bb, page = `<section class="dos ${left ? 'l' : 'r'}" aria-labelledby="dosh"><span class="k">${actNo(k).toUpperCase()}</span><h2 id="dosh" tabindex="-1">${esc(actName(k))}</h2><p>${m ? m.story : ATLAS[k].story}</p>
     ${m ? `<div class="dboss">${sprTag(B1.art, Math.min(78, 104 * (bb[3] - bb[1]) / (bb[2] - bb[0])), (o ? '' : 'dk ') + (ART[B1.art].fr ? 'flip' : ''))}<div><b>${o ? esc(B1.n) : 'Who’s down there?'}</b><span>${o ? (wins(k) ? `Beaten ${times(wins(k))}` : 'Not beaten yet') : 'Defeat Vorrak in Act I to part the clouds'}</span></div></div>
     <div class="dfoes">${[...m.trash, ...(m.mimic ? ['mimic'] : []), ...m.elites].map(foe).join('')}</div>` : ''}
-    ${o && shut() ? `<button class="btn" type="button" disabled>${leads(gate().need - gate().have)} to enter</button>` : o && broke() ? '<button class="btn" type="button" disabled>You need a token to enter</button>' : o ? `<button class="btn" type="button" data-begin="${k}">Enter ${esc(m.name)}${tok() ? ' · 1 token' : ''}</button>` : `<button class="btn" type="button" disabled>${m ? 'Locked' : 'Not open yet'}</button>`}</section>`;
+    ${o && broke() ? '<button class="btn" type="button" disabled>You need a token to enter</button>' : o ? `<button class="btn" type="button" data-begin="${k}">Enter ${esc(m.name)}${tok() ? ' · 1 token' : ''}</button>` : `<button class="btn" type="button" disabled>${m ? 'Locked' : 'Not open yet'}</button>`}</section>`;
   const back = `<button class="btn dark sm aback ${left ? 'r' : 'l'}" type="button" data-act="0">◂ Whole world</button>`; av.insertAdjacentHTML('beforeend', back); (small ? document.getElementById('dosm') : av).insertAdjacentHTML('beforeend', page); document.getElementById('dosh').focus({ preventScroll: true });
 }
 

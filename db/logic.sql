@@ -250,24 +250,17 @@ $f$;
 create or replace function quest.board_ends(at timestamptz default now()) returns timestamptz language sql stable as $f$
   select ((quest.board_day(at) + 1) + time '07:30') at time zone 'America/New_York'
 $f$;
--- The Expedition's gate. A hero who hunts on a Bounty Board and loses a run is shut out until they bring in exp_need() more leads.
--- A lead counts as soon as it's turned in; one that's sent back or taken back stops counting. Nobody else is ever shut out: exp_lock is null for them.
--- Losses from before this rule went live don't count.
-create or replace function quest.exp_need() returns int language sql immutable as $f$ select 6 $f$;
-create or replace function quest.exp_lock(p quest.players) returns jsonb language sql stable as $f$
-  select jsonb_build_object('need', quest.exp_need(), 'have', least(n, quest.exp_need()), 'shut', at is not null and n < quest.exp_need())
-    from (select max(e.last_at) as at from quest.exp_runs e where e.player_id = p.id and e.result = 'lost' and e.last_at >= '2026-12-29 11:57-05') l,
-         lateral (select count(*)::int as n from quest.bounty_turnins t where t.player_id = p.id and t.status in ('pending', 'approved') and t.submitted_at > l.at) c
-   where not quest.boss(p) and p.board and quest.has(p.guild_id, 'bounties') and quest.board_of(p) is not null
-$f$;
--- Expedition tokens: every run costs one, win or lose. A finished quest gives 2, and every 3 approved leads (bounties and King's orders) give 1.
+-- The old lockout after a loss (6 more leads) is gone: a token is all a run needs.
+drop function if exists quest.exp_lock(quest.players);
+drop function if exists quest.exp_need();
+-- Expedition tokens: every run costs one, win or lose. A finished quest gives 2, every King's order carried out gives 1, and every 3 paid bounties give 1.
 -- Counted from the pay log, so pay that's taken back takes its tokens along. If they're already spent, the next ones make up for it.
 -- Only what was approved and played since tokens began counts. Admins play for free: null for them.
 create or replace function quest.tokens(p quest.players) returns jsonb language sql stable as $f$
-  select jsonb_build_object('have', greatest(0, q * 2 + n / 3 - used), 'sets', n % 3, 'quests', quest.can(p, 'quests'),
-                            'leads', quest.can(p, 'reschedules') or (p.board and quest.has(p.guild_id, 'bounties') and quest.board_of(p) is not null))
+  select jsonb_build_object('have', greatest(0, q * 2 + k + n / 3 - used), 'sets', n % 3, 'quests', quest.can(p, 'quests'),
+                            'orders', quest.can(p, 'reschedules'), 'leads', p.board and quest.has(p.guild_id, 'bounties') and quest.board_of(p) is not null)
     from (select timestamptz '2026-12-29 15:02-05' as t0) z,
-         lateral (select count(*) filter (where x.reason like 'Quest: %')::int as q, count(*) filter (where x.reason like 'Bounty: %' or x.reason like 'King''s order: %')::int as n
+         lateral (select count(*) filter (where x.reason like 'Quest: %')::int as q, count(*) filter (where x.reason like 'King''s order: %')::int as k, count(*) filter (where x.reason like 'Bounty: %')::int as n
                     from quest.xp_log x where x.player_id = p.id and x.created_at >= z.t0) e,
          lateral (select count(*)::int as used from quest.exp_runs r where r.player_id = p.id and r.started_at >= z.t0) u
    where not quest.boss(p)
@@ -646,7 +639,7 @@ select jsonb_build_object(
                   and f.reason = 'Shop: free daily spin' and f.created_at > now() - interval '8 hours'),
   'gear', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at desc) from quest.gear g where g.player_id = me.id), '[]'::jsonb),
   'exp', (select jsonb_build_object('vorrak', count(*) filter (where x.reason like 'Expedition: defeated Vorrak%'),
-                                    'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'), 'lock', quest.exp_lock(me), 'tokens', quest.tokens(me))
+                                    'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'), 'tokens', quest.tokens(me))
           from quest.xp_log x where x.player_id = me.id and x.reason like 'Expedition:%'),
   'raid', quest.raid_window() || quest.raid_today(me.id) || jsonb_build_object('back', quest.raid_back(me.id),
      'kills', (select count(*) from quest.raid_loot l where l.player_id = me.id)),
@@ -793,18 +786,16 @@ begin
       perform 1 from quest.players where id = me.id for update;
       select e.id into v_run from quest.exp_runs e where e.player_id = me.id and e.result = 'playing' and e.started_at > now() - interval '3 seconds' order by e.id desc limit 1;   -- a double click is one run
       if v_run is null then
-        if (quest.exp_lock(me)->>'shut')::boolean then return jsonb_build_object('ok', false, 'lock', quest.exp_lock(me), 'tokens', quest.tokens(me)); end if;
-        if (quest.tokens(me)->>'have')::int < 1 then return jsonb_build_object('ok', false, 'lock', null, 'tokens', quest.tokens(me)); end if;
+        if (quest.tokens(me)->>'have')::int < 1 then return jsonb_build_object('ok', false, 'tokens', quest.tokens(me)); end if;
         update quest.exp_runs set result = 'quit' where player_id = me.id and result = 'playing';
         insert into quest.exp_runs(player_id, map) values (me.id, quest.toint(b->>'map', 1, 2, 1)) returning id into v_run;
       end if;
       return jsonb_build_object('ok', true, 'id', v_run, 'tokens', quest.tokens(me));
     end if;
     update quest.exp_runs set secs = secs + least(75, greatest(0, extract(epoch from now() - last_at)))::int, last_at = now(), stop = greatest(stop, quest.toint(b->>'stop', 0, 5, 0)),
-        result = case when b->>'result' = 'quit' and b->>'fight' = 'true' and quest.exp_lock(me) is not null then 'lost'   -- leaving in the middle of a fight can't dodge the gate
-                      when b->>'result' in ('won', 'lost', 'quit') then b->>'result' else result end
+        result = case when b->>'result' in ('won', 'lost', 'quit') then b->>'result' else result end
       where id::text = b->>'id' and player_id = me.id and result = 'playing';
-    return jsonb_build_object('ok', found, 'lock', quest.exp_lock(me));
+    return jsonb_build_object('ok', found);
   end if;
 
   -- ---------- Expedition: bank the run's gold, only when the boss is beaten ----------
@@ -1053,7 +1044,7 @@ begin
     insert into quest.bounty_turnins(bounty_id, player_id, target, note, link_url, xp, gold, board_day, slot)
       values (bo.id, me.id, v_name, left(trim(coalesce(b->>'note', '')), 2000), v_url, bo.xp, bo.gold, v_day, v_slot_no) returning * into bt;
     insert into quest.events(kind, player_id, guild_id, text) values ('b_submit', me.id, bo.guild_id, me.name || ' turned in a bounty');
-    return jsonb_build_object('ok', true, 'id', bt.id, 'lock', quest.exp_lock(me));
+    return jsonb_build_object('ok', true, 'id', bt.id);
   end if;
 
   m := regexp_match(p_path, '^/turnins/(\d{1,15})/withdraw$');
