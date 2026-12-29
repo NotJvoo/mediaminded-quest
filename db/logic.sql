@@ -678,7 +678,7 @@ begin
     v_name := quest.name_key(b->>'name'); v_pin := coalesce(b->>'pin', '');
     if v_name = '' or v_pin = '' then raise exception '[400] Enter your name and PIN'; end if;
     select * into p from quest.players where name_key = v_name;
-    if p.id is null or not p.active then
+    if p.id is null or (not p.active and p.suspend_note = '') then
       return jsonb_build_object('_status', 401, 'error', 'That name and PIN do not match');
     end if;
     if p.locked_until > now() then raise exception '[429] Too many wrong PINs. Try again in 15 minutes.'; end if;
@@ -689,6 +689,7 @@ begin
       where id = p.id;
       return jsonb_build_object('_status', 401, 'error', 'That name and PIN do not match');
     end if;
+    if not p.active then raise exception '[403] %', p.suspend_note; end if;   -- only with the right PIN, so nobody else can find out
     tok := translate(encode(gen_random_bytes(32), 'base64'), '+/=', '-_');
     update quest.players set failed_logins = 0, locked_until = null, last_seen = now() where id = p.id;
     insert into quest.sessions(token_hash, player_id, expires_at)
@@ -1146,7 +1147,7 @@ begin
     if p_method = 'PUT' and m is not null then
       select * into p from quest.players where id::text = m[1] and guild_id = me.guild_id and role = 'player' for update;
       if p.id is null then raise exception '[404] That hero is not in your guild'; end if;
-      update quest.players set active = coalesce((b->>'active')::boolean, p.active), failed_logins = 0, locked_until = null,
+      update quest.players set active = coalesce((b->>'active')::boolean, p.active), failed_logins = 0, locked_until = null, suspend_note = case when (b->>'active')::boolean then '' else suspend_note end,
         pin_hash = case when coalesce(b->>'pin', '') <> '' then quest.pin_hash(b->>'pin', false) else pin_hash end where id = p.id;
       if coalesce(b->>'pin', '') <> '' or (b->>'active')::boolean is false then delete from quest.sessions where player_id = p.id; end if;
       return jsonb_build_object('ok', true);
@@ -1491,7 +1492,7 @@ begin
     if v_name = '' then raise exception '[400] Enter a name'; end if;
     if exists (select 1 from quest.players where name_key = quest.name_key(v_name) and id <> p.id) then raise exception '[400] Someone already has that name'; end if;
     update quest.players set name = v_name, name_key = quest.name_key(v_name), role = v_role, guild_id = v_guild,
-      active = coalesce((b->>'active')::boolean, p.active),
+      active = coalesce((b->>'active')::boolean, p.active), suspend_note = case when (b->>'active')::boolean then '' else suspend_note end,
       pin_hash = case when coalesce(b->>'pin', '') <> '' then quest.pin_hash(b->>'pin', v_role <> 'player') else pin_hash end,
       failed_logins = 0, locked_until = null
     where id = p.id;

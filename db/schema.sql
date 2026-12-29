@@ -535,3 +535,5 @@ create table if not exists quest.exp_runs (
 create index if not exists exp_runs_player on quest.exp_runs(player_id, started_at);
 -- Refunds (2026-12-29): a paid bounty whose pay was taken back. It's 'rejected' like one that was sent back, and can be paid again. See quest.refund().
 alter table quest.bounty_turnins add column if not exists refunded boolean not null default false;
+-- What a switched-off account is told when its owner signs in with the right PIN (2026-12-29). Empty = the usual wrong-PIN message. Reactivating clears it.
+alter table quest.players add column if not exists suspend_note text not null default '';
