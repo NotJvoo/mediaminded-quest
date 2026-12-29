@@ -27,6 +27,8 @@
     "changed": [
       "Losing an expedition has a price now. If you hunt on the Bounty Board and you're defeated, or you leave in the middle of a fight, the gate shuts until you bring in 6 more leads. Each one counts the moment you turn it in.",
       "A bounty that was paid by mistake can be refunded now, in the Guild Hall under Bounty turn-ins. The XP and gold go back, and so does that day's bonus if the hero no longer has enough for it. The hero gets a note saying why, and it can be paid again later.",
+      "The Forge goes past legendary: melt 10 legendaries into a radiant, or 15 radiants into a mystique. Everything up to legendary still takes 3 pieces.",
+      "Any ring goes on either finger. Pick left or right when you put one on, instead of it always taking the place of the first.",
       "The evening raid is an hour long now: 9 to 10 pm Eastern. The morning raid is still 7:30 to 8 am.",
       "The raid no longer sends your party home the moment the gate closes. If you're already inside, you finish your fight and have 30 more minutes to start your second attempt.",
       "Pages left open in a background tab now check for news about once a minute."

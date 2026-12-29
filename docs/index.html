@@ -547,12 +547,13 @@ nav.tabs a.lockt:hover .tip,nav.tabs a.lockt:focus-visible .tip{opacity:1}
 /* the Forge */
 .forge{position:relative;display:grid;gap:16px;padding:20px clamp(12px,3vw,24px);border-radius:16px;background:radial-gradient(ellipse at 50% 0%,#4a1c08,#24100a 55%,#160b07);border:3px solid #6b3d1c;box-shadow:inset 0 0 40px #0009}
 .fbench{display:flex;align-items:center;justify-content:center;gap:clamp(8px,2.4vw,18px);flex-wrap:wrap}
+.socks{display:flex;gap:inherit}.fbench.big .socks{display:grid;grid-template-columns:repeat(5,auto);gap:8px}.fbench.big .socks .sock{width:52px;height:52px;border-radius:11px;font-size:17px}.fbench.big .socks svg{width:28px;height:28px}
 .sock{width:74px;height:74px;border-radius:14px;display:grid;place-items:center;padding:0;background:#0d0705;border:2px dashed #6b4a2b;color:#5a4028;font:800 22px Cinzel,serif}
 .sock svg{width:38px;height:38px;fill:currentColor}
 .sock.on{border:2px solid var(--rc);color:var(--rc);cursor:pointer;box-shadow:0 0 18px color-mix(in srgb,var(--rc) 45%,transparent),inset 0 0 16px color-mix(in srgb,var(--rc) 25%,transparent)}.sock.new{animation:pop .25s cubic-bezier(.2,1.6,.4,1)}
 .sock.out{width:88px;height:88px;border-style:solid;font-size:34px}
 .farrow{font:900 30px Cinzel,serif;color:var(--gold)}
-@media(max-width:600px){.fbench{gap:8px;flex-wrap:nowrap}.sock{width:54px;height:54px}.sock svg{width:28px;height:28px}.sock.out{width:64px;height:64px}.farrow{font-size:22px}}
+@media(max-width:600px){.fbench{gap:8px;flex-wrap:nowrap}.fbench.big{flex-direction:column}.fbench.big .socks{gap:6px}.fbench.big .socks .sock{width:46px;height:46px}.fbench.big .farrow{transform:rotate(90deg)}.sock{width:54px;height:54px}.sock svg{width:28px;height:28px}.sock.out{width:64px;height:64px}.farrow{font-size:22px}}
 .fmsg{margin:0;text-align:center;min-height:1.5em;color:#f0dfb8}
 .frow{display:grid;gap:8px;padding-top:12px;border-top:1px solid #5c402780}
 .frow .fh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.frow .fh small{color:#bfa97f}.frow .fh .btn{margin-left:auto}
@@ -2032,7 +2033,9 @@ const FODDS = { common: 55, uncommon: 25, rare: 12, epic: 5, legendary: 2.2, rad
 const RODDS = { common: 45, uncommon: 27, rare: 15, epic: 8, legendary: 3.5, radiant: 1.2, mystique: .3 };
 const SELL = { common: 10, uncommon: 15, rare: 25, epic: 40, legendary: 75, radiant: 120, mystique: 200 };
 const SLOTN = { weapon: 'Weapon', offhand: 'Off-hand', head: 'Head', chest: 'Chest', legs: 'Legs', hands: 'Hands', feet: 'Feet', neck: 'Neck', ring: 'Ring' };
-const SPOTS = [['weapon', 'Weapon'], ['offhand', 'Off-hand'], ['head', 'Head'], ['neck', 'Neck'], ['chest', 'Chest'], ['hands', 'Hands'], ['legs', 'Legs'], ['feet', 'Feet'], ['ring1', 'Ring'], ['ring2', 'Ring']];
+const SPOTS = [['weapon', 'Weapon'], ['offhand', 'Off-hand'], ['head', 'Head'], ['neck', 'Neck'], ['chest', 'Chest'], ['hands', 'Hands'], ['legs', 'Legs'], ['feet', 'Feet'], ['ring1', 'Left ring'], ['ring2', 'Right ring']];
+const RINGS = [['ring1', 'Left'], ['ring2', 'Right']];   // any ring fits either finger, so the hero picks
+const ringBtns = (id, attr, cls = '') => RINGS.map(([k, n]) => `<button class="btn${cls}" type="button" ${attr}="${id}" data-pos="${k}">${n} finger</button>`).join('');
 const STATN = { hp: 'max health', atk: 'damage', spd: 'attack speed', cdr: 'faster cooldowns', crit: 'crit chance', leech: 'lifesteal', gold: 'Expedition gold' };
 const SPECN = {
   cleave: 'Cleave: your attacks also hit a second enemy for 40% damage.',
@@ -2072,7 +2075,7 @@ function itemCard(g, acts, stag) {
   return `<div class="gi r-${g.rarity}${stag ? ' stag' : ''}"><div class="top"><div class="gic">${gIcon(g.slot)}</div><div><b class="rt">${esc(g.name)}</b><small>${RN[g.rarity]} ${SLOTN[g.slot]}${g.equipped ? ' · equipped' : ''}</small></div></div>
     <ul>${st.map(([k, v], i) => `<li style="--d:${(.55 + i * .2).toFixed(2)}s">+${v}% ${STATN[k] || k}</li>`).join('')}</ul>
     ${g.special ? `<p class="sp" style="--d:${(.6 + st.length * .2).toFixed(2)}s">${esc(SPECN[g.special] || g.special)}</p>` : ''}
-    ${acts && wearing && g.slot !== 'ring' ? `<p class="now">Now wearing: ${esc(wearing.name)}</p>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+    ${acts && wearing && g.slot !== 'ring' ? `<p class="now">Now wearing: ${esc(wearing.name)}</p>` : ''}${g.slot === 'ring' && !g.equipped ? `<p class="now">${RINGS.map(([k, n]) => `${n} finger: ${esc(myGear().find(x => x.equipped === k)?.name || 'empty')}`).join('<br>')}</p>` : ''}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 
 // --- sound: little synth effects (respects the sound toggle) ---
@@ -2449,38 +2452,38 @@ async function doSpin(free) {
 }
 
 // --- the loot box: tap it three times to crack it, then it bursts open ---
-// --- the Forge: melt three pieces of one rarity into a loot box of the next, up to legendary ---
-const FORGE = RAR.slice(0, 4), power = g => Object.values(g.stats || {}).reduce((a, v) => a + +v, 0);
+// --- the Forge: melt pieces of one rarity into a loot box of the next: three of them, ten legendaries or fifteen radiants ---
+const FORGE = RAR.slice(0, 6), melts = r => ({ legendary: 10, radiant: 15 })[r] || 3, power = g => Object.values(g.stats || {}).reduce((a, v) => a + +v, 0);
 let forge = [], forgeNew = null;   // ids in the sockets, and the one that was just added
 const forgeable = r => myGear().filter(g => g.opened && !g.equipped && g.rarity === r).sort((a, b) => power(a) - power(b) || a.id - b.id);
 function viewForge() {
   const all = FORGE.map(r => [r, forgeable(r)]).filter(x => x[1].length), byId = new Map(all.flatMap(x => x[1]).map(g => [g.id, g]));
-  forge = forge.filter(id => byId.has(id)); const picked = forge.map(id => byId.get(id)), from = picked[0]?.rarity, to = from && RAR[RAR.indexOf(from) + 1], full = picked.length === 3;
+  forge = forge.filter(id => byId.has(id)); const picked = forge.map(id => byId.get(id)), from = picked[0]?.rarity, to = from && RAR[RAR.indexOf(from) + 1], n = melts(from), full = picked.length === n;
   const odds = {}; picked.forEach(g => odds[g.slot] = (odds[g.slot] || 0) + 1);
   const sure = full && Object.keys(odds).length === 1, out = to ? `<span class="rt r-${to}">${RN[to]}</span>` : '';
-  const msg = !all.length ? 'You have nothing to melt yet. Gear you’re wearing is safe, so it doesn’t show up here.' : !from ? 'Pick three pieces of the same rarity.' : !full ? `Add ${3 - picked.length} more ${RN[from].toLowerCase()} ${picked.length === 2 ? 'piece' : 'pieces'} to make ${/^[aeiou]/i.test(RN[to]) ? 'an' : 'a'} ${out} one.`
-    : sure ? `A sure thing: ${out} ${SLOTN[picked[0].slot]}.` : `You’ll get ${out} gear: ${Object.entries(odds).map(([k, n]) => `${SLOTN[k]} (${n} in 3)`).join(', ')}.`;
+  const msg = !all.length ? 'You have nothing to melt yet. Gear you’re wearing is safe, so it doesn’t show up here.' : !from ? 'Pick pieces of the same rarity.' : !full ? `Add ${n - picked.length} more ${RN[from].toLowerCase()} ${picked.length === n - 1 ? 'piece' : 'pieces'} to make ${/^[aeiou]/i.test(RN[to]) ? 'an' : 'a'} ${out} one.`
+    : sure ? `A sure thing: ${out} ${SLOTN[picked[0].slot]}.` : `You’ll get ${out} gear: ${Object.entries(odds).map(([k, x]) => `${SLOTN[k]} (${x} in ${n})`).join(', ')}.`;
   const sock = i => { const g = picked[i]; return g ? `<button class="sock on${g.id === forgeNew ? ' new' : ''} r-${g.rarity}" type="button" data-melt="${g.id}" aria-label="Take ${esc(g.name)} out of the Forge">${gIcon(g.slot)}</button>` : '<span class="sock" aria-hidden="true">+</span>'; };
-  return `<h2 class="shoph" id="forge">The Forge</h2><p class="shops">Melt three pieces of the same rarity into one of the next tier, all the way up to legendary. The new piece goes in one of the slots you melted, so three of the same kind is a sure thing.</p>
-    <div class="forge"><div class="fbench">${sock(0)}${sock(1)}${sock(2)}<span class="farrow" aria-hidden="true">→</span><span class="sock out${to ? ' on r-' + to : ''}" aria-hidden="true" style="cursor:default">${sure ? gIcon(picked[0].slot) : '?'}</span></div>
+  return `<h2 class="shoph" id="forge">The Forge</h2><p class="shops">Melt pieces of the same rarity into one of the next tier. It takes 3 pieces up to legendary, 10 legendaries for a radiant and 15 radiants for a mystique. The new piece goes in one of the slots you melted, so all of the same kind is a sure thing.</p>
+    <div class="forge"><div class="fbench${n > 3 ? ' big' : ''}"><div class="socks">${Array.from({ length: n }, (_, i) => sock(i)).join('')}</div><span class="farrow" aria-hidden="true">→</span><span class="sock out${to ? ' on r-' + to : ''}" aria-hidden="true" style="cursor:default">${sure ? gIcon(picked[0].slot) : '?'}</span></div>
       <p class="fmsg" aria-live="polite">${msg}</p>
       <div style="text-align:center"><button class="btn" id="doforge" type="button" ${full ? '' : 'disabled'}>Forge it</button></div>
-      ${all.map(([r, list]) => `<div class="frow r-${r}"><div class="fh"><b class="rt">${RN[r]}</b><small>${list.length < 3 ? `${list.length} of 3` : list.length + ' pieces'}</small>${list.length > 2 ? `<button class="btn sm dark" type="button" data-weak="${r}">Pick my weakest 3</button>` : ''}</div>
+      ${all.map(([r, list]) => `<div class="frow r-${r}"><div class="fh"><b class="rt">${RN[r]}</b><small>${list.length < melts(r) ? `${list.length} of ${melts(r)}` : list.length + ' pieces'}</small>${list.length >= melts(r) ? `<button class="btn sm dark" type="button" data-weak="${r}">Pick my weakest ${melts(r)}</button>` : ''}</div>
         <div class="fchips">${list.map(g => { const on = forge.includes(g.id); return `<button class="fchip" type="button" data-melt="${g.id}" aria-pressed="${on}" ${!on && (full && from === r) ? 'disabled' : ''}>${gIcon(g.slot)}<span>${esc(g.name)}<small>${Object.entries(g.stats || {}).map(([k, v]) => `+${v}% ${STATN[k] || k}`).join(', ')}</small></span></button>`; }).join('')}</div></div>`).join('')}</div>`;
 }
 function forgePick(id) {
   const g = myGear().find(x => x.id == id); if (!g || shopBusy) return;
   if (forge.includes(g.id)) forge = forge.filter(x => x !== g.id);
-  else { if (myGear().find(x => x.id === forge[0])?.rarity !== g.rarity) forge = []; if (forge.length < 3) forge.push(g.id); forgeNew = g.id; }   // a piece of another rarity starts over
-  SFX.thunk(forge.length > 2); forgeDraw(`.fchip[data-melt="${g.id}"]`);
+  else { if (myGear().find(x => x.id === forge[0])?.rarity !== g.rarity) forge = []; if (forge.length < melts(g.rarity)) forge.push(g.id); forgeNew = g.id; }   // a piece of another rarity starts over
+  SFX.thunk(forge.length === melts(g.rarity)); forgeDraw(`.fchip[data-melt="${g.id}"]`);
 }
 function forgeDraw(focus) { const y = scrollY; render(); forgeNew = null; scrollTo(0, y); document.querySelector(focus)?.focus({ preventScroll: true }); }
 async function doForge() {
-  const picked = forge.map(id => myGear().find(x => x.id === id)).filter(Boolean); if (shopBusy || picked.length !== 3) return;
+  const picked = forge.map(id => myGear().find(x => x.id === id)).filter(Boolean); if (shopBusy || !picked.length || picked.length !== melts(picked[0].rarity)) return;
   shopBusy = true; ovOpen = true; document.getElementById('doforge').disabled = true;
   const from = picked[0].rarity, to = RAR[RAR.indexOf(from) + 1], o = document.createElement('div'); let j = null, failed = null;
   o.className = 'ov anvil'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Forging'); o.tabIndex = -1;
-  o.innerHTML = `<div class="anv r-${from}"><span class="base"></span>${picked.map((g, i) => `<span class="pc" style="--i:${SLOTK.indexOf(g.slot)};--fx:${(i - 1) * 110}%;--d:${i * .16}s"></span>`).join('')}
+  o.innerHTML = `<div class="anv r-${from}"><span class="base"></span>${picked.map((g, i) => `<span class="pc" style="--i:${SLOTK.indexOf(g.slot)};--fx:${Math.round((i / (picked.length - 1) * 2 - 1) * (picked.length > 3 ? 170 : 110))}%;--d:${(i / (picked.length - 1) * .32).toFixed(2)}s"></span>`).join('')}
     <span class="glo"></span><span class="ing"></span><span class="ing2"></span><span class="hmr"></span></div>`;
   document.body.appendChild(o); o.focus(); const a = o.querySelector('.anv'), hm = o.querySelector('.hmr');
   const swing = () => new Promise(res => { if (RM) return res(); const t0 = performance.now(); let hit = false;   // shop/hammer.webp: frame 0 raised, 9 on the metal
@@ -2544,12 +2547,12 @@ function openBox(g, won) {
     for (let i = 0; i < n; i++) setTimeout(() => SFX.stat(i), 550 + i * 200);
     setTimeout(() => { const row = o.querySelector('.row'); row.hidden = false;
       const again = won !== 'forge' && vaultOpen() && meP().gold >= 100;
-      row.innerHTML = `<button class="btn" type="button" data-eqnow="${it.id}">Equip it</button><button class="btn dark" type="button" data-close>Put it in my bag</button>${again ? '<button class="btn spin" type="button" data-again>Spin again · 100g</button>' : ''}`;
+      row.innerHTML = `${it.slot === 'ring' ? ringBtns(it.id, 'data-eqnow') : `<button class="btn" type="button" data-eqnow="${it.id}">Equip it</button>`}<button class="btn dark" type="button" data-close>Put it in my bag</button>${again ? '<button class="btn spin" type="button" data-again>Spin again · 100g</button>' : ''}`;
       row.querySelector('button').focus(); }, 650 + n * 200);
   }
   o.addEventListener('click', async e => {
     const eq = e.target.closest('[data-eqnow]');
-    if (eq) { eq.disabled = true; try { await api('POST', `/gear/${eq.dataset.eqnow}/equip`); toast('Equipped'); } catch (err) { toast(err.message, true); } close(); return; }
+    if (eq) { eq.disabled = true; try { await api('POST', `/gear/${eq.dataset.eqnow}/equip`, { pos: eq.dataset.pos }); toast('Equipped'); } catch (err) { toast(err.message, true); } close(); return; }
     if (e.target.closest('[data-again]')) { o.remove(); ovOpen = false; render(); document.getElementById('casino')?.scrollIntoView({ block: 'center' }); setTimeout(() => doSpin(false), 250); return; }
     if (e.target.closest('[data-close]') || (e.target === o && (!taps || done))) { close(); return; }
     if (e.target.closest('.chest')) tap();
@@ -2589,7 +2592,7 @@ function viewCasino() {
     <div class="gsum">${eq.length ? `In battle your gear gives <b>${Object.entries(tot).map(([k, v]) => '+' + v + '% ' + STATN[k]).join(', ')}</b>.${specs.map(g => ' ' + esc(SPECN[g.special])).join('')}` : 'Nothing equipped yet. Open a loot box and equip what drops.'}</div>
     ${viewForge()}
     <h2 class="shoph">Bag</h2><p class="shops">${bag.length ? 'Gear you own but are not wearing. Selling gives back some gold.' : 'Your bag is empty.'}</p>
-    ${bag.length ? `<div class="bag">${bag.map(g => itemCard(g, `<button class="btn sm" type="button" data-equip="${g.id}">Equip</button><button class="btn sm dark sell" type="button" data-sell="${g.id}" data-price="${SELL[g.rarity]}">Sell for ${SELL[g.rarity]}g</button>`)).join('')}</div>` : ''}${race}`;
+    ${bag.length ? `<div class="bag">${bag.map(g => itemCard(g, `${g.slot === 'ring' ? ringBtns(g.id, 'data-equip', ' sm') : `<button class="btn sm" type="button" data-equip="${g.id}">Equip</button>`}<button class="btn sm dark sell" type="button" data-sell="${g.id}" data-price="${SELL[g.rarity]}">Sell for ${SELL[g.rarity]}g</button>`)).join('')}</div>` : ''}${race}`;
 }
 function renderPick() {
   const first = !S.me.class; pickSel = pickSel || S.me.class;
@@ -2941,9 +2944,9 @@ document.addEventListener('click', async e => {
   if (t.id === 'spin-free' || t.id === 'spin' || t.id === 'lever') { doSpin(t.id === 'spin-free' || (t.id === 'lever' && freeReady())); return; }
   if (d.openbox) { const g = myGear().find(x => x.id == d.openbox); if (g) openBox(g); return; }
   if (d.melt) { forgePick(d.melt); return; }
-  if (d.weak) { if (!shopBusy) { forge = forgeable(d.weak).slice(0, 3).map(g => g.id); SFX.thunk(true); forgeDraw('#doforge'); } return; }
+  if (d.weak) { if (!shopBusy) { forge = forgeable(d.weak).slice(0, melts(d.weak)).map(g => g.id); SFX.thunk(true); forgeDraw('#doforge'); } return; }
   if (t.id === 'doforge') { doForge(); return; }
-  if (d.equip || d.unequip) { t.disabled = true; try { await api('POST', `/gear/${d.equip || d.unequip}/${d.equip ? 'equip' : 'unequip'}`); toast(d.equip ? 'Equipped' : 'Taken off'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
+  if (d.equip || d.unequip) { t.disabled = true; try { await api('POST', `/gear/${d.equip || d.unequip}/${d.equip ? 'equip' : 'unequip'}`, { pos: d.pos }); toast(d.equip ? 'Equipped' : 'Taken off'); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }
   if (d.sell) {
     if (!t.classList.contains('sure')) { t.classList.add('sure'); t.textContent = `Sure? Sell for ${d.price}g`; setTimeout(() => { if (t.isConnected) { t.classList.remove('sure'); t.textContent = `Sell for ${d.price}g`; } }, 4000); return; }
     t.disabled = true; try { const j = await api('POST', `/gear/${d.sell}/sell`); toast(`Sold for ${j.gold} gold`); await load(); } catch (err) { toast(err.message, true); t.disabled = false; } return; }

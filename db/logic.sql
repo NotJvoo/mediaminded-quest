@@ -873,20 +873,23 @@ begin
     return jsonb_build_object('ok', true, 'box', to_jsonb(g), 'gold', v_gold);
   end if;
 
-  -- The Forge: three opened, unworn pieces of one rarity become a loot box of the next rarity, up to legendary.
-  -- The new piece's slot is drawn from the three melted ones, so three of a kind is a sure thing.
+  -- The Forge: opened, unworn pieces of one rarity become a loot box of the next rarity. It takes three, but ten legendaries
+  -- for a radiant and fifteen radiants for a mystique. The new piece's slot is drawn from the melted ones, so all of a kind is a sure thing.
   if p_method = 'POST' and p_path = '/gear/forge' then
     select array_agg(distinct x::bigint) into v_ids
       from jsonb_array_elements_text(case when jsonb_typeof(b->'ids') = 'array' then b->'ids' else '[]'::jsonb end) x where x ~ '^\d{1,18}$';
-    if coalesce(array_length(v_ids, 1), 0) <> 3 then raise exception '[400] The Forge takes exactly three pieces'; end if;
+    if coalesce(array_length(v_ids, 1), 0) = 0 then raise exception '[400] Pick the pieces to melt'; end if;
     perform 1 from quest.gear where id = any(v_ids) and player_id = me.id order by id for update;
-    if (select count(*) from quest.gear where id = any(v_ids) and player_id = me.id) <> 3 then raise exception '[404] Item not found'; end if;
+    if (select count(*) from quest.gear where id = any(v_ids) and player_id = me.id) <> array_length(v_ids, 1) then raise exception '[404] Item not found'; end if;
     if exists (select 1 from quest.gear where id = any(v_ids) and not opened) then raise exception '[400] Open the loot box first'; end if;
     if exists (select 1 from quest.gear where id = any(v_ids) and equipped is not null) then raise exception '[400] Take it off before forging it'; end if;
-    if (select count(distinct rarity) from quest.gear where id = any(v_ids)) <> 1 then raise exception '[400] All three pieces must be the same rarity'; end if;
-    select slot, case rarity when 'common' then 'uncommon' when 'uncommon' then 'rare' when 'rare' then 'epic' when 'epic' then 'legendary' end
-      into v_slot, v_rar from quest.gear where id = any(v_ids) order by random() limit 1;
-    if v_rar is null then raise exception '[400] The Forge can''t go past legendary'; end if;
+    if (select count(distinct rarity) from quest.gear where id = any(v_ids)) <> 1 then raise exception '[400] All the pieces must be the same rarity'; end if;
+    select slot, case rarity when 'common' then 'uncommon' when 'uncommon' then 'rare' when 'rare' then 'epic' when 'epic' then 'legendary'
+                             when 'legendary' then 'radiant' when 'radiant' then 'mystique' end,
+           case rarity when 'legendary' then 10 when 'radiant' then 15 else 3 end
+      into v_slot, v_rar, v_amt from quest.gear where id = any(v_ids) order by random() limit 1;
+    if v_rar is null then raise exception '[400] Nothing is rarer than a mystique'; end if;
+    if array_length(v_ids, 1) <> v_amt then raise exception '[400] The Forge needs exactly % of these', v_amt; end if;
     delete from quest.gear where id = any(v_ids);
     insert into quest.gear(player_id, slot, rarity) values (me.id, v_slot, v_rar) returning * into g;
     return jsonb_build_object('ok', true, 'box', to_jsonb(g));
@@ -908,7 +911,7 @@ begin
     end if;
     if not g.opened then raise exception '[400] Open the loot box first'; end if;
     if m[2] = 'equip' then
-      if g.slot = 'ring' then
+      if g.slot = 'ring' then   -- any ring fits either finger: the page says which, else the first free one
         v_slot := coalesce(nullif(b->>'pos', ''), case when g.equipped is not null then g.equipped
           when not exists (select 1 from quest.gear where player_id = me.id and equipped = 'ring1') then 'ring1'
           when not exists (select 1 from quest.gear where player_id = me.id and equipped = 'ring2') then 'ring2' else 'ring1' end);
