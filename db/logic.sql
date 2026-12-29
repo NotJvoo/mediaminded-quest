@@ -168,6 +168,45 @@ begin
   return res;
 end $f$;
 
+-- A paid bounty is refunded: its XP and gold are taken back, with the Guildmaster's share of it. If that leaves the hero short of the day's
+-- goal, the daily bonus goes back too, and any streak reward that bonus brought. An approval writes all of its rows at one moment (paid_at),
+-- which is how they're found; the share of the bounty is written before the share of the bonus. Gold they already spent leaves them below zero.
+create or replace function quest.refund(t quest.bounty_turnins, why text, who uuid) returns jsonb language plpgsql as $f$
+declare paid_at timestamptz := t.reviewed_at; h quest.players; bb quest.board_bonuses; sr record; n int; v_goal int; v_streak int := 0;
+begin
+  select * into h from quest.players where id = t.player_id;
+  delete from quest.xp_log where id = (select min(id) from quest.xp_log where created_at = paid_at and player_id = h.id and bounty_id = t.bounty_id and amount = t.xp and gold = t.gold);
+  if not found then raise exception '[400] The pay for this one can''t be found'; end if;
+  if t.xp > 0 then
+    delete from quest.xp_log where id in (select min(id) from quest.xp_log where created_at = paid_at and quest_id is null and bounty_id is null and reason = 'Guild share: ' || h.name group by player_id);
+  end if;
+  update quest.bounty_turnins set status = 'rejected', refunded = true, feedback = coalesce(nullif(left(trim(coalesce(why, '')), 1000), ''), 'The pay for this one was taken back.'),
+    reviewed_at = now(), reviewed_by = who where id = t.id;
+  select * into bb from quest.board_bonuses where player_id = h.id and board_day = t.board_day;
+  if bb.player_id is not null then
+    paid_at := bb.created_at;
+    select substring(reason from '\d+')::int into v_goal from quest.xp_log where created_at = paid_at and player_id = h.id and reason like 'Bounty Board: %' limit 1;   -- the goal on the day they won it
+    select count(*) into n from quest.bounty_turnins where player_id = h.id and board_day = t.board_day and status = 'approved';
+    if n < v_goal then
+      delete from quest.xp_log where created_at = paid_at and player_id = h.id and reason like 'Bounty Board: %';
+      if bb.xp > 0 then
+        delete from quest.xp_log where id in (select max(id) from quest.xp_log where created_at = paid_at and quest_id is null and bounty_id is null and reason = 'Guild share: ' || h.name group by player_id);
+      end if;
+      for sr in select * from quest.streak_rewards where created_at = paid_at and player_id = h.id loop
+        delete from quest.xp_log where created_at = paid_at and player_id = h.id and reason = 'Daily streak: ' || sr.days || ' days';
+        delete from quest.gear where created_at = paid_at and player_id = h.id and rarity = sr.rarity and quest_id is null;
+        delete from quest.streak_rewards where player_id = h.id and run_start = sr.run_start and days = sr.days;
+        v_streak := v_streak + sr.gold;
+      end loop;
+      delete from quest.board_bonuses where player_id = h.id and board_day = t.board_day;
+    else bb := null;
+    end if;
+  end if;
+  insert into quest.events(kind, player_id, guild_id, text) values ('b_refund', h.id, h.guild_id, 'The pay for a bounty ' || h.name || ' brought in was taken back ('
+    || to_char(t.xp + coalesce(bb.xp, 0), 'FM999,999,990') || ' XP and ' || to_char(t.gold + coalesce(bb.gold, 0) + v_streak, 'FM999,999,990') || ' gold' || case when bb.player_id is null then '' else ', with that day''s bonus' end || ')');
+  return jsonb_build_object('xp', t.xp + coalesce(bb.xp, 0), 'gold', t.gold + coalesce(bb.gold, 0) + v_streak, 'bonus', bb.player_id is not null);
+end $f$;
+
 -- The raid that is open now, or the next one. 7:30 to 8 am and 9 to 10 pm US Eastern, every day. Heroes can only join while it's
 -- open. Those already inside when it closes may stay and use the attempts they have left (quest.raid_room()).
 create or replace function quest.raid_window(at timestamptz default now()) returns jsonb language sql stable as $f$
@@ -581,7 +620,7 @@ select jsonb_build_object(
              select e0.id, e0.kind, e0.text, e0.created_at, e0.player_id, e0.quest_id, coalesce(e0.guild_id, ep.guild_id, ek.guild_id) as guild_id, coalesce(ek.org_wide, false) as org_wide
                from quest.events e0 left join quest.players ep on ep.id = e0.player_id left join quest.quests ek on ek.id = e0.quest_id) v
             where (v.guild_id is null or quest.sees(me, v.guild_id) or (v.org_wide and quest.org_of(v.guild_id) = quest.org_of(me.guild_id)))
-              and (v.kind not in ('b_submit', 'b_reject', 'u_reject', 'u_close') or v.player_id = me.id or me.role <> 'player')
+              and (v.kind not in ('b_submit', 'b_reject', 'b_refund', 'u_reject', 'u_close') or v.player_id = me.id or me.role <> 'player')
               and (v.kind not in ('reward', 'delivered') or not exists (select 1 from quest.rewards r where position(r.title in v.text) > 0 and not quest.sees_reward(me, r.level)))
             order by v.created_at desc, v.id desc limit case when quest.boss(me) then 160 else 60 end) e), '[]'::jsonb),
   'abilities', coalesce((select jsonb_agg(to_jsonb(a) order by a.class, a.tier, a.sort) from quest.abilities a), '[]'::jsonb),
@@ -1047,24 +1086,28 @@ begin
       return jsonb_build_object('ok', true, 'id', bo.id);
     end if;
 
-    -- Approve (pays right away) or send back. Something sent back by mistake can still be approved later.
-    m := regexp_match(p_path, '^/master/turnins/(\d{1,15})/review$');
+    -- Approve (pays right away) or send back. Something sent back by mistake can still be approved later. Refund takes back what a paid one got.
+    m := regexp_match(p_path, '^/master/turnins/(\d{1,15})/(review|refund)$');
     if p_method = 'POST' and m is not null then
       select b1.* into bo from quest.bounties b1 join quest.bounty_turnins t1 on t1.bounty_id = b1.id
        where t1.id = m[1]::bigint and quest.runs(me, b1.guild_id) for update of b1;
       if bo.id is null then raise exception '[404] Turn-in not found'; end if;
       select * into bt from quest.bounty_turnins where id = m[1]::bigint for update;
-      if bt.status = 'approved' then raise exception '[400] This one is already paid'; end if;
+      if m[2] = 'review' and bt.status = 'approved' then raise exception '[400] This one is already paid'; end if;
       if bt.status = 'withdrawn' then raise exception '[400] The hero took this one back'; end if;
       select * into p from quest.players where id = bt.player_id;
       if not quest.boss(me) and p.role <> 'player' then raise exception '[403] An admin has to approve what a Guildmaster brings in'; end if;   -- nobody pays themselves
+      if m[2] = 'refund' then
+        if bt.status <> 'approved' then raise exception '[400] Nothing was paid for this one'; end if;
+        return jsonb_build_object('ok', true, 'took', quest.refund(bt, b->>'feedback', me.id));
+      end if;
       if coalesce((b->>'approve')::boolean, false) then
         -- one that was sent back may have lost its poster to another turn-in: pin it on a free one (or none)
         if bt.status = 'rejected' and exists (select 1 from quest.bounty_turnins o where o.player_id = bt.player_id and o.board_day = bt.board_day and o.slot = bt.slot and o.status in ('pending', 'approved')) then
           select min(x) into bt.slot from generate_series(1, bo.posters) x where not exists (
             select 1 from quest.bounty_turnins o where o.player_id = bt.player_id and o.board_day = bt.board_day and o.slot = x and o.status in ('pending', 'approved'));
         end if;
-        update quest.bounty_turnins set status = 'approved', slot = bt.slot, feedback = left(trim(coalesce(b->>'feedback', '')), 1000), reviewed_at = now(), reviewed_by = me.id where id = bt.id;
+        update quest.bounty_turnins set status = 'approved', refunded = false, slot = bt.slot, feedback = left(trim(coalesce(b->>'feedback', '')), 1000), reviewed_at = now(), reviewed_by = me.id where id = bt.id;
         insert into quest.xp_log(player_id, amount, gold, reason, bounty_id) values (bt.player_id, bt.xp, bt.gold, 'Bounty: ' || bo.title, bo.id);
         perform quest.share_xp(bt.player_id, bt.xp);
         insert into quest.events(kind, player_id, guild_id, text)
