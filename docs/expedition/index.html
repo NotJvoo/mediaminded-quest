@@ -74,6 +74,8 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 @keyframes sug{to{box-shadow:0 3px 0 #000,0 0 26px #ff5a3caa}}
 .ctrls{display:flex;gap:8px;position:absolute;bottom:8px;right:8px}
 .ctrls button{background:#140c06cc;border:1px solid #806240;border-radius:6px;color:var(--gold2);font:700 13px Cinzel,serif;min-height:34px;padding:0 10px;cursor:pointer}
+.gate{text-align:center;margin:0 0 16px;border-color:#b0442c}.gate h2{margin:0;font-size:24px;color:#ff9a7c}.gate p{margin:6px 0 0;color:#e0cca0}.gate .btn{display:inline-flex;align-items:center;margin-top:14px;text-decoration:none}
+.pips{display:flex;gap:6px;max-width:420px;margin:12px auto 0}.pips i{flex:1;height:16px;border-radius:4px;border:1px solid #000;background:#2b1c10;box-shadow:0 0 0 1px #6b4c2c}.pips i.on{background:linear-gradient(#ffe48a,#c98a1c)}
 .tip{margin-top:10px;font-size:15px;color:#e0cca0;background:#2a1a0e;border:1px solid #806240;border-radius:8px;padding:8px 12px}
 /* cards & dialogs */
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
@@ -334,6 +336,7 @@ function applyGear(R, gear) {
   if (sp.has('vampire')) R.m.leech += .08;
 }
 function newRun(mapN) {
+  if (shut()) { showSetup(); return; }
   xEnd('quit');
   const b = heroBase(setup.cls, setup.L);
   R = { mapN: mapN || (R && R.mapN) || setup.map || 1, cls: setup.cls, L: setup.L, name: setup.name, abil: TIERS.filter(t => t <= setup.L).map(t => setup.picks[t]).filter(Boolean),
@@ -811,14 +814,25 @@ function drawFoe(c, e, t) {
 let XR = null;
 const testRun = () => !ME || !ME.token || !R || R.name !== ME.name || /[?&](sim|boss|gallery)\b/.test(location.search);
 const xPost = (b, keep) => fetch(API + '/me/expedition/run', { method: 'POST', keepalive: !!keep, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ME.token }, body: JSON.stringify(b) }).then(r => r.ok ? r.json() : null).catch(() => null);
-function xStart() { if (testRun()) return; const x = XR = {}; x.up = xPost({ map: R.mapN }).then(j => { x.id = j && j.id; }); }
+function xStart() { if (testRun()) return; const x = XR = {}; x.up = xPost({ map: R.mapN }).then(j => { x.id = j && j.id; if (j && j.lock && XR === x) { ME.exp.lock = j.lock; XR = null; showSetup(); } }); }   // the gate shut since the atlas was drawn
 function xSay(b, keep) { const x = XR, stop = R.row + 1, go = () => x.id && xPost({ id: x.id, stop, ...b }, keep); if (x) x.id ? go() : x.up.then(go); }
 function xEnd(result, keep) { if (XR) { xSay({ result }, keep); XR = null; } }
 setInterval(() => { if (XR && !paused && !document.hidden) xSay({}); }, 45000);
-addEventListener('pagehide', e => { if (e.persisted) { if (XR) xSay({}, true); } else xEnd('quit', true); });
+const inFight = () => !!B && (!B.over || B.over === 'lose');
+addEventListener('pagehide', e => { if (e.persisted) { if (XR) xSay({}, true); } else if (XR) { xSay({ result: 'quit', fight: inFight() }, true); XR = null; } });
+
+// ---------- the gate ----------
+// A hero on a Bounty Board who loses has to bring in more leads before the next run. The server keeps the count; exp.lock is null for everyone else.
+const gate = () => (ME && ME.exp && ME.exp.lock) || null, shut = () => !!gate() && gate().shut, leads = n => `${n} more lead${n === 1 ? '' : 's'}`;
+const gateHtml = () => { const g = gate(), left = g.need - g.have; return `<h2>The gate is shut</h2><div class="pips" role="img" aria-label="${g.have} of ${g.need} leads in">${Array.from({ length: g.need }, (_, i) => `<i class="${i < g.have ? 'on' : ''}"></i>`).join('')}</div>
+    <p><b>${g.have} of ${g.need}</b> leads in. Turn in ${leads(left)} on the Bounty Board to go on another expedition.</p><a class="btn" href="../#bounties" target="_top">Go to the Bounty Board</a>`; };
+// While the shut gate is on screen, look now and then whether enough leads came in (they may be turning them in from another tab).
+async function lookAtGate() { if (!shut() || document.hidden || !document.getElementById('gate')) return; const was = JSON.stringify(gate()), m = await loadMe(); if (m && document.getElementById('gate') && JSON.stringify(m.exp.lock) !== was) { ME = m; showSetup(); } }
+setInterval(lookAtGate, 30000); addEventListener('focus', lookAtGate); document.addEventListener('visibilitychange', lookAtGate);
 
 // ---------- end of run ----------
 function endRun(won, killer) {
+  if (!won && XR && gate()) ME.exp.lock = { ...gate(), have: 0, shut: true };
   xEnd(won ? 'won' : 'lost');
   cancelAnimationFrame(raf); R.slamHits = B ? B.slamHits : 0; R.lashHits = B ? B.lashHits : 0; R.killer = B ? B.node.type : 'event'; const bf = B && B.foes.find(e => e.t.boss); R.bossLeft = bf ? Math.max(1, Math.round(bf.hp / bf.max * 100)) : null; B = null;
   const C = CLASSES[R.cls], hasAnswer = R.abil.some(k => ['stun', 'stunall', 'shield'].includes(AB[k][5]));
@@ -840,8 +854,8 @@ function endRun(won, killer) {
     <p>Fights won: <b>${R.won}</b> · Gold found: <b>${R.gold}g</b></p>
     ${tips.length ? `<ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
     <p id="bank" style="color:#cdb68a;font-size:15px">${won ? 'Banking your gold…' : `Gold is only kept when you defeat ${esc(bossShort())}, so this run’s gold is lost. Win the boss fight to bank it.`}</p>
-    <div class="opts" style="max-width:420px;margin:16px auto 0"><button class="btn" type="button" data-again>Run it again</button><button class="btn dark" type="button" data-setup>World atlas</button></div></div>`;
-  view.querySelector('[data-again]').focus();
+    ${shut() ? '' : `<div class="opts" style="max-width:420px;margin:16px auto 0"><button class="btn" type="button" data-again>Run it again</button><button class="btn dark" type="button" data-setup>World atlas</button></div>`}</div>${shut() ? `<div class="panel gate" id="gate" style="margin-top:16px">${gateHtml()}</div>` : ''}`;
+  view.querySelector(shut() ? '.gate .btn' : '[data-again]').focus({ preventScroll: true });
   if (won) bankGold();
 }
 // A boss win banks the run's gold to the player's real gold. The server caps it and spaces out payouts.
@@ -899,6 +913,7 @@ function atlas(sel) {
   const land = k => `<button type="button" class="aland${isOpen(k) ? '' : ' shut'}${k === next ? ' next' : ''}" data-act="${k}" style="${box(ATLAS[k].land)}" aria-label="${actNo(k)}: ${esc(actName(k))}. ${note(k)}"><span class="plq" style="${ATLAS[k].plq}"><small>${actNo(k).toUpperCase()}</small><b>${isOpen(k) ? '' : LOCK}${esc(actName(k))}</b><i>${note(k)}</i></span></button>`;
   const line = (i, on) => `<path d="${ROUTE[i]}" stroke="#2a1206" stroke-opacity="${on ? .5 : .25}" stroke-width="9"/><path d="${ROUTE[i]}" stroke="${on ? '#ffe9b0' : '#4a2a14'}" stroke-opacity="${on ? 1 : .6}" stroke-width="${on ? 5 : 4}" stroke-dasharray="${on ? '16 13' : '2 13'}"/>`;
   view.innerHTML = `<h1 class="h1">World Atlas</h1><p class="sub">Choose an act, pick your path through five stops and beat the boss to bank the gold you find. A run takes about 3 to 5 minutes.</p>
+    ${shut() ? `<div class="panel gate" id="gate">${gateHtml()}</div>` : gate() ? `<p class="tip" style="margin:0 0 16px"><b style="color:#ff9a7c">Don’t lose.</b> If you’re defeated, or leave in the middle of a fight, the gate shuts until you bring in ${leads(gate().need)} from the Bounty Board.</p>` : ''}
     <div class="aview" id="av"><div class="aworld" id="aw"><img class="full" alt="" src="art/atlas/${isOpen(2) ? 'world' : 'locked'}.webp">${reveal ? '<img class="full veil" alt="" src="art/atlas/locked.webp">' : ''}
       <svg class="aroute" viewBox="0 0 1600 1000" aria-hidden="true">${line(0, here > 1)}${wins(2) ? line(1, false) : ''}</svg>
       ${[1, 2].map(k => isOpen(k) ? `<img class="patch" data-p="${k}" alt="" style="${box(ATLAS[k].win)}">` : '').join('')}
@@ -929,7 +944,7 @@ function goAct(k) {
   const bb = m && ART[B1.art].bb, page = `<section class="dos ${left ? 'l' : 'r'}" aria-labelledby="dosh"><span class="k">${actNo(k).toUpperCase()}</span><h2 id="dosh" tabindex="-1">${esc(actName(k))}</h2><p>${m ? m.story : ATLAS[k].story}</p>
     ${m ? `<div class="dboss">${sprTag(B1.art, Math.min(78, 104 * (bb[3] - bb[1]) / (bb[2] - bb[0])), (o ? '' : 'dk ') + (ART[B1.art].fr ? 'flip' : ''))}<div><b>${o ? esc(B1.n) : 'Who’s down there?'}</b><span>${o ? (wins(k) ? `Beaten ${times(wins(k))}` : 'Not beaten yet') : 'Defeat Vorrak in Act I to part the clouds'}</span></div></div>
     <div class="dfoes">${[...m.trash, ...(m.mimic ? ['mimic'] : []), ...m.elites].map(foe).join('')}</div>` : ''}
-    ${o ? `<button class="btn" type="button" data-begin="${k}">Enter ${esc(m.name)}</button>` : `<button class="btn" type="button" disabled>${m ? 'Locked' : 'Not open yet'}</button>`}</section>`;
+    ${o && shut() ? `<button class="btn" type="button" disabled>${leads(gate().need - gate().have)} to enter</button>` : o ? `<button class="btn" type="button" data-begin="${k}">Enter ${esc(m.name)}</button>` : `<button class="btn" type="button" disabled>${m ? 'Locked' : 'Not open yet'}</button>`}</section>`;
   const back = `<button class="btn dark sm aback ${left ? 'r' : 'l'}" type="button" data-act="0">◂ Whole world</button>`; av.insertAdjacentHTML('beforeend', back); (small ? document.getElementById('dosm') : av).insertAdjacentHTML('beforeend', page); document.getElementById('dosh').focus({ preventScroll: true });
 }
 

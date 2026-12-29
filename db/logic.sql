@@ -211,6 +211,16 @@ $f$;
 create or replace function quest.board_ends(at timestamptz default now()) returns timestamptz language sql stable as $f$
   select ((quest.board_day(at) + 1) + time '07:30') at time zone 'America/New_York'
 $f$;
+-- The Expedition's gate. A hero who hunts on a Bounty Board and loses a run is shut out until they bring in exp_need() more leads.
+-- A lead counts as soon as it's turned in; one that's sent back or taken back stops counting. Nobody else is ever shut out: exp_lock is null for them.
+-- Losses from before this rule went live don't count.
+create or replace function quest.exp_need() returns int language sql immutable as $f$ select 6 $f$;
+create or replace function quest.exp_lock(p quest.players) returns jsonb language sql stable as $f$
+  select jsonb_build_object('need', quest.exp_need(), 'have', least(n, quest.exp_need()), 'shut', at is not null and n < quest.exp_need())
+    from (select max(e.last_at) as at from quest.exp_runs e where e.player_id = p.id and e.result = 'lost' and e.last_at >= '2026-12-29 11:57-05') l,
+         lateral (select count(*)::int as n from quest.bounty_turnins t where t.player_id = p.id and t.status in ('pending', 'approved') and t.submitted_at > l.at) c
+   where not quest.boss(p) and p.board and quest.has(p.guild_id, 'bounties') and quest.board_of(p) is not null
+$f$;
 -- A hero's daily streak. Every board day they turn something in counts: winning the bonus adds one, falling short ends it.
 -- Days they turn in nothing (weekends, days off) count neither way, and a day still being decided (today, or one with
 -- turn-ins still waiting for approval) can't end it. now = the streak going now, start = its first day, best = the longest ever.
@@ -585,7 +595,7 @@ select jsonb_build_object(
                   and f.reason = 'Shop: free daily spin' and f.created_at > now() - interval '8 hours'),
   'gear', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at desc) from quest.gear g where g.player_id = me.id), '[]'::jsonb),
   'exp', (select jsonb_build_object('vorrak', count(*) filter (where x.reason like 'Expedition: defeated Vorrak%'),
-                                    'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'))
+                                    'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'), 'lock', quest.exp_lock(me))
           from quest.xp_log x where x.player_id = me.id and x.reason like 'Expedition:%'),
   'raid', quest.raid_window() || quest.raid_today(me.id) || jsonb_build_object('back', quest.raid_back(me.id),
      'kills', (select count(*) from quest.raid_loot l where l.player_id = me.id)),
@@ -731,15 +741,17 @@ begin
       perform 1 from quest.players where id = me.id for update;
       select e.id into v_run from quest.exp_runs e where e.player_id = me.id and e.result = 'playing' and e.started_at > now() - interval '3 seconds' order by e.id desc limit 1;   -- a double click is one run
       if v_run is null then
+        if (quest.exp_lock(me)->>'shut')::boolean then return jsonb_build_object('ok', false, 'lock', quest.exp_lock(me)); end if;
         update quest.exp_runs set result = 'quit' where player_id = me.id and result = 'playing';
         insert into quest.exp_runs(player_id, map) values (me.id, quest.toint(b->>'map', 1, 2, 1)) returning id into v_run;
       end if;
       return jsonb_build_object('ok', true, 'id', v_run);
     end if;
     update quest.exp_runs set secs = secs + least(75, greatest(0, extract(epoch from now() - last_at)))::int, last_at = now(), stop = greatest(stop, quest.toint(b->>'stop', 0, 5, 0)),
-        result = case when b->>'result' in ('won', 'lost', 'quit') then b->>'result' else result end
+        result = case when b->>'result' = 'quit' and b->>'fight' = 'true' and quest.exp_lock(me) is not null then 'lost'   -- leaving in the middle of a fight can't dodge the gate
+                      when b->>'result' in ('won', 'lost', 'quit') then b->>'result' else result end
       where id::text = b->>'id' and player_id = me.id and result = 'playing';
-    return jsonb_build_object('ok', found);
+    return jsonb_build_object('ok', found, 'lock', quest.exp_lock(me));
   end if;
 
   -- ---------- Expedition: bank the run's gold, only when the boss is beaten ----------
@@ -748,6 +760,9 @@ begin
   if p_method = 'POST' and p_path = '/me/expedition' then
     if not quest.can(me, 'expedition') then raise exception '[403] The Expedition is not open to you'; end if;
     if coalesce(b->>'won', '') <> 'true' then raise exception '[400] Gold is only saved when you defeat the boss'; end if;
+    if (quest.exp_lock(me)->>'shut')::boolean and not exists (select 1 from quest.exp_runs where player_id = me.id and result = 'playing') then   -- a run that started before the gate shut still pays
+      raise exception '[403] The Expedition is shut until you bring in more leads';
+    end if;
     if exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition:%' and created_at > now() - interval '2 minutes') then
       raise exception '[429] You just banked an Expedition win. Try again in a couple of minutes';
     end if;
@@ -985,7 +1000,7 @@ begin
     insert into quest.bounty_turnins(bounty_id, player_id, target, note, link_url, xp, gold, board_day, slot)
       values (bo.id, me.id, v_name, left(trim(coalesce(b->>'note', '')), 2000), v_url, bo.xp, bo.gold, v_day, v_slot_no) returning * into bt;
     insert into quest.events(kind, player_id, guild_id, text) values ('b_submit', me.id, bo.guild_id, me.name || ' turned in a bounty');
-    return jsonb_build_object('ok', true, 'id', bt.id);
+    return jsonb_build_object('ok', true, 'id', bt.id, 'lock', quest.exp_lock(me));
   end if;
 
   m := regexp_match(p_path, '^/turnins/(\d{1,15})/withdraw$');

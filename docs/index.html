@@ -1572,13 +1572,15 @@ function streakLine(pid) {
   if (k.now) return `<p class="strk">${flame(k.now)} You’re on a ${k.now}-day streak. Win today’s bonus to make it ${k.now + 1}.${soon}</p>`;
   return `<p class="strk">Win the bonus on the days you work to start a streak. 3 in a row pays <b>300 gold</b>, and 5 adds a loot box. Days you don’t turn anything in don’t count against you.</p>`;
 }
+// lost an Expedition: the gate stays shut until enough leads are in. The server counts them.
+const gateLine = () => { const g = S.exp?.lock; return g?.shut && has('expedition') ? `<p class="strk">The Expedition gate is shut: <b>${g.have} of ${g.need}</b> leads in. Turn in ${g.need - g.have} more to go again.</p>` : ''; };
 // the day's progress: one link of the bar per bounty, with the bonus chest at the end
 function huntBar(b, pid, small) {
   const ts = onDay(pid), done = cnt(ts, 'approved'), wait = cnt(ts, 'pending'), won = bonusWon(pid), full = Math.min(done, b.goal), left = b.goal - done, prize = pay(b.bonus_xp, b.bonus_gold);
   const bar = `<div class="hbar" role="progressbar" aria-label="Paid today" aria-valuemin="0" aria-valuemax="${b.goal}" aria-valuenow="${full}">${Array.from({ length: b.goal }, (_, i) => `<i class="${i < done ? 'on' : i < done + wait ? 'wait' : ''}"></i>`).join('')}</div>`;
   if (small) return bar;
   return `<div class="hunt ${won ? 'won' : ''}"><div class="hmid"><div class="htop"><b>${done} of ${b.goal} paid today</b><span>${wait ? `${wait} waiting for approval` : ''}</span></div>${bar}
-    <p>${won ? `You won today’s bonus: ${prize}. Every one you bring in still pays.` : !prize ? '' : left > 0 ? `${left === b.goal ? `Bring in ${b.goal} before the board resets and win` : `${left} more paid from today’s board wins`} <b>${prize}</b> on top.` : `Bonus: ${prize}`}</p>${prize && pid === S.me.id ? streakLine(pid) : ''}</div>${prize ? '<div class="hchest" aria-hidden="true"></div>' : ''}</div>`;
+    <p>${won ? `You won today’s bonus: ${prize}. Every one you bring in still pays.` : !prize ? '' : left > 0 ? `${left === b.goal ? `Bring in ${b.goal} before the board resets and win` : `${left} more paid from today’s board wins`} <b>${prize}</b> on top.` : `Bonus: ${prize}`}</p>${prize && pid === S.me.id ? streakLine(pid) : ''}${pid === S.me.id ? gateLine() : ''}</div>${prize ? '<div class="hchest" aria-hidden="true"></div>' : ''}</div>`;
 }
 // turned in or paid: a large X painted over the poster and a dagger through the middle. Sent back: the poster is open again, like it never happened
 const SLAIN = '<span class="slain" aria-hidden="true"><i></i><i></i><img src="bounty/knife.webp" alt="" width="420" height="420"></span>';
@@ -1611,12 +1613,12 @@ function openBounty(slot) {
       <label class="field"><span>Prospect name or number <small>(optional)</small></span><input type="text" name="target" id="bt-target" maxlength="200" autocomplete="off"></label>
       <label class="field"><span>Anything the ${boss} should know <small>(optional)</small></span><textarea name="note" id="bt-note" maxlength="2000"></textarea></label>` : ''}
     <div class="foot" style="justify-content:flex-end"><button class="btn dark" type="button" data-close>${can ? 'Not yet' : 'Close'}</button>${can ? '<button class="btn" type="submit">Turn it in</button>' : ''}</div>`,
-    async fd => { await api('POST', `/bounties/${b.id}/turnin`, { ...Object.fromEntries(fd), slot, day }); return () => overlay(bountyInHtml(f, b, fd.get('target') || tgt({ link_url: fd.get('link_url') }), boss), null, true); }, true);
+    async fd => { const was = S.exp?.lock, r = await api('POST', `/bounties/${b.id}/turnin`, { ...Object.fromEntries(fd), slot, day }); return () => overlay(bountyInHtml(f, b, fd.get('target') || tgt({ link_url: fd.get('link_url') }), boss, was?.shut && has('expedition') ? r.lock : null), null, true); }, true);
 }
 // the pop-up when someone turns one in: the X is slashed on and the dagger goes in. The pay comes later, if it's approved.
-const bountyInHtml = (f, b, target, boss) => `<h2>Got them!</h2><p class="what">${esc(target)}</p>
+const bountyInHtml = (f, b, target, boss, gate) => `<h2>Got them!</h2><p class="what">${esc(target)}</p>
     <div class="wp paidp"><span class="wpi"><em>Wanted</em><span class="pic">${foeSpr(f, 92, 150)}</span><b>${esc(f.name)}</b></span>${SLAIN}</div>
-    <p style="color:#e0cca0;margin:0 0 18px">You get <b>${bPay(b)}</b> once the ${boss} approves it.</p><button class="btn" data-close>Back to the board</button>`;
+    <p style="color:#e0cca0;margin:0 0 18px">You get <b>${bPay(b)}</b> once the ${boss} approves it.</p>${gate ? `<p class="strkp" style="margin:-8px 0 18px">${gate.shut ? `${gate.have} of ${gate.need} leads in. ${gate.need - gate.have} more and the Expedition opens again.` : 'The Expedition is open to you again!'}</p>` : ''}<button class="btn" data-close>Back to the board</button>`;
 const gains = (xp, gold) => `<div class="gains">${xp ? `<div class="item"><div class="ico xp">XP</div><span>+${fmt(xp)} experience</span></div>` : ''}${gold ? `<div class="item"><div class="ico co">G</div><span>+${fmt(gold)} gold</span></div>` : ''}</div>`;
 const bonusHtml = x => { const k = S.me.streak || {}, sr = (k.rewards || []).filter(r => r.board_day === x.board_day).sort((a, b) => a.days - b.days);
   return `<div class="bchest" aria-hidden="true"></div><h2>Daily bonus!</h2><p class="what">You cleared the hunt${x.board_day === S.board.day ? ' today' : ` on ${new Date(x.board_day + 'T12:00').toLocaleDateString('en-US', { weekday: 'long' })}`}</p>${gains(x.xp, x.gold)}
