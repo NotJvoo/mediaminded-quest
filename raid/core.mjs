@@ -98,7 +98,7 @@ export class Raid {
   }
   tickLobby() {
     const on = [...this.players.values()].filter(p => p.conn && this.can(p)), ready = on.filter(p => p.ready).sort((a, b) => a.readyAt - b.readyAt), w = this.window, t = this.now();
-    const open = this.practice || (w && t >= Date.parse(w.starts_at) && t < Date.parse(w.ends_at));
+    const open = this.practice || (w && t >= Date.parse(w.starts_at) && t < Date.parse(w.stay_until || w.ends_at));   // the gate shuts at ends_at, but whoever is inside can go again until stay_until
     const humans = ready.filter(p => !p.bot).length;
     if (open && (this.practice ? humans >= 1 : ready.length >= 2)) {
       // everyone ready: 5 seconds. Someone still getting ready: they have 30 seconds, then the fight starts without them.

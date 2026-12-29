@@ -7,16 +7,14 @@ create or replace function quest.raid_hero(pid uuid) returns jsonb language sql 
   select jsonb_build_object('id', p.id, 'name', p.name, 'cls', p.class, 'admin', p.role = 'admin',
     'L', quest.level((select coalesce(sum(x.amount), 0) from quest.xp_log x where x.player_id = p.id)),
     'abil', coalesce((select jsonb_agg(pa.ability_key order by pa.tier) from quest.player_abilities pa where pa.player_id = p.id and pa.class = p.class), '[]'::jsonb),
-    'gear', coalesce((select jsonb_agg(jsonb_build_object('stats', g.stats, 'special', g.special)) from quest.gear g where g.player_id = p.id and g.equipped is not null), '[]'::jsonb)) || quest.raid_today(p.id)
+    'gear', coalesce((select jsonb_agg(jsonb_build_object('stats', g.stats, 'special', g.special)) from quest.gear g where g.player_id = p.id and g.equipped is not null), '[]'::jsonb)) || quest.raid_today(p.id, (quest.raid_room()->>'starts_at')::timestamptz)
     from quest.players p where p.id = pid and p.active
 $f$;
 
 create or replace function quest.raid_auth(p_token text) returns jsonb language sql stable as $f$
   select jsonb_build_object('hero', (select quest.raid_hero(p.id) from quest.players p where p.id = se.player_id and quest.can(p, 'raid')),   -- nobody, if they don't get the Raid
-                            'window', quest.raid_window(), 'now', now(),
-                            -- a fight that outlives the window can be rejoined, but only by the heroes who are in it
-                            'running', (select until > now() from quest.raid_lease where id = 1)
-                                       and exists (select 1 from quest.raid_tries t where t.player_id = se.player_id and t.created_at > now() - interval '20 minutes'))
+                            'window', quest.raid_room(), 'next', quest.raid_window(), 'now', now(),
+                            'running', quest.raid_back(se.player_id))   -- the gate is shut, but they were in this raid
     from quest.sessions se
    where se.token_hash = encode(digest(coalesce(p_token, ''), 'sha256'), 'hex') and se.expires_at > now()
 $f$;
@@ -36,7 +34,7 @@ begin
   with got as (delete from quest.raid_bus where dst = me or (dst = 'lead' and own = me) returning id, body)
     select coalesce(jsonb_agg(body order by id), '[]'::jsonb) into box from got;
   delete from quest.raid_bus where at < now() - interval '1 minute';
-  w := quest.raid_window();
+  w := quest.raid_room();
   return jsonb_build_object('lead', own = me, 'owner', own, 'box', box, 'window', w, 'now', now(),
     'wipes', coalesce((select wipes from quest.raid_slots where starts_at = (w->>'starts_at')::timestamptz), 0));
 end $f$;

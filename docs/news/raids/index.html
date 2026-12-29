@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raids are here · MediaMinded Quest</title>
-<meta name="description" content="Two to five heroes, one boss, 30 minutes. Quotagor, the End of Quarter, opens his gate every day at 7:30 am and 9 pm Eastern.">
+<meta name="description" content="Two to five heroes, one boss. Quotagor, the End of Quarter, opens his gate every day at 7:30 am and 9 pm Eastern.">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Raids are here">
-<meta property="og:description" content="Two to five heroes, one boss, 30 minutes. Quotagor opens his gate every day at 7:30 am and 9 pm Eastern.">
+<meta property="og:description" content="Two to five heroes, one boss. Quotagor opens his gate every day at 7:30 am and 9 pm Eastern.">
 <meta property="og:url" content="https://mediaminded.quest/news/raids/">
 <meta property="og:image" content="https://mediaminded.quest/news/raids/card.jpg">
 <meta name="twitter:card" content="summary_large_image">
@@ -70,7 +70,7 @@ footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;backgr
   <canvas id="hall" role="img" aria-label="Five heroes fighting Quotagor, a huge violet demon, in a dark hall with a clock on the wall"></canvas>
   <div class="in"><a class="brand" href="../../">MediaMinded Quest</a>
     <h1>Raids are<br>here</h1>
-    <p class="lede">Two to five heroes. One very large demon. Thirty minutes before the gate shuts.</p>
+    <p class="lede">Two to five heroes. One very large demon. A gate that doesn’t stay open long.</p>
     <p class="when"><time datetime="2026-12-14">December 14, 2026</time></p></div>
 </header>
 <div class="gate"><div class="wide"><p><span id="gt">Next raid in</span><b class="t" id="cd">-:--</b></p><p id="gl"></p><a class="btn" href="../../#raid">Go to the Raid tab</a></div></div>
@@ -81,11 +81,11 @@ footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;backgr
   <p>Your heroes swing on their own. Your job is to fire your abilities at the right moment and keep your party standing. You’ll want to be talking to each other, so get on a call.</p>
 
   <h2>When the gate opens</h2>
-  <div class="slots"><div><b>7:30–8:00 am</b><span>Eastern, every day</span></div><div><b>9:00–9:30 pm</b><span>Eastern, every day</span></div></div>
+  <div class="slots"><div><b>7:30–8:00 am</b><span>Eastern, every day</span></div><div><b>9:00–10:00 pm</b><span>Eastern, every day</span></div></div>
   <ul class="rules">
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v2H3zm0 3h7v2h4v-2h7v7H3z"/></svg><b>One win a day.</b> Beat him once and you’re done until tomorrow, loot in hand.</li>
     <li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a9 9 0 0 0-9 9c0 3 1.5 5.5 4 7v4h10v-4c2.5-1.5 4-4 4-7a9 9 0 0 0-9-9zM8.5 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm7 0a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg><b>Two attempts a day.</b> Fall twice and that’s it. An attempt is spent the moment the fight starts, so leaving early doesn’t save it.</li>
-    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 4h2v6l4 3-1 1.6-5-3.6z"/></svg><b>Be on time.</b> You can only join while the gate is open. The first fight waits one minute for people to arrive, or starts sooner with a full party of five. A fight already under way when the gate closes gets to finish.</li>
+    <li><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 4h2v6l4 3-1 1.6-5-3.6z"/></svg><b>Be on time.</b> You can only join while the gate is open. The first fight waits one minute for people to arrive, or starts sooner with a full party of five. If you’re already inside when it closes, you can finish your fight, and you have 30 more minutes to start your second attempt.</li>
   </ul>
 
 </div>
@@ -119,11 +119,11 @@ footer{padding:26px 0 40px;font-size:15px;color:#a08fb0;text-align:center;backgr
 (() => {
 const $ = s => document.getElementById(s), rnd = (a, b) => a + Math.random() * (b - a), calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
-// ---------- countdown: 7:30-8:00 am and 9:00-9:30 pm US Eastern ----------
+// ---------- countdown: 7:30-8:00 am and 9:00-10:00 pm US Eastern ----------
 const eastern = () => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date()).map(x => [x.type, +x.value])); return p.hour * 3600 + p.minute * 60 + p.second; };
 const span = s => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, p = n => String(n).padStart(2, '0'); return (h ? h + ':' + p(m) : m) + ':' + p(s % 60); };
 function gate() {
-  const t = eastern(), S = [27000, 75600], open = S.find(s => t >= s && t < s + 1800), next = S.find(s => s > t) ?? S[0] + 86400, left = open != null ? open + 1800 - t : next - t;
+  const t = eastern(), S = [27000, 75600], len = s => s === 75600 ? 3600 : 1800, open = S.find(s => t >= s && t < s + len(s)), next = S.find(s => s > t) ?? S[0] + 86400, left = open != null ? open + len(open) - t : next - t;
   $('gt').textContent = open != null ? 'The gate is open. It closes in' : 'The gate opens in'; $('cd').textContent = span(left);
   $('gl').textContent = open != null ? 'Quotagor is here right now.' : 'Your local time: ' + new Date(Date.now() + left * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }

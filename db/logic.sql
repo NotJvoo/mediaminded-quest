@@ -168,14 +168,13 @@ begin
   return res;
 end $f$;
 
--- The raid that is open now, or the next one. 7:30 to 8 am and 9 to 9:30 pm US Eastern, every day. Heroes can only join
--- and start a fight inside those 30 minutes; a fight that has started may finish.
+-- The raid that is open now, or the next one. 7:30 to 8 am and 9 to 10 pm US Eastern, every day. Heroes can only join while it's
+-- open. Those already inside when it closes may stay and use the attempts they have left (quest.raid_room()).
 create or replace function quest.raid_window(at timestamptz default now()) returns jsonb language sql stable as $f$
-  select jsonb_build_object('starts_at', s, 'opens_at', s, 'ends_at', s + interval '30 minutes',
-                            'open', at >= s and at < s + interval '30 minutes')
-    from (select (((at at time zone 'America/New_York')::date + d) + t) at time zone 'America/New_York' as s
-            from generate_series(0, 1) d, unnest(array[time '07:30', time '21:00']) t) x
-   where s + interval '30 minutes' > at order by s limit 1
+  select jsonb_build_object('starts_at', s, 'opens_at', s, 'ends_at', s + len, 'open', at >= s and at < s + len)
+    from (select (((at at time zone 'America/New_York')::date + d) + t) at time zone 'America/New_York' as s, len
+            from generate_series(0, 1) d, (values (time '07:30', interval '30 minutes'), (time '21:00', interval '1 hour')) v(t, len)) x
+   where s + len > at order by s limit 1
 $f$;
 
 -- What a hero may still do on the (US Eastern) day of a raid time: two attempts a day, and none after a win.
@@ -187,6 +186,22 @@ create or replace function quest.raid_today(pid uuid, slot timestamptz default n
                     (select count(*)::int from quest.raid_tries t where t.player_id = pid and (t.starts_at at time zone 'America/New_York')::date = d.day) as used from d)
   select jsonb_build_object('looted', won, 'left', case when won then 0 else greatest(0, 2 - used) end,
     'next', case when won or used >= 2 then (quest.raid_window((day + 1)::timestamp at time zone 'America/New_York')->>'starts_at')::timestamptz else at end) from h
+$f$;
+-- The raid as the people inside it see it. When the gate closes (ends_at) nobody new gets in, but the room stays for another
+-- 30 minutes (stay_until) so a party can start its second attempt. A fight that's running then still finishes.
+create or replace function quest.raid_room(at timestamptz default now()) returns jsonb language sql stable as $f$
+  select w || jsonb_build_object('open', at >= (w->>'starts_at')::timestamptz and at < (w->>'ends_at')::timestamptz, 'stay_until', (w->>'ends_at')::timestamptz + interval '30 minutes')
+    from (select quest.raid_window(at - interval '30 minutes') as w) x
+$f$;
+-- The gate is shut: may this hero get back into the raid they fought in (they refreshed, or lost the connection)? Yes while the
+-- room stays and they have an attempt left, or while the fight they're in is still going.
+create or replace function quest.raid_back(pid uuid, at timestamptz default now()) returns boolean language sql stable as $f$
+  select not (w->>'open')::boolean and (
+      (at >= (w->>'ends_at')::timestamptz and exists (select 1 from quest.raid_tries t where t.player_id = pid and t.starts_at = (w->>'starts_at')::timestamptz)
+        and (quest.raid_today(pid, (w->>'starts_at')::timestamptz)->>'left')::int > 0)
+      or (exists (select 1 from quest.raid_lease where id = 1 and until > at)
+        and exists (select 1 from quest.raid_tries t where t.player_id = pid and t.created_at > at - interval '20 minutes' and t.created_at <= at)))
+    from (select quest.raid_room(at) as w) x
 $f$;
 
 -- The Bounty Board is swept clean at 7:30 am US Eastern. A board's day is the date of that morning.
@@ -572,7 +587,7 @@ select jsonb_build_object(
   'exp', (select jsonb_build_object('vorrak', count(*) filter (where x.reason like 'Expedition: defeated Vorrak%'),
                                     'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'))
           from quest.xp_log x where x.player_id = me.id and x.reason like 'Expedition:%'),
-  'raid', quest.raid_window() || quest.raid_today(me.id) || jsonb_build_object(
+  'raid', quest.raid_window() || quest.raid_today(me.id) || jsonb_build_object('back', quest.raid_back(me.id),
      'kills', (select count(*) from quest.raid_loot l where l.player_id = me.id)),
   'reward_claims', coalesce((select jsonb_agg(to_jsonb(c) order by c.claimed_at desc) from quest.reward_claims c
                              where c.player_id = me.id or quest.runs(me, (select guild_id from quest.players where id = c.player_id)) and quest.boss(me)), '[]'::jsonb),

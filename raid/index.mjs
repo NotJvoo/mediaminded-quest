@@ -1,5 +1,5 @@
 // The live raid server (Neon Function "raid"). Players connect with a WebSocket; the fight itself is in core.mjs.
-// - The official raid (7:30 to 8 am and 9 to 9:30 pm Eastern) is one shared room. Two attempts a day each, one win. The function can run as several copies, so one copy
+// - The official raid (7:30 to 8 am and 9 to 10 pm Eastern) is one shared room. Nobody new gets in after that, but the people inside can stay 30 more minutes for their second attempt. Two attempts a day each, one win. The function can run as several copies, so one copy
 //   holds a lease in Postgres and runs the fight; the others pass messages through quest.raid_bus (see db/raid.sql).
 // - Practice is a private room with bot partners, run by whichever copy the player landed on. No loot.
 // Deploy: see raid/deploy.mjs.
@@ -59,8 +59,8 @@ function loop() {
   if (raid) { try { raid.tick(dt); } catch (e) { console.error('tick', e); const ids = raid.F && !raid.F.over ? [...raid.F.heroes.keys()] : []; raid.F = null; raid.phase = 'lobby'; raid.lobbyDirty = true;
     if (ids.length) { for (const id of ids) { const p = raid.players.get(id); if (p) p.left++; } db.q('select quest.raid_void($1::timestamptz, $2::uuid[])::text', [raid.slot, '{' + ids.join(',') + '}']).catch(x => console.error('void', x.message)); } } }
   for (const r of rooms) { try { r.raid.tick(dt); r.bots.forEach(b => b.tick()); } catch (e) { console.error('practice', e); r.raid.F = null; r.raid.lobbyDirty = true; } }
-  // the window has closed and no fight is running: send everyone home
-  if (raid && !raid.F && win && now() >= Date.parse(win.ends_at)) nextSync = Math.min(nextSync, t);
+  // the extra time after closing is over too and no fight is running: send everyone home
+  if (raid && !raid.F && win && now() >= Date.parse(win.stay_until || win.ends_at)) nextSync = Math.min(nextSync, t);
   if (raid && !raid.F && win && !win.open && now() < Date.parse(win.opens_at)) { if (!closing) { raid.send(null, { t: 'closed', window: win, now: now() }); closing = setTimeout(() => { closing = 0; for (const set of local.values()) for (const ws of set) { try { ws.close(); } catch (e) {} } }, 1500); } }
   if ((local.size || lead) && t >= nextSync) { nextSync = t + (relaying() ? 1000 : lead ? 800 : 2000); if (local.size || remote.size || raid) sync(); }
   if (!local.size && !remote.size && !rooms.size) { if (++idle > 50) { clearInterval(timer); timer = null; raid = null; if (lead) { lead = false; db.q('select quest.raid_sync($1, $2::jsonb, $3::boolean)', [ME, '[]', 'false']).catch(() => {}); } owner = ''; } } else idle = 0;
@@ -90,7 +90,7 @@ export function serve(ws, auth = token => db.q('select quest.raid_auth($1)', [to
       if (m.mode === 'practice' && !a.hero.admin) return bye({ t: 'err', m: 'Practice isn’t open to players. See you when the gate opens!' });   // only the Guildmaster may look ahead
       if (ws.readyState !== 1) return; pid = a.hero.id; put(ws, JSON.stringify({ t: 'hi', id: pid }));
       if (m.mode === 'practice') { room = practice(ws, a.hero); return; }
-      if (!a.window.open && !a.running) { pid = null; return bye({ t: 'closed', window: a.window, now: Date.parse(a.now) }); }
+      if (!a.window.open && !a.running) { pid = null; return bye({ t: 'closed', window: a.next || a.window, now: Date.parse(a.now) }); }
       win = win || a.window; const first = !local.has(pid); if (first) local.set(pid, new Set()); local.get(pid).add(ws); wake();
       if (raid) raid.join(a.hero); else if (first) { if (owner && owner !== ME) out.push({ dst: 'lead', body: { iso: ME, pid, join: 1 } }); nextSync = 0; }
       return;
