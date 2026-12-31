@@ -2684,7 +2684,9 @@ function numbersView() {
   if (NUM.err) return bar + `<p class="empty">${esc(NUM.err)}</p>`;
   if (!d) return bar;
   const tile = (n, l) => `<div><b>${fmt(n)}</b><span>${l}</span></div>`;
-  const sumTiles = t => `<div class="numsum tot">${tile(t.b_paid, `bounties paid of ${fmt(t.b_in)} turned in`)}${tile(t.b_bonus, 'daily bonuses won')}${tile(t.q_done, `quests done of ${fmt(t.q_in)} turned in`)}${tile(t.q_group, 'limited-time quest rewards, one for each hero paid')}${tile(t.b_wait, 'bounties waiting to be paid')}${tile(t.xp, 'XP earned')}${tile(t.gold, 'gold from quests, bounties and the King’s orders')}</div>`;
+  // all time, quests done is out of every quest created. A shorter stretch can finish quests from before it, so there it's just both numbers.
+  const qOf = made => d.range === 'all' ? `quests done of ${fmt(made)} created` : `quests done, ${fmt(made)} created`;
+  const sumTiles = t => `<div class="numsum tot">${tile(t.b_paid, `bounties paid of ${fmt(t.b_in)} turned in`)}${tile(t.b_bonus, 'daily bonuses won')}${tile(t.q_done, qOf(d.guilds.reduce((a, x) => a + (+x.q_made || 0), 0)))}${tile(t.q_group, 'limited-time quest rewards, one for each hero paid')}${tile(t.b_wait, 'bounties waiting to be paid')}${tile(t.xp, 'XP earned')}${tile(t.gold, 'gold from quests, bounties and the King’s orders')}</div>`;
   const all = nSum(d.guilds.flatMap(x => x.players)), g = NUM.guild != null && d.guilds.find(x => x.id === NUM.guild);
   // the open guild's players, right under the cards: one at a time, and clicking another guild swaps it
   const table = g => { const k = NUM.sort, ps = [...g.players].sort((a, b) => (b[k] - a[k]) || a.name.localeCompare(b.name)), t = nSum(ps);
@@ -2694,7 +2696,7 @@ function numbersView() {
       <tfoot><tr><td>Whole guild</td>${NCOLS.map(([c]) => `<td class="n">${fmt(t[c])}</td>`).join('')}</tr></tfoot></table></div>` : '<p class="empty">Nobody in this guild yet.</p>'}</section>`; };
   return bar + sumTiles(all) + `<div class="gcards">${d.guilds.map(x => { const t = nSum(x.players), top = [...x.players].sort((a, b) => b.b_paid - a.b_paid || b.q_done - a.q_done)[0];
     return `<button type="button" class="panel gcard numcard ${g && g.id === x.id ? 'on' : ''}" data-numg="${x.id}" aria-expanded="${!!(g && g.id === x.id)}"><h2>${esc(x.name)}</h2><span class="ntop">${((n) => n + ' player' + (n === 1 ? '' : 's'))(x.players.filter(p => p.active).length)}${top && (top.b_paid || top.q_done) ? ` · Top: <b style="display:inline;font:inherit;color:var(--gold2)">${esc(top.name)}</b>` : ''}</span>
-      <div class="nrow"><div><b>${fmt(t.b_paid)}</b><small>bounties paid of ${fmt(t.b_in)}</small></div><div><b>${fmt(t.q_done)}</b><small>quests done of ${fmt(t.q_in)}</small></div><div><b>${fmt(t.xp)}</b><small>XP earned</small></div></div>
+      <div class="nrow"><div><b>${fmt(t.b_paid)}</b><small>bounties paid of ${fmt(t.b_in)}</small></div><div><b>${fmt(t.q_done)}</b><small>${qOf(+x.q_made || 0)}</small></div><div><b>${fmt(t.xp)}</b><small>XP earned</small></div></div>
       <span class="ntop">${t.b_wait ? `<span class="badge">${t.b_wait}</span> waiting to be paid · ` : ''}${fmt(t.b_bonus)} daily bonus${t.b_bonus === 1 ? '' : 'es'} · ${t.q_group ? `${fmt(t.q_group)} limited-time · ` : ''}${fmt(t.gold)} gold · ${g && g.id === x.id ? 'Showing each player ▾' : 'Click for each player'}</span></button>`; }).join('')}</div>${g ? table(g) : ''}`;
 }
 // When each hero clicks their free spin: a row each on one clock, midnight to midnight Eastern, with everyone's total by the hour on top.

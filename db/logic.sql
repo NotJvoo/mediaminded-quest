@@ -1664,6 +1664,7 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
         'title', ti.title, 'xp', ti.xp, 'limited', ti.limited, 'reviewed_at', ti.reviewed_at,
         'result', case ti.outcome when 'complete' then 'approved' when 'reject' then 'back' when 'takeback' then 'undone' else case when ti.now_status = 'submitted' then 'waiting' else 'gone' end end) order by ti.at desc) from ti), '[]'::jsonb),
     'guilds', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name,
+        'q_made', (select count(*) from quest.quests k where k.guild_id = g.id and not k.limited and not k.pending and k.created_at >= r.t0 and k.created_at < r.t1),   -- what q_done is out of; deleted quests are in neither
         'players', coalesce((select jsonb_agg(to_jsonb(pl) - 'guild_id' order by pl.b_paid desc, pl.q_done desc, pl.name) from pl where pl.guild_id = g.id), '[]'::jsonb))
         order by g.id) from quest.guilds g), '[]'::jsonb))
     from r
