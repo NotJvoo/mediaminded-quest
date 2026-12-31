@@ -1592,6 +1592,7 @@ begin
 end $f$;
 -- The owner's numbers for a stretch of time, counted in Eastern time: today, yesterday, week (last 7 days), month, all.
 -- Each player counts toward the guild they're in now, so a guild's total is the sum of its players.
+-- A limited-time quest pays its whole group for one turn-in, so it's counted apart (q_group, one per hero paid) and left out of q_in, q_done and q_back.
 create or replace function quest.numbers(p_range text) returns jsonb language sql stable as $f$
   with r as (
     select case p_range when 'yesterday' then d - interval '1 day' when 'week' then d - interval '6 days' when 'month' then date_trunc('month', d)
@@ -1602,15 +1603,15 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
   bt as (select t.player_id, count(*) filter (where t.status <> 'withdrawn') as b_in, count(*) filter (where t.status = 'approved') as b_paid,
                 count(*) filter (where t.status = 'rejected') as b_back, count(*) filter (where t.status = 'pending') as b_wait
            from quest.bounty_turnins t, r where t.submitted_at >= r.t0 and t.submitted_at < r.t1 group by 1),
-  ev as (select e.player_id, count(*) filter (where e.kind = 'submit') as q_in, count(*) filter (where e.kind = 'reject') as q_back,
+  ev as (select e.player_id, count(*) filter (where e.kind = 'submit' and k.limited is not true) as q_in, count(*) filter (where e.kind = 'reject' and k.limited is not true) as q_back,
                 count(*) filter (where e.kind = 'b_bonus') as b_bonus
-           from quest.events e, r where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
-  xl as (select x.player_id, count(*) filter (where x.quest_id is not null) as q_done, count(*) filter (where x.reason like 'King''s order:%') as r_done, coalesce(sum(x.amount), 0) as xp,
+           from quest.events e cross join r left join quest.quests k on k.id = e.quest_id where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
+  xl as (select x.player_id, count(*) filter (where x.quest_id is not null and k.limited is not true) as q_done, count(*) filter (where k.limited) as q_group, count(*) filter (where x.reason like 'King''s order:%') as r_done, coalesce(sum(x.amount), 0) as xp,
                 coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%' or x.reason like 'King''s order:%' or x.reason like 'King''s call:%'), 0) as gold
-           from quest.xp_log x, r where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
+           from quest.xp_log x cross join r left join quest.quests k on k.id = x.quest_id where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
   pl as (select p.id, p.name, p.role, p.active, p.guild_id,
                 coalesce(bt.b_in, 0) b_in, coalesce(bt.b_paid, 0) b_paid, coalesce(bt.b_back, 0) b_back, coalesce(bt.b_wait, 0) b_wait,
-                coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(xl.r_done, 0) r_done, coalesce(ev.q_back, 0) q_back,
+                coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(xl.q_group, 0) q_group, coalesce(xl.r_done, 0) r_done, coalesce(ev.q_back, 0) q_back,
                 coalesce(xl.xp, 0) xp, coalesce(xl.gold, 0) gold, quest.streak(p.id) as streak
            from quest.players p left join bt on bt.player_id = p.id left join ev on ev.player_id = p.id left join xl on xl.player_id = p.id
           where p.role <> 'admin' and (p.active or bt.player_id is not null or ev.player_id is not null or xl.player_id is not null)),

@@ -330,6 +330,7 @@ button.wp:hover{transform:rotate(0) scale(1.045);z-index:2}button.wp:hover::befo
 [data-tip]:hover:after{content:attr(data-tip);position:absolute;z-index:4;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#120b06;border:1px solid var(--gold);border-radius:6px;padding:4px 9px;font:400 14px Alegreya,serif;color:#fff3d0;pointer-events:none}.l[data-tip]:hover:after{left:0;transform:none}.r[data-tip]:hover:after{left:auto;right:0;transform:none}
 .spaxis div{position:relative;height:26px;border-top:1px solid #8a6a40}.spaxis i{position:absolute;top:4px;transform:translateX(-50%);font:400 13px Alegreya,serif;color:#cdb68a;white-space:nowrap}.splist{padding:4px 0 12px 168px;columns:2;column-gap:24px;font-size:15px}.splist p{margin:0 0 4px;break-inside:avoid;color:#e8d6ac}.splist b{color:var(--gold2)}.spnone{margin:12px 2px 0;color:#cdb68a;font-size:15px}.spnone b{color:#e8d6ac}
 @media (max-width:900px){.spins{padding:14px 18px 10px}.sprow{grid-template-columns:1fr auto;gap:2px 12px}.sprow .sptrack,.spaxis div{grid-column:1/-1;grid-row:2}.spx{text-align:right;max-width:200px}.sphero{padding:8px 0}.spaxis i:nth-child(even){display:none}.splist{padding-left:0;columns:1}}
+.numsum.tot{grid-template-columns:repeat(7,1fr)}@media (max-width:1100px){.numsum.tot{grid-template-columns:repeat(4,1fr)}}@media (max-width:560px){.numsum.tot{grid-template-columns:repeat(2,1fr)}}
 .numti{margin-top:26px}.numsum.made{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}.numti h2{font-size:24px;color:var(--gold2);margin:0 0 10px}.numti h2 small{font:400 15px Alegreya,serif;color:#cdb68a}
 .res{display:inline-block;padding:2px 10px;border-radius:12px;font-size:13px;font-weight:700;background:#ffffff14;color:#d8c49b}.res.ok{background:#2f5a20;color:#d9f5c7}.res.no{background:#6e1d12;color:#ffd9cf}.res.wt{background:var(--gold);color:#2a1709}
 .numcard.on{border-color:var(--gold2);box-shadow:0 0 0 2px var(--gold2),0 10px 30px #0008}.numopen{margin-top:18px}
@@ -2667,7 +2668,7 @@ function viewGuild() {
 // ---------- the owner's numbers: each guild's turn-ins and earnings over a stretch of time, then each player ----------
 const NUM = { range: 'today', data: null, busy: false, err: '', guild: null, sort: 'b_paid', at: 0, tab: 'nums', spin: null };
 const NRANGE = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'This month'], ['all', 'All time']];
-const NCOLS = [['b_in', 'Bounties in'], ['b_paid', 'Paid'], ['b_back', 'Sent back'], ['b_wait', 'Waiting'], ['b_bonus', 'Daily bonus'], ['q_in', 'Quests in'], ['q_done', 'Quests done'], ['q_back', 'Sent back'], ['r_done', 'King’s Orders'], ['xp', 'XP'], ['gold', 'Gold']];
+const NCOLS = [['b_in', 'Bounties in'], ['b_paid', 'Paid'], ['b_back', 'Sent back'], ['b_wait', 'Waiting'], ['b_bonus', 'Daily bonus'], ['q_in', 'Quests in'], ['q_done', 'Quests done'], ['q_back', 'Sent back'], ['q_group', 'Limited-time'], ['r_done', 'King’s Orders'], ['xp', 'XP'], ['gold', 'Gold']];
 const nSum = ps => Object.fromEntries(NCOLS.map(([k]) => [k, ps.reduce((a, p) => a + (+p[k] || 0), 0)]));
 // quiet: the page's own 20-second refresh. It keeps what's on screen until the new count is in, and a failed one leaves the last count up.
 async function loadNums(range = NUM.range, quiet) {
@@ -2683,7 +2684,7 @@ function numbersView() {
   if (NUM.err) return bar + `<p class="empty">${esc(NUM.err)}</p>`;
   if (!d) return bar;
   const tile = (n, l) => `<div><b>${fmt(n)}</b><span>${l}</span></div>`;
-  const sumTiles = t => `<div class="numsum">${tile(t.b_paid, `bounties paid of ${fmt(t.b_in)} turned in`)}${tile(t.b_bonus, 'daily bonuses won')}${tile(t.q_done, `quests done of ${fmt(t.q_in)} turned in`)}${tile(t.b_wait, 'bounties waiting to be paid')}${tile(t.xp, 'XP earned')}${tile(t.gold, 'gold from quests, bounties and the King’s orders')}</div>`;
+  const sumTiles = t => `<div class="numsum tot">${tile(t.b_paid, `bounties paid of ${fmt(t.b_in)} turned in`)}${tile(t.b_bonus, 'daily bonuses won')}${tile(t.q_done, `quests done of ${fmt(t.q_in)} turned in`)}${tile(t.q_group, 'limited-time quest rewards, one for each hero paid')}${tile(t.b_wait, 'bounties waiting to be paid')}${tile(t.xp, 'XP earned')}${tile(t.gold, 'gold from quests, bounties and the King’s orders')}</div>`;
   const all = nSum(d.guilds.flatMap(x => x.players)), g = NUM.guild != null && d.guilds.find(x => x.id === NUM.guild);
   // the open guild's players, right under the cards: one at a time, and clicking another guild swaps it
   const table = g => { const k = NUM.sort, ps = [...g.players].sort((a, b) => (b[k] - a[k]) || a.name.localeCompare(b.name)), t = nSum(ps);
@@ -2694,7 +2695,7 @@ function numbersView() {
   return bar + sumTiles(all) + `<div class="gcards">${d.guilds.map(x => { const t = nSum(x.players), top = [...x.players].sort((a, b) => b.b_paid - a.b_paid || b.q_done - a.q_done)[0];
     return `<button type="button" class="panel gcard numcard ${g && g.id === x.id ? 'on' : ''}" data-numg="${x.id}" aria-expanded="${!!(g && g.id === x.id)}"><h2>${esc(x.name)}</h2><span class="ntop">${((n) => n + ' player' + (n === 1 ? '' : 's'))(x.players.filter(p => p.active).length)}${top && (top.b_paid || top.q_done) ? ` · Top: <b style="display:inline;font:inherit;color:var(--gold2)">${esc(top.name)}</b>` : ''}</span>
       <div class="nrow"><div><b>${fmt(t.b_paid)}</b><small>bounties paid of ${fmt(t.b_in)}</small></div><div><b>${fmt(t.q_done)}</b><small>quests done of ${fmt(t.q_in)}</small></div><div><b>${fmt(t.xp)}</b><small>XP earned</small></div></div>
-      <span class="ntop">${t.b_wait ? `<span class="badge">${t.b_wait}</span> waiting to be paid · ` : ''}${fmt(t.b_bonus)} daily bonus${t.b_bonus === 1 ? '' : 'es'} · ${fmt(t.gold)} gold · ${g && g.id === x.id ? 'Showing each player ▾' : 'Click for each player'}</span></button>`; }).join('')}</div>${g ? table(g) : ''}`;
+      <span class="ntop">${t.b_wait ? `<span class="badge">${t.b_wait}</span> waiting to be paid · ` : ''}${fmt(t.b_bonus)} daily bonus${t.b_bonus === 1 ? '' : 'es'} · ${t.q_group ? `${fmt(t.q_group)} limited-time · ` : ''}${fmt(t.gold)} gold · ${g && g.id === x.id ? 'Showing each player ▾' : 'Click for each player'}</span></button>`; }).join('')}</div>${g ? table(g) : ''}`;
 }
 // When each hero clicks their free spin: a row each on one clock, midnight to midnight Eastern, with everyone's total by the hour on top.
 const ET_HM = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
