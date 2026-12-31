@@ -40,7 +40,8 @@ function snd(type) {
     const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)());
     const seq = { hit: [[180, .05, 'square', .05]], crit: [[330, .06, 'square', .07], [500, .08, 'square', .05]], ab: [[440, .08, 'triangle', .12], [660, .1, 'triangle', .1]],
       warn: [[220, .12, 'sawtooth', .07], [180, .16, 'sawtooth', .07]], hurt: [[110, .12, 'square', .08]], win: [[523, .12, 'triangle', .15], [659, .12, 'triangle', .15], [784, .2, 'triangle', .15], [1047, .3, 'triangle', .14]],
-      lose: [[300, .2, 'triangle', .12], [220, .25, 'triangle', .12], [150, .4, 'triangle', .12]], kick: [[700, .06, 'square', .08], [900, .08, 'square', .06]], coin: [[988, .06, 'triangle', .1], [1319, .12, 'triangle', .1]] }[type] || [];
+      lose: [[300, .2, 'triangle', .12], [220, .25, 'triangle', .12], [150, .4, 'triangle', .12]], kick: [[700, .06, 'square', .08], [900, .08, 'square', .06]], coin: [[988, .06, 'triangle', .1], [1319, .12, 'triangle', .1]],
+      hop: [[300, .05, 'triangle', .07], [420, .05, 'triangle', .06]], crash: [[160, .06, 'square', .09], [90, .16, 'sawtooth', .09]], clang: [[1250, .04, 'square', .06], [860, .07, 'triangle', .08]], bat: [[520, .04, 'square', .09], [780, .07, 'square', .07]], freeze: [[1500, .06, 'triangle', .07], [1100, .08, 'triangle', .07], [700, .16, 'triangle', .07]], bad: [[200, .12, 'square', .08], [150, .2, 'square', .08]], roar: [[120, .18, 'sawtooth', .12], [90, .26, 'sawtooth', .12], [60, .4, 'sawtooth', .1]] }[type] || [];
     let t = A.currentTime;
     for (const [f, d, w, v] of seq) { const o = A.createOscillator(), g = A.createGain(); o.type = w; o.frequency.value = f;
       g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d + .05); o.connect(g).connect(A.destination); o.start(t); o.stop(t + d + .06); t += d * .8; }

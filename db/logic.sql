@@ -265,6 +265,14 @@ create or replace function quest.tokens(p quest.players) returns jsonb language 
          lateral (select count(*)::int as used from quest.exp_runs r where r.player_id = p.id and r.started_at >= z.t0) u
    where not quest.boss(p)
 $f$;
+-- Which acts of the Expedition a hero can enter. Act II opens with their first Vorrak win, Act III with their first Ny'thraal win.
+-- Act III is still a preview: only the owner can enter it. To open it to everyone, make act3_live() return true.
+create or replace function quest.act3_live() returns boolean language sql immutable as $f$ select false $f$;
+create or replace function quest.act_open(p quest.players, act int) returns boolean language sql stable as $f$
+  select act <= 1 or p.role = 'admin'
+      or (act = 2 and exists (select 1 from quest.xp_log where player_id = p.id and reason like 'Expedition: defeated Vorrak%'))
+      or (act = 3 and quest.act3_live() and exists (select 1 from quest.xp_log where player_id = p.id and reason like 'Expedition: defeated Ny%'))
+$f$;
 -- A hero's daily streak. Every board day they turn something in counts: winning the bonus adds one, falling short ends it.
 -- Days they turn in nothing (weekends, days off) count neither way, and a day still being decided (today, or one with
 -- turn-ins still waiting for approval) can't end it. now = the streak going now, start = its first day, best = the longest ever.
@@ -639,7 +647,8 @@ select jsonb_build_object(
                   and f.reason = 'Shop: free daily spin' and f.created_at > now() - interval '8 hours'),
   'gear', coalesce((select jsonb_agg(to_jsonb(g) order by g.created_at desc) from quest.gear g where g.player_id = me.id), '[]'::jsonb),
   'exp', (select jsonb_build_object('vorrak', count(*) filter (where x.reason like 'Expedition: defeated Vorrak%'),
-                                    'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'), 'tokens', quest.tokens(me))
+                                    'nythraal', count(*) filter (where x.reason like 'Expedition: defeated Ny%'),
+                                    'hrimvoss', count(*) filter (where x.reason like 'Expedition: defeated Hrimvoss%'), 'act3', quest.act3_live(), 'all', me.role = 'admin', 'tokens', quest.tokens(me))
           from quest.xp_log x where x.player_id = me.id and x.reason like 'Expedition:%'),
   'raid', quest.raid_window() || quest.raid_today(me.id) || jsonb_build_object('back', quest.raid_back(me.id),
      'kills', (select count(*) from quest.raid_loot l where l.player_id = me.id)),
@@ -786,9 +795,10 @@ begin
       perform 1 from quest.players where id = me.id for update;
       select e.id into v_run from quest.exp_runs e where e.player_id = me.id and e.result = 'playing' and e.started_at > now() - interval '3 seconds' order by e.id desc limit 1;   -- a double click is one run
       if v_run is null then
+        if quest.toint(b->>'map', 1, 3, 1) = 3 and not quest.act_open(me, 3) then raise exception '[403] The Dead Air Peaks are still hidden in the clouds'; end if;   -- before a token is spent
         if (quest.tokens(me)->>'have')::int < 1 then return jsonb_build_object('ok', false, 'tokens', quest.tokens(me)); end if;
         update quest.exp_runs set result = 'quit' where player_id = me.id and result = 'playing';
-        insert into quest.exp_runs(player_id, map) values (me.id, quest.toint(b->>'map', 1, 2, 1)) returning id into v_run;
+        insert into quest.exp_runs(player_id, map) values (me.id, quest.toint(b->>'map', 1, 3, 1)) returning id into v_run;
       end if;
       return jsonb_build_object('ok', true, 'id', v_run, 'tokens', quest.tokens(me));
     end if;
@@ -799,7 +809,7 @@ begin
   end if;
 
   -- ---------- Expedition: bank the run's gold, only when the boss is beaten ----------
-  -- The game runs in the browser, so the server caps each payout (200 gold on Map 1, 400 on Map 2) and pays each run once. No run, no pay: a run is what a token buys.
+  -- The game runs in the browser, so the server caps each payout (200 gold in Act I, 400 in Act II, 600 in Act III) and pays each run once. No run, no pay: a run is what a token buys.
   -- Every win is logged (even at 0 gold): the first Vorrak win unlocks Map 2.
   if p_method = 'POST' and p_path = '/me/expedition' then
     if not quest.can(me, 'expedition') then raise exception '[403] The Expedition is not open to you'; end if;
@@ -808,8 +818,14 @@ begin
     update quest.exp_runs set secs = secs + case when result = 'playing' then least(75, greatest(0, extract(epoch from now() - last_at)))::int else 0 end, last_at = now(), stop = 5, result = 'won', banked = true
      where id = (select max(id) from quest.exp_runs where player_id = me.id) and result in ('playing', 'won') and not banked;   -- the game may have reported the win a moment earlier
     if not found then raise exception '[403] This win has no expedition behind it, so it can''t be paid'; end if;
-    if coalesce(b->>'map', '1') = '2' then
-      if not exists (select 1 from quest.xp_log where player_id = me.id and reason like 'Expedition: defeated Vorrak%') then
+    if coalesce(b->>'map', '1') = '3' then
+      if not quest.act_open(me, 3) then raise exception '[403] Defeat Ny''thraal once to unlock The Dead Air Peaks'; end if;
+      if not exists (select 1 from quest.exp_runs where id = (select max(id) from quest.exp_runs where player_id = me.id) and map = 3) then raise exception '[403] This expedition was in another act'; end if;
+      v_gold := quest.toint(b->>'gold', 0, 600, 0);
+      insert into quest.xp_log(player_id, amount, gold, reason) values (me.id, 0, v_gold, 'Expedition: defeated Hrimvoss, the Voice on Hold');
+      if quest.act3_live() then insert into quest.events(kind, player_id, text) values ('expedition', me.id, me.name || ' defeated Hrimvoss in The Dead Air Peaks and banked ' || v_gold || ' gold!'); end if;   -- no news from the preview
+    elsif coalesce(b->>'map', '1') = '2' then
+      if not quest.act_open(me, 2) then
         raise exception '[403] Defeat Vorrak once to unlock The Sunken Archive';
       end if;
       v_gold := quest.toint(b->>'gold', 0, 400, 0);
@@ -1645,7 +1661,7 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
   er as (select e.player_id, e.started_at as at, e.map, e.secs, e.stop, false as old, case when e.result = 'playing' and e.last_at < now() - interval '3 minutes' then 'quit' else e.result end as res
            from quest.exp_runs e cross join r where e.started_at >= r.t0 and e.started_at < r.t1
          union all
-         select x.player_id, x.created_at, case when x.reason like 'Expedition: defeated Ny%' then 2 else 1 end, null, 5, true, 'won'
+         select x.player_id, x.created_at, case when x.reason like 'Expedition: defeated Ny%' then 2 when x.reason like 'Expedition: defeated Hrimvoss%' then 3 else 1 end, null, 5, true, 'won'
            from quest.xp_log x cross join r where x.reason like 'Expedition: defeated %' and x.created_at >= r.t0 and x.created_at < r.t1
             and not exists (select 1 from quest.exp_runs e where e.player_id = x.player_id and x.created_at between e.started_at and e.last_at + interval '10 minutes')),
   ex as (select p.id, p.name, p.role, p.guild_id, p.active, coalesce(s.runs, '[]'::jsonb) as runs

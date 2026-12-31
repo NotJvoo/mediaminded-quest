@@ -2727,12 +2727,12 @@ const spinsView = () => clockView(NUM.data?.spins || [], { one: 'spin', many: 's
   foot: '<p class="spnone">Times are Eastern. A free spin comes back 8 hours after the last one, so nobody can click more than 3 times a day.</p>' });
 // Every Expedition run on the same clock, at the time it started. A filled dot beat the boss, a ring didn't.
 const mins = s => s < 60 ? 'under a minute' : `${fmt(Math.round(s / 60))} min`;
-const runEnd = r => r.res === 'won' ? `Beat ${r.map === 2 ? 'Ny’thraal' : 'Vorrak'}` : r.res === 'playing' ? 'Playing now' : `${r.res === 'lost' ? 'Defeated' : 'Left'}${r.stop ? ` at stop ${r.stop} of 5` : ' before the first stop'}`;
+const runEnd = r => r.res === 'won' ? `Beat ${['Vorrak', 'Ny’thraal', 'Hrimvoss'][r.map - 1] || 'Vorrak'}` : r.res === 'playing' ? 'Playing now' : `${r.res === 'lost' ? 'Defeated' : 'Left'}${r.stop ? ` at stop ${r.stop} of 5` : ' before the first stop'}`;
 const runsView = () => clockView((NUM.data?.runs || []).map(p => ({ ...p, at: p.runs.map(r => r.at) })), { one: 'run', many: 'runs', none: 'expeditions', nobody: 'Nobody went on an expedition',
   key: '<p class="spkey"><span><i class="spdot"></i>Beat the boss</span><span><i class="spdot o"></i>Didn’t beat the boss</span></p>',
   dot: (p, i) => [`: ${runEnd(p.runs[i])}`, p.runs[i].res === 'won' ? '' : ' o'],
   right: (p, one, many) => { const w = p.runs.filter(r => r.res === 'won').length, t = p.runs.reduce((a, r) => a + (r.secs || 0), 0); return `<b>${many(p.at.length)}</b> ${w} win${w === 1 ? '' : 's'}${t ? ` · ${mins(t)} played` : ''}${one ? `<br>${[...p.at].reverse().map(etTime).join(', ')}` : ''}`; },
-  list: p => p.runs.map(r => `<p><b>${etDay(r.at)}</b> ${r.old ? 'finished ' : ''}${etTime(r.at)} · Act ${r.map === 2 ? 'II' : 'I'} · ${runEnd(r)}${r.secs ? ` · ${mins(r.secs)}` : ''}</p>`).join(''),
+  list: p => p.runs.map(r => `<p><b>${etDay(r.at)}</b> ${r.old ? 'finished ' : ''}${etTime(r.at)} · Act ${'I'.repeat(r.map)} · ${runEnd(r)}${r.secs ? ` · ${mins(r.secs)}` : ''}</p>`).join(''),
   foot: '<p class="spnone">Times are Eastern. Every run counts from December 28, 2026. Before that only boss wins were saved, so older losses and unfinished runs aren’t here, and an older win shows when it finished.</p>' });
 // Every King's order sent out: how it ended and who handled it. The board forgets at 7 am; this doesn't.
 const KEND = { set: ['New appointment set', 'ok'], cant: ['Couldn’t be rescheduled', 'no'], missed: ['Nobody handled it', 'wt'], up: ['On the board now', ''], down: ['Taken down', ''] };

@@ -107,15 +107,16 @@ function parchment() {
   y.globalAlpha = .8; y.fillStyle = '#0d0603'; for (let i = 0; i < 5; i++) y.fillRect(0, i * 205, 2048, 5);
   const wt = new THREE.CanvasTexture(w); wt.colorSpace = THREE.SRGBColorSpace; put(new THREE.PlaneGeometry(70, 50).rotateX(-Math.PI / 2), P({ map: wt, roughness: .4, clearcoat: .5, clearcoatRoughness: .25 }), 0, -.12, 0);
 }
+const SNOWY = jobs.some(j => j === 'world3' || j === 'act3');   // Act III's own snow lies only where its clouds are gone
 function ground() {
   const x0 = -17, x1 = 16, z0 = -15, z1 = 13, nx = q('grid', 620), nz = Math.round(nx * (z1 - z0) / (x1 - x0)), N = (nx + 1) * (nz + 1), hs = new Float32Array(N), kind = new Array(N), col = new Float32Array(N * 3), pos = new Float32Array(N * 3), idx = [], c = new THREE.Color();
-  const K = Object.fromEntries(Object.entries({ mud: '#5b4a2a', grass: '#66802c', grass2: '#8a9a3a', deep: '#33401c', rock: '#2a2320', ash: '#4d403a', sand: '#e3c98f', wet: '#a98a58', turf: '#7fa04a', floor: '#1d6f70', snow: '#f7fbff', stone: '#5d6478', pine: '#5f7a50', dusk: '#4a4260', dusk2: '#2b2540' }).map(([k, v]) => [k, C(v)]));
+  const K = Object.fromEntries(Object.entries({ mud: '#5b4a2a', grass: '#66802c', grass2: '#8a9a3a', deep: '#33401c', rock: '#2a2320', ash: '#4d403a', sand: '#e3c98f', wet: '#a98a58', turf: '#7fa04a', floor: '#1d6f70', snow: '#f7fbff', stone: '#5d6478', pine: '#5f7a50', drift: '#dce8f6', dusk: '#4a4260', dusk2: '#2b2540' }).map(([k, v]) => [k, C(v)]));
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = mix(x0, x1, i / nx), z = mix(z0, z1, j / nz), [h, t] = terrain(x, z), o = j * (nx + 1) + i, n = fbm(x * 2.3 + 5, z * 2.3), n3 = vn(x * 9, z * 9); hs[o] = h; kind[o] = t; pos.set([x, h, z], o * 3);
     if (t === 'a') c.copy(K.mud).lerp(K.grass, ss(.16, .34, h)).lerp(K.grass2, ss(.5, .68, n) * .8).lerp(K.deep, ss(.15, .0, h));
     else if (t === 'v') c.copy(K.grass).lerp(K.ash, ss(.35, .9, h)).lerp(K.rock, ss(.8, 1.8, h));
     else if (t === 'b') c.copy(K.floor).lerp(K.wet, ss(-.1, .2, h)).lerp(K.sand, ss(.2, .32, h)).lerp(K.turf, ss(.42, .52, h + (n - .5) * .3));
-    else if (t === 'c') c.copy(K.pine).lerp(K.stone, ss(.8, 1.6, h)).lerp(K.snow, ss(2.5, 3.3, h + (n - .5) * 2.4));
+    else if (t === 'c') c.copy(K.pine).lerp(K.drift, SNOWY ? ss(.2, .42, h + (n - .5) * .55) : 0).lerp(K.stone, ss(.8, 1.6, h)).lerp(K.snow, ss(2.5, 3.3, h + (n - .5) * 2.4));
     else c.copy(K.dusk).lerp(K.dusk2, ss(.6, 1.6, h));
     c.multiplyScalar(.82 + n3 * .3); col.set([c.r, c.g, c.b], o * 3);
   }
@@ -226,6 +227,23 @@ function beyond() {
     for (let k = 0; k < Math.floor(h * 1.6); k++) for (const a of [.8, 1.57, 2.4]) if (rnd() < .7) put(box(.08, .2, .06), M.violet, Math.cos(a) * r * .9, .7 + k * .42, Math.sin(a) * r * .9, 0, -a + 1.57, 0);
   });
 }
+// ---------- Act III: The Dead Air Peaks, once its clouds are gone ----------
+function peaks() {
+  seed = 91; const [px, pz, ph, pr] = PEAKS[0], ice = mat('#8fd0f4', .12, { clearcoat: 1 }), iceD = mat('#3f86c8', .14, { clearcoat: 1 }), hide = mat('#3f6fb4', .35, { clearcoat: .6 }), belly = mat('#cfe6f4', .4), eye = glow('#3fe0ff', 14), booth = mat('#b51a22', .3, { clearcoat: .7 }), snow = mat('#f4f9ff', .9), lit = glow('#ff9a2e', 2.2), wing = mat('#7fb0e0', .4, { side: 2 });
+  // Hrimvoss, coiled around the tallest peak
+  const pts = [], turns = 1.62; for (let i = 0; i <= 46; i++) { const t = i / 46, a = -2.3 + t * turns * 6.283, y = mix(1.15, 5.0, t), r = pr * Math.max(.05, 1 - Math.pow(Math.max(0, (y - .3) / ph), .8)) * .92 + .34; pts.push(V(px + Math.cos(a) * r, y, pz + Math.sin(a) * r)); }
+  const e = pts[pts.length - 1], tip = V(px + 1.15, 5.9, pz + 1.55); pts.push(e.clone().lerp(tip, .55).add(V(0, .25, .15)), tip); const wide = t => t < .5 ? mix(.05, .36, t * 2) : mix(.36, .24, (t - .5) * 2), g = taper(pts, 1, 1, 260, 14); { const c = new THREE.CatmullRomCurve3(pts), p = g.attributes.position, k = 15; for (let i = 0; i <= 260; i++) { const o = c.getPointAt(i / 260), w = wide(i / 260); for (let j = 0; j < k; j++) { const d = i * k + j; p.setXYZ(d, o.x + (p.getX(d) - o.x) * w, o.y + (p.getY(d) - o.y) * w, o.z + (p.getZ(d) - o.z) * w); } } put(g, hide); for (let i = 16; i < 252; i += 5) { const o = c.getPointAt(i / 260), w = wide(i / 260), out = V(o.x - px, 0, o.z - pz).normalize().multiplyScalar(.55).add(V(0, 1, 0)).normalize(), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), out)); put(new THREE.ConeGeometry(w * .3, w * 1.25, 5), i % 10 ? ice : iceD, o.x + out.x * w * 1.35, o.y + out.y * w * 1.35, o.z + out.z * w * 1.35, q.x, q.y, q.z); } }
+  local(tip.x, tip.y, tip.z, [0, .95, .3], 1.4, () => { put(smooth(lump(.34, 4, .06)), hide, 0, 0, 0, 0, 0, 0, [1.1, .8, .9]); put(taper([V(0, .04, 0), V(-.45, 0, 0), V(-.88, -.05, 0)], .27, .15, 20, 12), hide); put(taper([V(0, -.14, 0), V(-.4, -.28, 0), V(-.78, -.34, 0)], .17, .08, 16, 10), belly); for (const s of [-1, 1]) { put(ball(.075, 2), eye, -.26, .15, s * .22); put(taper([V(.15, .15, s * .16), V(.5, .45, s * .34), V(.75, .95, s * .3)], .12, .02, 18, 8), ice); put(taper([V(.2, .02, s * .24), V(.55, .1, s * .5), V(.8, .3, s * .56)], .08, .015, 14, 7), ice); for (let i = 0; i < 4; i++) put(new THREE.ConeGeometry(.03, .14, 5), snow, -.4 - i * .13, -.13, s * (.16 - i * .015), Math.PI); } });
+  for (const s of [-1, 1]) local(px + s * .55, 4.15, pz + .75, [-.25, s > 0 ? -.35 : Math.PI + .35, 0], 1.25, () => { const w = V(.7, 1.05, 0), tips = [V(.35, 2.0, 0), V(1.5, 1.8, .1), V(2.1, .95, .15), V(1.75, .05, .1)]; put(taper([V(0, 0, 0), V(.3, .6, 0), w], .1, .06, 14, 8), hide); for (const t of tips) put(taper([w, w.clone().lerp(t, .5).add(V(.05, .06, 0)), t], .045, .012, 12, 6), hide); const v = []; for (let q = 0; q < 3; q++) for (let i = 0; i < 8; i++) { const f = u => tips[q].clone().lerp(tips[q + 1], u).lerp(w, Math.sin(u * 3.14) * .26); const a = f(i / 8), b = f((i + 1) / 8); v.push(w, a, b); } for (let i = 0; i < 8; i++) v.push(V(0, 0, 0).lerp(w, i / 8), tips[3], V(0, 0, 0).lerp(w, (i + 1) / 8)); const m = new THREE.BufferGeometry().setFromPoints(v); m.computeVertexNormals(); put(m, wing); });
+  // telephone poles marching down to the shore, their wires iced over
+  const poles = [[-12.3, -5.6], [-10.5, -5.0], [-8.6, -4.75], [-6.7, -4.7], [-4.9, -4.95], [-3.1, -5.6]].map(([x, z], i) => { const y = yAt(x, z) - .05, lean = [.05, -.06, .03, -.1, .07, -.03][i]; local(x, y, z, [0, .12, lean], 1, () => { put(cyl(.045, .065, 1.75, 8), M.bark2); for (const [h, w] of [[1.58, .85], [1.34, .62]]) { put(box(w, .06, .07), M.bark2, 0, h, 0); put(box(w, .03, .09), snow, 0, h + .06, 0); for (const k of [-1, 1]) put(cyl(.025, .03, .09, 7), iceD, k * w * .44, h + .06, 0); } put(new THREE.ConeGeometry(.085, .1, 8), snow, 0, 1.8, 0); }); return [-1, 1].map(k => V(x + k * .37, y + 1.68, z)); });
+  for (let i = 0; i < 5; i++) for (const k of [0, 1]) { if (i === 3 && k) continue; const a = poles[i][k], b = poles[i + 1][k]; put(taper([a, a.clone().lerp(b, .5).add(V(0, -.3, 0)), b], .014, .014, 20, 5), M.dark2); for (let j = 1; j < 9; j++) { const t = j / 9, p = a.clone().lerp(b, t); put(new THREE.ConeGeometry(.016, rnd(.08, .22), 4), ice, p.x, p.y - 1.2 * t * (1 - t) - .08, p.z, Math.PI); } }
+  // red phone boxes, a hamlet of frozen huts and a skating pond
+  for (const [x, z, a] of [[-9.6, -4.15, .3], [-5.7, -3.95, -.25], [-12.9, -6.6, .5], [-2.6, -6.5, -.4], [-7.6, -3.75, .05]]) { taken.push([x, z, .7]); local(x, yAt(x, z) - .03, z, a, .78, () => { put(box(.5, 1.12, .5), booth); for (const [dx, dz] of [[0, .253], [.253, 0], [-.253, 0]]) for (let i = 0; i < 4; i++) put(box(dx ? .01 : .3, .13, dz ? .01 : .3), lit, dx, .16 + i * .21, dz); put(box(.56, .1, .56), booth, 0, 1.08, 0); put(smooth(lump(.34, 3, .08)), snow, 0, 1.2, 0, 0, 0, 0, [1, .45, 1]); }); }
+  scatter('c', 26, .7, (h, f, x, z) => f > .06 && h > .25 && h < 1.5 && z > -7.2, (x, z, h) => { const s = rnd(.7, 1.15); put(cyl(.05, .07, .25, 6), M.bark, x, h - .05, z, 0, 0, 0, s); for (let i = 0; i < 3; i++) { put(new THREE.ConeGeometry(.34 - i * .08, .46, 9), M.pine, x, h + (.36 + i * .26) * s, z, 0, 0, 0, s); put(new THREE.ConeGeometry(.26 - i * .06, .22, 9), snow, x, h + (.5 + i * .26) * s, z, 0, 0, 0, s); } });
+  scatter('c', 22, .5, (h, f, x, z) => f > .03 && h > .15 && h < 2.2 && z > -8, (x, z, h) => { for (let i = 0; i < 4; i++) put(new THREE.ConeGeometry(rnd(.07, .13), rnd(.45, 1.05), 6), i % 2 ? ice : iceD, x + rnd(-.2, .2), h + .2, z + rnd(-.2, .2), rnd(-.35, .35), rnd(3), rnd(-.4, .4)); });
+  scatter('c', 40, .3, (h, f) => f > .02 && h > .1 && h < 1.4, (x, z, h) => put(smooth(lump(rnd(.18, .42), 3, .15)), snow, x, h, z, 0, 0, 0, [1.4, .45, 1.1]));
+}
 function puffs(list) { for (const [x, y, z, s, w = 1] of list) for (let i = 0, n = 9; i < n; i++) { const a = i / n * 6.28, k = i ? rnd(.45, 1) : 0; put(smooth(lump(s * rnd(.5, .78) * (i ? 1 : 1.35), 4, .16, 1.5)), M.cloud, x + Math.cos(a) * k * s * 1.25 * w, y + (i ? rnd(-.1, .25) : .3) * s, z + Math.sin(a) * k * s * .8, 0, 0, 0, [1.1, .68, 1]); } }
 function bank(k, y, n, R, s0, s1, sd) { seed = sd; const [cx, cz, rx, rz] = LAND[k], l = []; for (let i = 0; i < n; i++) { const a = i * 2.39996, r = Math.sqrt((i + .5) / n) * R; l.push([cx + Math.cos(a) * r * rx, y + rnd(-.25, .35), cz + Math.sin(a) * r * rz, rnd(s0, s1)]); } puffs(l); }
 function extras() {
@@ -252,7 +270,7 @@ const camera = () => { const c = new THREE.PerspectiveCamera(FOV, AR, 10, 200); 
 const spot = (x, y, z) => { const p = V(x, y, z).project(camera()); return [(p.x + 1) / 2, (1 - p.y) / 2]; };
 // close-up windows, as fractions of the world picture: [x, y, w, h], 10:7
 const win = (k, w, dy = 0) => { const [cx, cz] = LAND[k], [u, v] = spot(cx, .6, cz), h = w * AR / (600 / 420); return [u - w / 2, v - h / 2 + dy, w, h]; };
-const WIN = { act1: win('a', .43, -.045), act2: win('b', .45, -.035) };
+const WIN = { act1: win('a', .43, -.045), act2: win('b', .45, -.035), act3: win('c', .42, q('dy3', -.0)) };
 async function shot(name, scene, w, h, n, off) {
   const cam = camera(); if (off) { const F = 100000; cam.setViewOffset(F, F / AR, off[0] * F, off[1] * F / AR, off[2] * F, off[3] * F / AR); cam.updateProjectionMatrix(); }
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; document.body.replaceChildren(cv);
@@ -266,12 +284,12 @@ async function shot(name, scene, w, h, n, off) {
 }
 (async () => {
   await log('start ' + (navigator.gpu ? (await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }))?.info?.vendor : 'NO WEBGPU')); const res = q('res', 1000), n = q('n', 40), r3 = a => a.map(v => +v.toFixed(4));
-  await log(JSON.stringify({ act1: r3(WIN.act1), act2: r3(WIN.act2), a: r3(spot(-8.6, .4, 8.2)), b: r3(spot(6.2, .4, 5.6)), c: r3(spot(-7.2, 1.5, -8.2)), d: r3(spot(7.6, 1.5, -9.6)), vol: r3(spot(VOL[0], 3.4, VOL[1])), dome: r3(spot(DOME[0], 3, DOME[1])), comp: r3(spot(COMP[0], .3, COMP[1])) }));
-  if (jobs.some(j => ['world', 'locked', 'act1', 'act2'].includes(j))) {
-    const t0 = performance.now(); parchment(); ground(); bog(); archive(); beyond(); bank('c', 1.2, 26, 1.16, .85, 1.3, 11); bank('d', 1.6, 24, 1.12, .95, 1.45, 23); extras(); const s = build();
+  await log(JSON.stringify({ act1: r3(WIN.act1), act2: r3(WIN.act2), act3: r3(WIN.act3), a: r3(spot(-8.6, .4, 8.2)), b: r3(spot(6.2, .4, 5.6)), c: r3(spot(-7.2, 1.5, -8.2)), d: r3(spot(7.6, 1.5, -9.6)), vol: r3(spot(VOL[0], 3.4, VOL[1])), dome: r3(spot(DOME[0], 3, DOME[1])), comp: r3(spot(COMP[0], .3, COMP[1])) }));
+  if (jobs.some(j => ['world', 'locked', 'act1', 'act2', 'world3', 'act3'].includes(j))) {
+    const t0 = performance.now(); parchment(); ground(); bog(); archive(); beyond(); if (!SNOWY) bank('c', 1.2, 26, 1.16, .85, 1.3, 11); bank('d', 1.6, 24, 1.12, .95, 1.45, 23); extras(); if (SNOWY) peaks(); const s = build();
     await log('modelled ' + ((performance.now() - t0) / 1000).toFixed(1) + 's, triangles ' + Math.round(s.children.reduce((a, m) => a + m.geometry.attributes.position.count / 3, 0)));
-    const size = [res, Math.round(res / AR), n]; if (jobs.includes('world')) await shot('world', s, ...size);
-    for (const k of ['act1', 'act2']) if (jobs.includes(k)) await shot(k, s, q('cres', res), Math.round(q('cres', res) * .7), n, WIN[k]);
+    const size = [res, Math.round(res / AR), n]; for (const k of ['world', 'world3']) if (jobs.includes(k)) await shot(k, s, ...size);
+    for (const k of ['act1', 'act2', 'act3']) if (jobs.includes(k)) await shot(k, s, q('cres', res), Math.round(q('cres', res) * .7), n, WIN[k]);
     if (jobs.includes('locked')) { bank('b', 1.15, 34, 1.06, .85, 1.3, 31); s.add(...build().children); await shot('locked', s, ...size); }   // Act II still under clouds
   }
   if (jobs.includes('puff')) { seed = 77; puffs([[0, 0, 0, 1.5, 1.5], [1.9, -.1, .2, 1.05, 1.3], [-2, -.1, .1, .95, 1.3]]); await shot('puff', build(), res, Math.round(res / AR), n, [.36, .36, .28, .28]); }

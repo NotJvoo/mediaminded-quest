@@ -147,6 +147,7 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 </div>
 <script src="skills.js"></script>
 <script src="shared.js"></script>
+<script src="act3.js"></script>
 <script>
 {
 const API = 'https://br-delicate-truth-be1xby56-api.compute.c-9.us-east-2.aws.neon.tech';
@@ -181,7 +182,6 @@ const MON = {
   boss2: { n: 'Ny’thraal, the Endless Meeting', hp: 2300, atk: 12, iv: 1.6, c: '#5fd35a', art: 'cthulu', sc: 3.5, boss: 1, gold: 100, auto: 'attack2',
     casts: [{ name: 'Agenda Beam', every: 6, dur: 2.4, kind: 'slam', dmg: 100, anim: 'attack' }, { name: 'Reply-All Lash', every: 6, dur: 2, kind: 'slam', pct: .14, anim: 'attack2', unstop: 1 }] },
 };
-Object.values(MON).forEach(t => { if (t.casts) t.cast = t.casts[0]; });
 // The acts. Act II opens once the hero has beaten Vorrak (the server counts boss wins).
 const MAPS = {
   1: { name: 'The Backlog Bog', boss: 'boss', first: ['mushroom', 'eye'], trash: ['mushroom', 'eye', 'goblin', 'skeleton'], elites: ['frost', 'warden', 'mino'], adds: ['mushroom', 'eye', 'goblin'], gold: 1, mimic: 0, foes: 'a pack of bog creatures',
@@ -189,16 +189,25 @@ const MAPS = {
   2: { name: 'The Sunken Archive', boss: 'boss2', first: ['rat', 'bat'], trash: ['rat', 'bat', 'slime'], elites: ['worm', 'wizard'], adds: ['rat', 'bat'], gold: 1.5, mimic: .4, foes: 'the archive\u2019s lurkers',
     act: 'II', win: 'nythraal', story: 'The guild\u2019s great library sank under its own email threads. Monsters hit harder and some chests bite, but you find 50% more gold.' },
 };
+// Act III lives in act3.js: its creatures, its mechanics and how it sizes every fight to the hero.
+let HX = 190;   // where the hero stands; only Act III moves it
+const A3 = ACT3({ MON, ART, IMG, HF: 326, W: 800, H: 380, AB, CD, MULT, UTIL, rnd, pick, shuffle, snd, float: (...a) => float(...a), burst: (...a) => burst(...a), ring: (...a) => ring(...a), hitHero: (...a) => hitHero(...a), hitFoe: (...a) => hitFoe(...a), heroAnim: (...a) => heroAnim(...a), startCast: (...a) => startCast(...a), tone,
+  get R() { return R; }, get B() { return B; }, get HX() { return HX; }, set HX(v) { HX = v; }, get BOT() { return BOT; } });
+let BOT = null;   // how well the test bot plays Act III, 0 to 1
+MAPS[3] = A3.MAP;
+Object.values(MON).forEach(t => { if (t.casts) t.cast = t.casts[0]; });
+// the two notes of a phone key
+function tone(f) { if (SND.muted || !f) return; try { const A = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()), t = A.currentTime; f.forEach(h => { const o = A.createOscillator(), g = A.createGain(); o.frequency.value = h; g.gain.setValueAtTime(.09, t); g.gain.setValueAtTime(.09, t + .13); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(A.destination); o.start(t); o.stop(t + .22); }); } catch (e) {} }
 const MP = () => MAPS[R.mapN || 1];
 // Places on the world picture, as fractions of it (printed by art/atlas/scene.js). win = the close-up's window.
 const ATLAS = {
   1: { win: [.0236, .4414, .43, .4816], land: [.03, .46, .41, .52], hero: [.2307, .83], plq: 'bottom:0' },
   2: { win: [.458, .3359, .45, .504], land: [.46, .35, .46, .56], hero: [.6886, .745], plq: 'bottom:2%' },
-  3: { act: 'III', win: [.08, .0, .42, .42], land: [.08, .04, .4, .37], plq: 'bottom:8%', story: 'Snowy peaks, and a wind that carries half a conversation. No one in the guild has made it through the clouds yet.' },
+  3: { win: [.0995, .0247, .42, .4704], land: [.1, .03, .41, .41], hero: [.447, .352], plq: 'bottom:4%' },
   4: { act: 'IV', win: [.5, .0, .44, .42], land: [.5, .02, .43, .31], plq: 'bottom:6%', story: 'Black towers where the lights never go off. Who is still working up there? The clouds aren\u2019t saying.' },
 };
 const LOCK = '<svg class="lk" viewBox="0 0 20 24" aria-hidden="true"><path d="M4 10V7a6 6 0 0 1 12 0v3h1.5A1.5 1.5 0 0 1 19 11.500v10A1.500 1.500 0 0 1 17.500 23h-15A1.500 1.500 0 0 1 1 21.500v-10A1.500 1.500 0 0 1 2.500 10Zm3 0h6V7a3 3 0 0 0-6 0Zm3 4a1.800 1.800 0 0 0-1 3.300V20h2v-2.700A1.800 1.800 0 0 0 10 14Z"/></svg>';
-const ROUTE = ['M369 830C470 800 560 770 700 790S980 795 1102 745', 'M1102 745C900 650 760 540 660 460S540 400 480 370'];
+const ROUTE = ['M369 830C470 800 560 770 700 790S980 795 1102 745', 'M1102 745C900 650 770 560 715 480S690 400 715 352'];
 // An animated sprite, its body scaled to h px tall.
 function sprTag(k, h, cls = '') {
   const A = ART[k], n = A.anims.idle, b = A.bb, z = h / (b[3] - b[1]), f = v => Math.round(v * 100) / 100, file = k.startsWith('h_') ? 'hero_' + k.slice(2) : k;
@@ -339,7 +348,7 @@ function applyGear(R, gear) {
 let starting = false;   // waiting for the server to take the token
 async function newRun(mapN) {
   if (starting) return; if (broke()) { showSetup(); return; }
-  xEnd('quit');
+  xEnd('quit'); if (mapN === 3 || (!mapN && R && R.mapN === 3)) A3.load();
   const b = heroBase(setup.cls, setup.L);
   R = { mapN: mapN || (R && R.mapN) || setup.map || 1, cls: setup.cls, L: setup.L, name: setup.name, abil: TIERS.filter(t => t <= setup.L).map(t => setup.picks[t]).filter(Boolean),
     max: b.max, hp: b.max, atk: b.atk, iv: b.iv, ranged: b.ranged, gold: 0, won: 0, row: -1, at: null, log: [],
@@ -468,26 +477,29 @@ function startBattle(n) {
     foes = Array.from({ length: cnt }, (_, i) => mk(pick(d === 1 ? MP().first : MP().trash), slots[i])); }
   B = { node: n, foes, t: 0, over: null, overT: 0, hero: { atkT: .5, stun: 0, shield: 0, shieldT: 0, buffT: 0, buffAmt: 0, lunge: 0, momo: 0, opened: false, wind: false, kicked: false, flash: 0, anim: 'idle', animT: 0, animFps: 10, deadT: 0, evadeT: 0, hideT: 0, ambush: 0, ambT: 0, trackT: 0, trackE: null, transT: 0, transHp: 0, soulT: 0, guardT: 0, redeemT: 0, spiritT: 0, hexT: 0, hexAmt: 0 },
     cds: Object.fromEntries(R.abil.map(k => [k, 0])), summons: [], fx: [], vfx: [], floats: [], projs: [], pend: [], shake: 0, slamHits: 0, lashHits: 0, warned: false, gold: 0, dread: false, dreadT: 0 };
+  const three = R.mapN === 3, one = three && n.type === 'boss'; HX = 190; if (three) { A3.begin(); B.one = one; }
   const C = CLASSES[R.cls];
   view.innerHTML = `${hud(true)}<div class="stage"><canvas id="cv" width="${W}" height="${H}" aria-label="Battle"></canvas>
-      <div class="ctrls"><button type="button" data-speed>${speed}x speed</button><button type="button" data-pause>${paused ? 'Resume' : 'Pause'}</button><button type="button" data-mute>${SND.muted ? 'Sound off' : 'Sound on'}</button></div></div>
+      <div class="ctrls">${one ? '' : `<button type="button" data-speed>${speed}x speed</button>`}<button type="button" data-pause>${paused ? 'Resume' : 'Pause'}</button><button type="button" data-mute>${SND.muted ? 'Sound off' : 'Sound on'}</button></div></div>
     <div class="bar" id="abar">${R.abil.map((k, i) => { const a = AB[k]; return `<button class="ab" type="button" data-ab="${k}" title="${esc(SKILLS.effect(k))}" style="--c:${C.c}"><span class="key">${i + 1}</span><span class="ai">${icon(a[3])}</span><b>${esc(a[2])}</b><small>${abTxt(a)}</small><span class="cd hidden"></span></button>`; }).join('')}</div>
-    ${!R.tipShown ? `<p class="tip"><b>How to fight:</b> your hero attacks on its own. Tap your abilities (or press 1, 2, 3) when they're ready. When an enemy starts a <b style="color:#ff8a70">wind-up</b>, a stun interrupts it and a shield blocks it. Buttons flash red when they'd help.</p>` : ''}`;
+    ${three ? (!R.tipShown || one ? A3.TIP : '') : !R.tipShown ? `<p class="tip"><b>How to fight:</b> your hero attacks on its own. Tap your abilities (or press 1, 2, 3) when they're ready. When an enemy starts a <b style="color:#ff8a70">wind-up</b>, a stun interrupts it and a shield blocks it. Buttons flash red when they'd help.</p>` : ''}`;
   R.tipShown = true;
   if (n.mimic) view.querySelector('.stage').insertAdjacentHTML('afterend', '<p class="tip"><b>It was a trap!</b> The chest was a Phishing Mimic. Beat it for a big pile of gold.</p>');
   cv = document.getElementById('cv'); const dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = W * dpr; cv.height = H * dpr; cx = cv.getContext('2d'); cx.scale(dpr, dpr);
   view.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => useAbility(b.dataset.ab));
+  if (three) { const at = e => { const q = cv.getBoundingClientRect(); return [(e.clientX - q.left) / q.width * W, (e.clientY - q.top) / q.height * H]; }; cv.style.touchAction = 'none'; cv.style.cursor = 'pointer';
+    cv.onpointerdown = e => { if (B && !paused) { e.preventDefault(); A3.tap(...at(e)); } }; cv.onpointermove = e => { if (B && !paused) A3.wipe(...at(e)); }; cv.onpointerleave = () => { if (B && B.a3) B.a3.ptr = null; }; }
   cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(loop);
 }
 function spawn(key, x, fy, d, hpOver) {
-  const t = MON[key], sc = (v, k) => t.boss ? v : v * (1 + k * (d - 1)), A = ART[t.art], hh = (A.bb[3] - A.bb[1]) * t.sc / 2, hp = hpOver || Math.round(sc(t.hp, .15));
-  return { key, t, n: t.n, max: hp, hp, atk: sc(t.atk, .08), iv: t.iv, atkT: rnd(.6, 1.2) * t.iv, x, fy, hh, y: fy - hh - (t.fly ? 34 : 0),
+  const t = MON[key], sc = (v, k) => t.boss ? v : v * (1 + k * (d - 1)), A = ART[t.art], hh = (A.bb[3] - A.bb[1]) * t.sc / 2, S3 = t.a3 ? A3.size(t, d) : null, hp = S3 ? S3.hp : hpOver || Math.round(sc(t.hp, .15));
+  return { key, t, n: t.n, max: hp, hp, atk: S3 ? S3.atk : sc(t.atk, .08), iv: t.iv, atkT: rnd(.6, 1.2) * t.iv, x, fy, hh, y: fy - hh - (t.fly ? 34 : 0),
     anim: t.intro || 'idle', animT: 0, introT: t.intro ? ART[t.art].anims[t.intro] / FPS[t.intro] : 0, stun: 0, cast: null, castT: t.cast ? t.cast.every * rnd(.55, .75) : 0, ci: 0, dots: [], dead: false, deadT: 0, flash: 0, lunge: 0, phase: 0 };
 }
 const alive = () => B.foes.filter(e => !e.dead);
 const front = () => alive().sort((a, b) => a.x - b.x)[0];
 const priority = () => alive().find(e => e.cast) || alive().find(e => e.t.boss || e.t.elite) || front();
-const HX = 190, HF = 326, HY = 262;
+const HF = 326, HY = 262;
 function float(x, y, text, color, size = 20) { B.floats.push({ x: x + rnd(-10, 10), y, text, color, size, life: 1.1 }); }
 function burst(x, y, color, n = 14, spd = 160) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(spd * .4, spd); B.fx.push({ k: 'p', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: rnd(.4, .8), c: color, s: rnd(2, 5) }); } }
 function ring(x, y, color, max = 120, life = .5) { B.fx.push({ k: 'r', x, y, r: 10, max, life, l0: life, c: color }); }
@@ -500,6 +512,7 @@ function hitFoe(e, base, opts = {}) {
   if (h.ambush && !opts.sum) { d *= h.ambush; h.ambush = 0; float(e.x, e.y - 90, 'AMBUSH!', '#c08cff', 20); }
   if (!B.hero.opened && opts.auto) { B.hero.opened = true; if (R.m.open) { d *= 3; float(e.x, e.y - 70, 'GAMBIT!', '#ffd21f', 16); } }
   if (Math.random() < R.m.crit) { d *= 2; crit = true; }
+  if (e.t.a3) { d = A3.armor(e, d); if (d <= 0) return; }
   d = Math.max(1, Math.round(d)); e.hp -= d; e.flash = .12; if (e.anim === 'idle' && !e.cast) { e.anim = 'hit'; e.animT = 0; }
   float(e.x, e.y - e.hh * .7, (crit ? d + '!' : d), crit ? '#ffd21f' : '#fff', crit ? 26 : 19); snd(crit ? 'crit' : 'hit');
   if (R.m.leech) heal(d * R.m.leech);
@@ -534,7 +547,7 @@ function hitHero(amount, src, slam) {
     if (h.shield <= 0) h.shieldT = 0; }
   if (d > 0) { d = Math.round(d); R.hp -= d; h.flash = .15; if (h.anim === 'idle') heroAnim('hit', .35); float(HX, HY - 70, '-' + d, '#ff6b52', slam ? 30 : 19); snd('hurt'); if (slam) { B.slamHits++; B.shake = .35; }
     if (R.hp <= 0) cheatDeath(); }
-  if (src && !slam && R.m.thorns && !src.dead) { const t = Math.max(1, Math.round(amount * R.m.thorns)); src.hp -= t; float(src.x, src.y - 40, t, '#c9e07a', 15); if (src.hp <= 0) killFoe(src); }
+  if (src && !slam && R.m.thorns && !src.dead) { let t = Math.max(1, Math.round(amount * R.m.thorns)); if (src.t.a3) t = Math.round(A3.armor(src, t)); src.hp -= t; float(src.x, src.y - 40, t, '#c9e07a', 15); if (src.hp <= 0) killFoe(src); }
   if (R.m.wind && !h.wind && R.hp > 0 && R.hp < R.max * .3) { h.wind = true; heal(R.max * .35); float(HX, HY - 110, 'SECOND WIND!', '#7fd65a', 20); burst(HX, HY, '#7fd65a', 20); }
 }
 function cheatDeath() {
@@ -548,7 +561,7 @@ function interrupt(e, label) { if (!e.cast) return false;
   const every = e.cast.every; e.cast = null; e.anim = 'hit'; e.animT = 0; e.castT = every * .85; float(e.x, e.y - e.hh - 26, label || 'INTERRUPTED!', '#ffd21f', 22); snd('kick'); return true; }
 function stun(e, dur) { if (e.dead) return; interrupt(e); if (e.cast && e.cast.unstop) return; e.stun = Math.max(e.stun, dur); }
 function useAbility(k) {
-  if (!B || B.over || paused || B.cds[k] > 0) return;
+  if (!B || B.over || paused || B.cds[k] > 0 || (B.a3 && B.a3.ice)) return;
   const a = AB[k], tier = a[1], m = MULT[tier] * R.m.pow, kind = a[5], C = CLASSES[R.cls], h = B.hero;
   B.cds[k] = CD[tier] * R.m.cdr; snd('ab'); if (R.m.momo) h.momo++;
   heroAnim(kind === 'shield' ? 'def' : kind === 'heal' ? 'heal' : 'sp', kind === 'shield' ? .8 : 1.1);
@@ -599,14 +612,16 @@ function useUtil(u, k, tgt, fx, hx) {
   if (u.m === 'tap') { const cost = Math.min(R.hp - 1, Math.round(R.max * .1)); R.hp -= cost; float(HX, HY - 70, '-' + cost, '#c08cff', 18); hx();
     for (const o of R.abil) if (o !== k) B.cds[o] = Math.max(0, B.cds[o] - 4); }
 }
-function startCast(e) {
-  const c = e.t.casts ? e.t.casts[e.ci++ % e.t.casts.length] : e.t.cast; e.cast = { ...c, el: 0 };
+function startCast(e, own) {
+  const c = own || (e.t.casts ? e.t.casts[e.ci++ % e.t.casts.length] : e.t.cast); e.cast = { ...c, el: 0 }; if (c.aim) A3.aim(e, c);
   if (R.m.kick && !B.hero.kicked && !c.unstop) { B.hero.kicked = true; interrupt(e, 'KICKED!'); return; }
-  snd('warn'); float(e.x, e.y - e.hh - 30, '⚠ ' + c.name + (c.unstop ? ' (unstoppable)' : ''), c.unstop ? '#d9a8ff' : '#ff8a70', 18);
+  snd('warn'); float(e.x, e.y - e.hh - 30, '⚠ ' + c.name + (c.unstop && !c.hint ? ' (unstoppable)' : ''), c.kind === 'a3' ? '#9fe6ff' : c.unstop ? '#d9a8ff' : '#ff8a70', 18);
 }
 function resolveCast(e) {
   const c = e.cast, an = c.anim || 'attack'; e.cast = null; e.castT = c.every; e.anim = an; e.animT = Math.floor(ART[e.t.art].anims[an] * .5) / FPS[an];
-  const dmg = c.pct ? R.max * c.pct : c.dmg * (e.t.boss ? 1 : 1 + .08 * B.node.row);
+  if (c.kind === 'a3') return A3.resolve(e, c);
+  if (c.spots && !A3.caught(e, c)) return;
+  const dmg = c.pct ? R.max * c.pct * (R.pw ? R.pw.grit : 1) : c.dmg * (e.t.boss ? 1 : 1 + .08 * B.node.row);
   if (c.kind === 'slam' && c.proj) B.projs.push({ x: e.x - 40, y: e.y - 10, tx: HX, ty: HY, t: 0, dur: .35, spr: FIREBALL, on: () => { ring(HX, HY + 20, '#ff7a2a', 150, .5); burst(HX, HY, '#ffb14a', 18); hitHero(dmg, e, true); } });
   else if (c.kind === 'slam') { ring(HX, HY + 20, c.unstop ? '#c08cff' : '#ff5a3c', 160, .5); const before = R.hp; hitHero(dmg, e, true); if (c.unstop && R.hp < before) B.lashHits++; }
   if (c.kind === 'hex') { const h = B.hero;
@@ -624,11 +639,12 @@ function step(dt) {
   if (h.ambT <= 0) h.ambush = 0;
   if (h.spiritT > 0 && !B.over) { h.spiritT -= dt; heal(R.max * .12 * dt); }
   if (h.transT > 0 && !B.over) { h.transT -= dt; if (h.transT <= 0 && R.hp < h.transHp) { const x = Math.round(h.transHp - R.hp); R.hp = h.transHp; float(HX, HY - 100, 'TRANSCENDENCE +' + x, '#7fe0c8', 18); playFx('mystic-teleport', 160, 1, HX, HF, HY); } }
+  if (B.a3) A3.step(dt);
   h.lunge = Math.max(0, h.lunge - dt); h.flash = Math.max(0, h.flash - dt); h.animT += dt; if (B.over === 'lose') h.deadT += dt;
   // Run due events after swapping the list, so an event that schedules another one (a melee swing, then its impact) isn't lost.
   B.pend.forEach(p => p.t -= dt); const due = B.pend.filter(p => p.t <= 0); B.pend = B.pend.filter(p => p.t > 0); due.forEach(p => p.f());
   if (!B.over) {
-    h.atkT -= dt * R.m.spd * (h.buffT > 0 ? 1.35 : 1);
+    if (!(B.a3 && B.a3.ice)) h.atkT -= dt * R.m.spd * (h.buffT > 0 ? 1.35 : 1);
     if (h.atkT <= 0) { h.atkT += R.iv; const t = h.trackT > 0 && h.trackE && !h.trackE.dead ? h.trackE : front();
       if (t) { const second = R.m.split && alive().filter(e => e !== t)[0];
         const land = () => { hitFoe(t, R.atk, { auto: 1 }); if (second) hitFoe(second, R.atk * R.m.split); };
@@ -640,7 +656,7 @@ function step(dt) {
       e.flash = Math.max(0, e.flash - dt); e.lunge = Math.max(0, e.lunge - dt);
       e.animT += dt;
       if (e.dead) { e.deadT += dt; continue; }
-      e.dots = e.dots.filter(o => { const d = Math.min(dt, o.t) * o.dps; o.t -= dt; o.acc += d; e.hp -= d; if (o.acc >= 8 || o.t <= 0) { float(e.x, e.y - 40, Math.round(o.acc), '#b77cff', 15); o.acc = 0; } if (e.hp <= 0 && !e.dead) killFoe(e); return o.t > 0; });
+      e.dots = e.dots.filter(o => { let d = Math.min(dt, o.t) * o.dps; if (e.t.a3) d = A3.armor(e, d); o.t -= dt; o.acc += d; e.hp -= d; if (o.acc >= 8 || o.t <= 0) { float(e.x, e.y - 40, Math.round(o.acc), '#b77cff', 15); o.acc = 0; } if (e.hp <= 0 && !e.dead) killFoe(e); return o.t > 0; });
       if (e.dead) continue;
       if (e.introT > 0) { e.introT -= dt; if (e.introT <= 0) { e.anim = 'idle'; float(e.x, e.y - e.hh - 20, 'GOTCHA!', '#ffb36b', 22); snd('warn'); } continue; }
       if (e.key === 'boss2') bossTwo(e);
@@ -652,8 +668,9 @@ function step(dt) {
       if (e.polyT > 0) { e.polyT -= dt; continue; }
       if (e.fearT > 0) { e.fearT -= dt; continue; }
       if (e.stun > 0) { e.stun -= dt; continue; }
+      if (e.hold && !e.t.boss) continue;   // the yeti behind his gate
       if (e.cast) { e.cast.el += dt; if (e.cast.el >= e.cast.dur) resolveCast(e); continue; }
-      if (e.t.cast) { e.castT -= dt; if (e.castT <= 0) { startCast(e); continue; } }
+      if (e.t.cast && e.key !== 'boss3') { e.castT -= dt; if (e.castT <= 0) { startCast(e); continue; } }
       e.atkT -= dt; if (e.atkT <= 0) { e.atkT += e.iv; e.lunge = .2; e.anim = e.t.auto || 'attack'; e.animT = 0; const src = e; B.pend.push({ t: .1, f: () => { if (!src.dead && !B.over) hitHero(src.atk, src); } }); }
     }
     if (!alive().length) { B.over = 'win'; B.overT = 0; snd(B.node.type === 'boss' ? 'win' : 'coin'); }
@@ -695,7 +712,7 @@ let barT = 0;
 function loop(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now;
   if (!B) return;
-  if (!paused) step(dt * speed);
+  if (!paused) step(dt * (B.one ? 1 : speed));   // the last boss of the Peaks is always played at normal speed
   if (!B) return;
   draw(); barT += dt; if (barT > .1) { barT = 0; syncBar(); }
   if (B && B.over !== 'done') raf = requestAnimationFrame(loop);
@@ -705,7 +722,7 @@ function loop(now) {
 function draw() {
   const c = cx, t = B.t; c.save();
   if (B.shake) c.translate(rnd(-6, 6) * B.shake * 3, rnd(-6, 6) * B.shake * 3);
-  if (R.mapN === 2) drawArchive(c, t); else {
+  if (B.a3) A3.back(c, t); else if (R.mapN === 2) drawArchive(c, t); else {
   // backdrop: bog at dusk
   const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1d1830'); g.addColorStop(.55, '#3b2a2a'); g.addColorStop(1, '#2a2414'); c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40);
   c.fillStyle = '#2c3a1e'; c.beginPath(); c.moveTo(0, 170); for (let x = 0; x <= W; x += 40) c.lineTo(x, 160 + Math.sin(x * .03) * 14); c.lineTo(W, H); c.lineTo(0, H); c.fill();
@@ -728,14 +745,16 @@ function draw() {
     if (f.k === 'p') { c.fillStyle = f.c; if (f.plus) { c.fillRect(f.x - f.s, f.y - 1, f.s * 2, 2.5); c.fillRect(f.x - 1, f.y - f.s, 2.5, f.s * 2); } else c.fillRect(f.x, f.y, f.s, f.s); }
     else { c.strokeStyle = f.c; c.lineWidth = 6 * (f.life / f.l0); c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.28); c.stroke(); } });
   c.globalAlpha = 1;
+  if (B.a3) A3.front(c, t);
   B.floats.forEach(f => { c.globalAlpha = Math.min(1, f.life * 2); c.font = `800 ${f.size}px Cinzel`; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#000'; c.strokeText(f.text, f.x, f.y); c.fillStyle = f.color; c.fillText(f.text, f.x, f.y); });
   c.globalAlpha = 1;
   // boss cast bar
   const boss = B.foes.find(e => e.t.boss && !e.dead);
-  if (boss) { c.fillStyle = '#000a'; c.fillRect(200, 10, 400, 22); c.fillStyle = '#7a1a10'; c.fillRect(202, 12, 396 * boss.hp / boss.max, 18);
-    c.fillStyle = '#fff'; c.font = '800 13px Cinzel'; c.textAlign = 'center'; c.fillText(boss.n + (boss.phase === 2 ? (boss.key === 'boss2' ? '  ·  OVERTIME' : '  ·  ENRAGED') : ''), 400, 26);
-    if (boss.cast) { const k = boss.cast.el / boss.cast.dur, un = boss.cast.unstop; c.fillStyle = '#000b'; c.fillRect(220, 38, 360, 20); c.fillStyle = un ? (k > .75 ? '#b04aff' : '#8a5ad0') : k > .75 ? '#ff3b1f' : '#ff8a3c'; c.fillRect(222, 40, 356 * k, 16);
-      c.fillStyle = '#fff'; c.font = '800 12px Cinzel'; c.fillText('⚠ ' + boss.cast.name + (un ? ' — UNSTOPPABLE: shield, evade or blind it' : ' — stun to interrupt, shield to block'), 400, 53); } }
+  if (boss && boss.ward === 1) { const bx = 610; c.fillStyle = '#000a'; c.fillRect(bx - 170, 10, 340, 20); c.fillStyle = '#4a6a9a'; c.fillRect(bx - 168, 12, 336 * boss.hp / boss.max, 16); c.fillStyle = '#fff'; c.font = '800 12px Cinzel'; c.textAlign = 'center'; c.fillText('DO NOT DISTURB', bx, 25); }
+  else if (boss) { c.fillStyle = '#000a'; c.fillRect(200, 10, 400, 22); c.fillStyle = '#7a1a10'; c.fillRect(202, 12, 396 * boss.hp / boss.max, 18);
+    c.fillStyle = '#fff'; c.font = '800 13px Cinzel'; c.textAlign = 'center'; c.fillText(boss.n + (boss.phase === 2 ? boss.t.rank || (boss.key === 'boss2' ? '  ·  OVERTIME' : '  ·  ENRAGED') : ''), 400, 26);
+    if (boss.cast) { const k = boss.cast.el / boss.cast.dur, un = boss.cast.unstop, own = !!boss.cast.hint; c.fillStyle = '#000b'; c.fillRect(220, 38, 360, 20); c.fillStyle = boss.cast.kind === 'a3' ? '#2f8fd0' : un ? (k > .75 ? '#b04aff' : '#8a5ad0') : k > .75 ? '#ff3b1f' : '#ff8a3c'; c.fillRect(222, 40, 356 * k, 16);
+      c.fillStyle = '#fff'; c.font = '800 12px Cinzel'; c.fillText('⚠ ' + boss.cast.name + (own ? ': ' + boss.cast.hint : un ? ' — UNSTOPPABLE: shield, evade or blind it' : ' — stun to interrupt, shield to block'), 400, 53); } }
   if (B.hero.hexT > 0) { c.font = '800 12px Cinzel'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText('HEXED ' + Math.ceil(B.hero.hexT) + 's', HX, HF + 22); c.fillStyle = '#ff7a5a'; c.fillText('HEXED ' + Math.ceil(B.hero.hexT) + 's', HX, HF + 22); }
   if (B.dread && !B.over) { c.font = '800 12px Cinzel'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#000'; c.strokeText('DREAD', HX, HF + 38); c.fillStyle = '#b77cff'; c.fillText('DREAD', HX, HF + 38); }
   if (B.over === 'win' || B.over === 'lose') { c.fillStyle = '#000' + (B.over === 'lose' ? '8' : '5'); c.fillRect(0, 0, W, H); c.font = '800 46px Cinzel'; c.textAlign = 'center'; c.lineWidth = 6; c.strokeStyle = '#000';
@@ -772,10 +791,12 @@ function drawHero(c, t) {
 }
 function bar(c, x, y, w, hgt, k, col) { c.fillStyle = '#000c'; c.fillRect(x - 1, y - 1, w + 2, hgt + 2); c.fillStyle = col; c.fillRect(x, y, w * Math.max(0, Math.min(1, k)), hgt); }
 function artFrame(e) {
-  const n = ART[e.t.art].anims;
+  const n = ART[e.t.art].anims, spin = a => [a, Math.floor(B.t * FPS.idle) % n[a]];
   if (e.dead) return n.death ? ['death', Math.min(n.death - 1, Math.floor(e.deadT * FPS.death))] : ['idle', 0];
   if (e.introT > 0 && n[e.anim]) return [e.anim, Math.min(n[e.anim] - 1, Math.floor(e.animT * (FPS[e.anim] || 10)))];
   if (e.cast) { const an = e.cast.anim || 'attack'; return [an, Math.floor(Math.min(.999, e.cast.el / e.cast.dur) * Math.floor(n[an] * .5))]; }   // wind-up: first half of the attack, slowed down
+  if (e.hold && n[e.hold]) return spin(e.hold);
+  if (e.stun > 0 && n.stun) return spin('stun');
   if (e.stun > 0) return n.hit ? ['hit', 0] : ['idle', 0];
   if (e.anim === 'attack' || e.anim === 'attack2' || e.anim === 'hit') { const f = Math.floor(e.animT * FPS[e.anim]); if (f < (n[e.anim] || 0)) return [e.anim, f]; e.anim = 'idle'; }
   return ['idle', Math.floor(B.t * FPS.idle + e.x) % n.idle];
@@ -798,7 +819,7 @@ function drawFoe(c, e, t) {
   if (e.fearT > 0 && !e.dead) c.translate(Math.sin(t * 60) * 3, 0);
   if (im && im.complete && im.naturalWidth) {
     c.imageSmoothingEnabled = false; c.translate(Math.round(x), Math.round(e.fy + fly)); if (A.fr) c.scale(-1, 1);
-    if (e.cast) { c.shadowColor = e.cast.unstop ? '#b04aff' : '#ff4a2a'; c.shadowBlur = 26; } else if (e.phase === 2) { c.shadowColor = '#ff2a10'; c.shadowBlur = 14; }
+    if (e.cast) { c.shadowColor = e.cast.kind === 'a3' ? '#6fe0ff' : e.cast.unstop ? '#b04aff' : '#ff4a2a'; c.shadowBlur = 26; } else if (e.phase === 2) { c.shadowColor = '#ff2a10'; c.shadowBlur = 14; }
     if (e.flash > 0) c.filter = 'brightness(2.3)';
     c.drawImage(im, f * A.fw, 0, A.fw, A.fh, Math.round(-(l + r) / 2 * sc), Math.round(-b * sc), A.fw * sc, A.fh * sc);
   }
@@ -809,7 +830,7 @@ function drawFoe(c, e, t) {
   if (!e.dead && !e.t.boss) { const by = top - 12;
     bar(c, e.x - 36, by, 72, 7, e.hp / e.max, '#d0442c');
     if (e.t.elite) { c.fillStyle = '#ffd21f'; c.font = '800 11px Cinzel'; c.textAlign = 'center'; c.fillText(e.n.toUpperCase(), e.x, by - 6); }
-    if (e.cast) { const k = e.cast.el / e.cast.dur; bar(c, e.x - 46, by - 30, 92, 9, k, '#ff8a3c'); c.fillStyle = '#ffb3a0'; c.font = '800 11px Cinzel'; c.textAlign = 'center'; c.fillText('⚠ ' + e.cast.name, e.x, by - 34); } }
+    if (e.cast) { const k = e.cast.el / e.cast.dur; bar(c, e.x - 46, by - 30, 92, 9, k, '#ff8a3c'); c.fillStyle = '#ffb3a0'; c.font = '800 11px Cinzel'; c.textAlign = 'center'; c.fillText('⚠ ' + e.cast.name + (e.cast.hint ? ': ' + e.cast.hint : ''), Math.min(e.x, 660), by - 34); } }
 }
 
 // ---------- the run log ----------
@@ -842,7 +863,7 @@ setInterval(lookAtGate, 30000); addEventListener('focus', lookAtGate); document.
 // ---------- end of run ----------
 function endRun(won, killer) {
   xEnd(won ? 'won' : 'lost');
-  cancelAnimationFrame(raf); R.slamHits = B ? B.slamHits : 0; R.lashHits = B ? B.lashHits : 0; R.killer = B ? B.node.type : 'event'; const bf = B && B.foes.find(e => e.t.boss); R.bossLeft = bf ? Math.max(1, Math.round(bf.hp / bf.max * 100)) : null; B = null;
+  cancelAnimationFrame(raf); R.slamHits = B ? B.slamHits : 0; R.lashHits = B ? B.lashHits : 0; R.hurt = B && B.a3 ? B.a3.hurt : null; R.killer = B ? B.node.type : 'event'; const bf = B && B.foes.find(e => e.t.boss); R.bossLeft = bf ? Math.max(1, Math.round(bf.hp / bf.max * 100)) : null; B = null;
   const C = CLASSES[R.cls], hasAnswer = R.abil.some(k => ['stun', 'stunall', 'shield'].includes(AB[k][5]));
   const tips = [];
   if (!won) {
@@ -853,8 +874,9 @@ function endRun(won, killer) {
     if (killer === MON.boss.n) {
       tips.push(`<b>Vorrak’s Burnout Cleave</b> hit you ${R.slamHits || 'several'} time${R.slamHits === 1 ? '' : 's'}. ${hasAnswer ? 'Save your stun or shield for the wind-up (the buttons flash red).' : 'You don’t have a stun or shield yet. Try a level 5 ability that stuns or shields.'}`);
     }
-    tips.push(`At level ${Math.min(R.L + 4, 10)} your ${C.n} would have <b>+${heroBase(R.cls, Math.min(R.L + 4, 10)).max - heroBase(R.cls, R.L).max} HP</b> and hit harder. In the full game, that comes from doing quests.`);
-    tips.push('Gear from the Shop and boss loot will add even more power.');
+    if (R.hurt) tips.push(...A3.tips(R.hurt));
+    if (R.L < 10) tips.push(`At level ${Math.min(R.L + 4, 10)} your ${C.n} would have <b>+${heroBase(R.cls, Math.min(R.L + 4, 10)).max - heroBase(R.cls, R.L).max} HP</b> and hit harder. In the full game, that comes from doing quests.`);
+    tips.push(R.mapN === 3 ? 'The Peaks grow with your hero, so up here it’s how you play that counts.' : 'Gear from the Shop and boss loot will add even more power.');
   }
   view.innerHTML = `<div class="ev panel end ${won ? '' : 'lose'}" style="text-align:center"><h2>${won ? esc(bossShort()) + ' falls!' : 'Defeated'}</h2>
     <p class="result">${won ? esc(MP().name) + ' is cleared. The guild cheers your name.' : R.bossLeft ? `${esc(bossShort())} was down to <b>${R.bossLeft}%</b> health.` : `You fell to ${esc(killer)} at stop ${R.row + 1} of 5.`}</p>
@@ -874,8 +896,8 @@ async function bankGold() {
     const r = await fetch(API + '/me/expedition', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ME.token }, body: JSON.stringify({ won: true, gold: R.gold, map: R.mapN }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return say(esc(d.error || 'Couldn’t save your gold. Check your connection.'), '#ff8a70');
-    const first = R.mapN === 1 && !(ME.exp && ME.exp.vorrak); ME.exp = ME.exp || {}; ME.exp[R.mapN === 2 ? 'nythraal' : 'vorrak'] = (ME.exp[R.mapN === 2 ? 'nythraal' : 'vorrak'] || 0) + 1;
-    say(`<b>+${d.gold} gold</b> added to your hero!${first ? '<br><b style="color:#9fe6ff">Act II unlocked: The Sunken Archive!</b> Go back to the atlas and watch the clouds part.' : ''}`, '#f3cf6e');
+    ME.exp = ME.exp || {}; const k = MP().win, next = R.mapN + 1, was = isOpen(next); ME.exp[k] = (ME.exp[k] || 0) + 1; const first = !was && isOpen(next);
+    say(`<b>+${d.gold} gold</b> added to your hero!${first ? '<br><b style="color:#9fe6ff">${actNo(next)} unlocked: ${esc(actName(next))}!</b> Go back to the atlas and watch the clouds part.' : ''}`, '#f3cf6e');
     try { if (window.parent !== window) window.parent.postMessage('mmq-refresh', location.origin); } catch (e) {}
   } catch (e) { say('Couldn’t save your gold. Check your connection.', '#ff8a70'); }
 }
@@ -912,31 +934,32 @@ function showSetup() {
       </div>
     <p style="color:#a08a64;font-size:14px;margin-top:14px">Stuck on a boss? Finish quests to level up, and spin the Shop for gear.</p>`;
 }
-const wins = k => MAPS[k] ? (ME.exp || {})[MAPS[k].win] || 0 : 0, isOpen = k => k === 1 || (k === 2 && wins(1) > 0), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-const actName = k => MAPS[k] ? MAPS[k].name : 'Uncharted', actNo = k => 'Act ' + (MAPS[k] || ATLAS[k]).act, times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
+const wins = k => MAPS[k] ? (ME.exp || {})[MAPS[k].win] || 0 : 0, isOpen = k => k === 1 || (!!MAPS[k] && !!(ME.exp || {}).all) || (k === 2 && wins(1) > 0) || (k === 3 && !!(ME.exp || {}).act3 && wins(2) > 0), shown = k => !!MAPS[k] && (k < 3 || isOpen(3) || !!(ME.exp || {}).act3), WORLD = { 1: 'locked', 2: 'world', 3: 'world3' }, calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+const actName = k => shown(k) ? MAPS[k].name : 'Uncharted', actNo = k => 'Act ' + (MAPS[k] || ATLAS[k]).act, doorway = k => k === 3 ? 'Defeat Ny’thraal' : 'Defeat Vorrak', times = n => n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times';
 function atlas(sel) {
-  const here = isOpen(2) ? 2 : 1, seenKey = 'mmq-atlas:' + ME.name; let seen = 1; try { seen = +localStorage.getItem(seenKey) || 1; } catch (e) {}
-  const reveal = here > seen, next = [1, 2].find(k => isOpen(k) && !wins(k)), pc = v => v * 100 + '%', box = a => `left:${pc(a[0])};top:${pc(a[1])};width:${pc(a[2])};height:${pc(a[3])}`, at = ATLAS[reveal ? 1 : here].hero;
-  const note = k => !MAPS[k] ? 'Hidden by clouds' : !isOpen(k) ? 'Defeat Vorrak to part the clouds' : wins(k) ? `Boss beaten ${times(wins(k))}` : 'Boss not beaten yet';
+  const here = isOpen(3) ? 3 : isOpen(2) ? 2 : 1, seenKey = 'mmq-atlas:' + ME.name; let seen = 1; try { seen = +localStorage.getItem(seenKey) || 1; } catch (e) {}
+  const reveal = here > seen; if (reveal) seen = here - 1;   // the walk always starts one act back
+  const next = [1, 2, 3].find(k => isOpen(k) && !wins(k)), pc = v => v * 100 + '%', box = a => `left:${pc(a[0])};top:${pc(a[1])};width:${pc(a[2])};height:${pc(a[3])}`, at = ATLAS[reveal ? seen : here].hero;
+  const note = k => !shown(k) ? 'Hidden by clouds' : !isOpen(k) ? `${doorway(k)} to part the clouds` : wins(k) ? `Boss beaten ${times(wins(k))}` : 'Boss not beaten yet';
   const land = k => `<button type="button" class="aland${isOpen(k) ? '' : ' shut'}${k === next ? ' next' : ''}" data-act="${k}" style="${box(ATLAS[k].land)}" aria-label="${actNo(k)}: ${esc(actName(k))}. ${note(k)}"><span class="plq" style="${ATLAS[k].plq}"><small>${actNo(k).toUpperCase()}</small><b>${isOpen(k) ? '' : LOCK}${esc(actName(k))}</b><i>${note(k)}</i></span></button>`;
   const line = (i, on) => `<path d="${ROUTE[i]}" stroke="#2a1206" stroke-opacity="${on ? .5 : .25}" stroke-width="9"/><path d="${ROUTE[i]}" stroke="${on ? '#ffe9b0' : '#4a2a14'}" stroke-opacity="${on ? 1 : .6}" stroke-width="${on ? 5 : 4}" stroke-dasharray="${on ? '16 13' : '2 13'}"/>`;
   view.innerHTML = `<h1 class="h1">World Atlas</h1><p class="sub">Choose an act, pick your path through five stops and beat the boss to bank the gold you find. A run takes about 3 to 5 minutes.</p>
     <p class="tip" id="xerr" role="alert" style="margin:0 0 16px;color:#ff9a7c" hidden>Couldn’t reach the server, so your expedition didn’t start. Check your connection and try again.</p>
     ${barred() ? `<div class="panel gate" id="gate">${barred()}</div>` : tok() ? `<div class="panel toks">${TOK}<p><b>${nToks(tok().have)}.</b> Every expedition costs 1, win or lose. ${nextTok()}</p></div>` : ''}
-    <div class="aview" id="av"><div class="aworld" id="aw"><img class="full" alt="" src="art/atlas/${isOpen(2) ? 'world' : 'locked'}.webp">${reveal ? '<img class="full veil" alt="" src="art/atlas/locked.webp">' : ''}
-      <svg class="aroute" viewBox="0 0 1600 1000" aria-hidden="true">${line(0, here > 1)}${wins(2) ? line(1, false) : ''}</svg>
-      ${[1, 2].map(k => isOpen(k) ? `<img class="patch" data-p="${k}" alt="" style="${box(ATLAS[k].win)}">` : '').join('')}
+    <div class="aview" id="av"><div class="aworld" id="aw"><img class="full" alt="" src="art/atlas/${WORLD[here]}.webp">${reveal ? `<img class="full veil" alt="" src="art/atlas/${WORLD[seen]}.webp">` : ''}
+      <svg class="aroute" viewBox="0 0 1600 1000" aria-hidden="true">${line(0, here > 1)}${here > 2 ? line(1, true) : wins(2) ? line(1, false) : ''}</svg>
+      ${[1, 2, 3].map(k => isOpen(k) ? `<img class="patch" data-p="${k}" alt="" style="${box(ATLAS[k].win)}">` : '').join('')}
       ${[3, 4, 2, 1].map(land).join('')}
       <div class="ahero" id="ah" style="left:${pc(at[0])};top:${pc(at[1])}"><div>${sprTag('h_' + setup.cls, 58, ART['h_' + setup.cls].fr ? '' : 'flip')}</div></div>
       ${calm() ? '' : '<img class="apuff" alt="" src="art/atlas/puff.webp" style="left:0;top:30%"><img class="apuff" alt="" src="art/atlas/puff.webp" style="left:0;top:78%;width:10%;animation-duration:64s;animation-delay:-30s">'}</div><div class="avig"></div></div>
     <div id="dosm"></div>
     <div class="acts" role="group" aria-label="Acts">${[1, 2, 3, 4].map(k => `<button type="button" data-act="${k}" class="${isOpen(k) ? '' : 'shut'}" aria-pressed="false"><b>${actNo(k).toUpperCase()}</b><span>${isOpen(k) ? '' : LOCK}${esc(actName(k))}</span></button>`).join('')}</div>
     <div id="kit"></div>`;
-  if (reveal) part(seenKey, here); if (sel) goAct(sel);
+  if (reveal) part(seenKey, here, seen); if (sel) goAct(sel);
 }
-// The first time Act II is open, its clouds roll away and the hero walks there.
-async function part(key, here) {
-  const aw = document.getElementById('aw'), veil = aw.querySelector('.veil'), ah = document.getElementById('ah'), end = ATLAS[here].hero, path = aw.querySelector('.aroute path'); let t0 = 0;
+// The first time an act is open, its clouds roll away and the hero walks there.
+async function part(key, here, seen) {
+  const aw = document.getElementById('aw'), veil = aw.querySelector('.veil'), ah = document.getElementById('ah'), end = ATLAS[here].hero, path = aw.querySelectorAll('.aroute path')[(seen - 1) * 2]; let t0 = 0;
   await Promise.all([...aw.querySelectorAll('.full')].map(i => i.decode().catch(() => {}))); if (!aw.isConnected) return; try { localStorage.setItem(key, here); } catch (e) {}
   const done = () => { veil.remove(); ah.style.left = end[0] * 100 + '%'; ah.style.top = end[1] * 100 + '%'; }; if (calm()) return done();
   setTimeout(() => veil.classList.add('gone'), 500); const L = path.getTotalLength();
@@ -949,9 +972,9 @@ function goAct(k) {
   const set = (x, y, s) => { aw.style.setProperty('--tx', x * 100 + '%'); aw.style.setProperty('--ty', y * 100 + '%'); aw.style.setProperty('--s', s); }; av.classList.toggle('zoom', !!k);
   if (!k) { set(0, 0, 1); if (was) view.querySelector(`.aland[data-act="${was}"]`)?.focus({ preventScroll: true }); return; }
   const w = ATLAS[k].win, cx = w[0] + w[2] / 2, cy = w[1] + w[3] / 2, left = cx > .45 && k !== 3, s = small ? 2.05 : 1.62, clamp = v => Math.min(0, Math.max(1 - s, v)); set(clamp((small ? .5 : left ? .68 : .32) - s * cx), clamp(.5 - s * cy), s);
-  const m = MAPS[k], o = isOpen(k), B1 = m && MON[m.boss], foe = f => { const t = MON[f], b = ART[t.art].bb; return `<figure>${sprTag(t.art, Math.min(t.elite ? 40 : 30, 62 * (b[3] - b[1]) / (b[2] - b[0])), (o ? '' : 'dk ') + (ART[t.art].fr ? 'flip' : ''))}<figcaption>${o ? esc(t.n) : '???'}</figcaption></figure>`; };
-  const bb = m && ART[B1.art].bb, page = `<section class="dos ${left ? 'l' : 'r'}" aria-labelledby="dosh"><span class="k">${actNo(k).toUpperCase()}</span><h2 id="dosh" tabindex="-1">${esc(actName(k))}</h2><p>${m ? m.story : ATLAS[k].story}</p>
-    ${m ? `<div class="dboss">${sprTag(B1.art, Math.min(78, 104 * (bb[3] - bb[1]) / (bb[2] - bb[0])), (o ? '' : 'dk ') + (ART[B1.art].fr ? 'flip' : ''))}<div><b>${o ? esc(B1.n) : 'Who’s down there?'}</b><span>${o ? (wins(k) ? `Beaten ${times(wins(k))}` : 'Not beaten yet') : 'Defeat Vorrak in Act I to part the clouds'}</span></div></div>
+  const m = shown(k) ? MAPS[k] : null, o = isOpen(k), B1 = m && MON[m.boss], foe = f => { const t = MON[f], b = ART[t.art].bb; return `<figure>${sprTag(t.art, Math.min(t.elite ? 40 : 30, 62 * (b[3] - b[1]) / (b[2] - b[0])), (o ? '' : 'dk ') + (ART[t.art].fr ? 'flip' : ''))}<figcaption>${o ? esc(t.n) : '???'}</figcaption></figure>`; };
+  const bb = m && ART[B1.art].bb, page = `<section class="dos ${left ? 'l' : 'r'}" aria-labelledby="dosh"><span class="k">${actNo(k).toUpperCase()}</span><h2 id="dosh" tabindex="-1">${esc(actName(k))}</h2><p>${m ? m.story : ATLAS[k].story || 'Snowy peaks, and a wind that carries half a conversation. No one in the guild has made it through the clouds yet.'}</p>
+    ${m ? `<div class="dboss">${sprTag(B1.art, Math.min(78, 104 * (bb[3] - bb[1]) / (bb[2] - bb[0])), (o ? '' : 'dk ') + (ART[B1.art].fr ? 'flip' : ''))}<div><b>${o ? esc(B1.n) : 'Who’s down there?'}</b><span>${o ? (wins(k) ? `Beaten ${times(wins(k))}` : 'Not beaten yet') : `${doorway(k)} in Act ${k === 3 ? 'II' : 'I'} to part the clouds`}</span></div></div>
     <div class="dfoes">${[...m.trash, ...(m.mimic ? ['mimic'] : []), ...m.elites].map(foe).join('')}</div>` : ''}
     ${o && broke() ? '<button class="btn" type="button" disabled>You need a token to enter</button>' : o ? `<button class="btn" type="button" data-begin="${k}">Enter ${esc(m.name)}${tok() ? ' · 1 token' : ''}</button>` : `<button class="btn" type="button" disabled>${m ? 'Locked' : 'Not open yet'}</button>`}</section>`;
   const back = `<button class="btn dark sm aback ${left ? 'r' : 'l'}" type="button" data-act="0">◂ Whole world</button>`; av.insertAdjacentHTML('beforeend', back); (small ? document.getElementById('dosm') : av).insertAdjacentHTML('beforeend', page); document.getElementById('dosh').focus({ preventScroll: true });
@@ -974,6 +997,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.getElementById('av')?.dataset.k) { goAct(0); return; }
   if (e.target.matches('[data-node]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); enterNode(e.target.dataset.node); return; }
+  if (B && B.a3 && !paused && !e.ctrlKey && !e.metaKey && !e.altKey && A3.key(e)) { e.preventDefault(); return; }
   if (B && !e.target.matches('select') && /^[1-3]$/.test(e.key)) { const k = R.abil[+e.key - 1]; if (k) useAbility(k); }
 });
 // ---------- dev tools (only with ?gallery or ?sim in the URL) ----------
@@ -981,19 +1005,20 @@ if (/[?&]gallery\b/.test(location.search)) setTimeout(() => {
   const cv = document.createElement('canvas'); cv.width = 1500; cv.height = 760; cv.style.cssText = 'display:block;width:1500px;max-width:none;margin:10px 0;background:#2c3a1e';
   view.innerHTML = ''; view.appendChild(cv); const c = cv.getContext('2d');
   Object.keys(LOOK).forEach((k, i) => { const x = 90 + (i % 5) * 270, y = i < 5 ? 190 : 400, A = ART['h_' + k], sc = heroScale(k); c.save(); c.imageSmoothingEnabled = false; c.drawImage(IMG['h_' + k + '_idle'], 0, 0, A.fw, A.fh, x - (A.bb[0] + A.bb[2]) / 2 * sc, y - A.bb[3] * sc, A.fw * sc, A.fh * sc); c.restore(); c.fillStyle = '#fff'; c.font = '12px sans-serif'; c.textAlign = 'center'; c.fillText(k, x, y + 16); });
-  Object.keys(ART).filter(k => !k.startsWith('h_')).forEach((k, i) => { const A = ART[k], im = IMG[k + '_idle'], sc = MON[Object.keys(MON).find(m => MON[m].art === k)].sc, x = 130 + i * 205, y = k === 'eye' ? 640 : 700;
+  Object.keys(ART).filter(k => !k.startsWith('h_') && IMG[k + '_idle'] && Object.values(MON).some(m => m.art === k)).forEach((k, i) => { const A = ART[k], im = IMG[k + '_idle'], sc = MON[Object.keys(MON).find(m => MON[m].art === k)].sc, x = 130 + i * 205, y = k === 'eye' ? 640 : 700;
     c.save(); c.imageSmoothingEnabled = false; c.translate(x, y); if (A.fr) c.scale(-1, 1); c.drawImage(im, 0, 0, A.fw, A.fh, -(A.bb[0] + A.bb[2]) / 2 * sc, -A.bb[3] * sc, A.fw * sc, A.fh * sc); c.restore(); });
 }, 600);
-if (/[?&]boss\b/.test(location.search)) setTimeout(() => { const q = new URLSearchParams(location.search), cls = CLASSES[q.get('cls')] ? q.get('cls') : 'warrior'; const picks = defaultPicks(cls); (q.get('ab') || '').split(',').filter(k => AB[cls + '.' + k]).forEach(k => picks[AB[cls + '.' + k][1]] = cls + '.' + k);
+if (/[?&]boss\b/.test(location.search)) setTimeout(() => { const q = new URLSearchParams(location.search); if (q.has('mute')) SND.muted = true; if (q.has('skill')) BOT = +q.get('skill'); const cls = CLASSES[q.get('cls')] ? q.get('cls') : 'warrior'; const picks = defaultPicks(cls); (q.get('ab') || '').split(',').filter(k => AB[cls + '.' + k]).forEach(k => picks[AB[cls + '.' + k][1]] = cls + '.' + k);
   setup = { name: 'Test', cls, L: +q.get('lv') || 1, picks, gear: GPRE[q.get('gear')] || (q.has('gear') ? [{ stats: { hp: 100, atk: 50 }, special: 'wind' }] : []) }; newRun(+q.get('map') || 1); const fs = (q.get('foes') || '').split(',').filter(k => MON[k]); if (fs.length) { const n = nodeById('boss'); n.type = 'elite'; n.row = 3; n.test = fs; n.mimic = fs.includes('mimic'); } enterNode('boss'); }, 700);
 // gear presets for test runs: what a hero in mostly rare or mostly epic gear adds up to
-const GPRE = { decent: [{ stats: { hp: 28, atk: 10, spd: 5, cdr: 4, crit: 3 } }], good: [{ stats: { hp: 45, atk: 20, spd: 8, cdr: 6, crit: 5, leech: 2 } }] };
+const GPRE = { decent: [{ stats: { hp: 28, atk: 10, spd: 5, cdr: 4, crit: 3 } }], good: [{ stats: { hp: 45, atk: 20, spd: 8, cdr: 6, crit: 5, leech: 2 } }], top: [{ stats: { hp: 82, atk: 20, spd: 26, cdr: 21, crit: 15, leech: 9, gold: 49 } }] };
 if (/[?&]sim\b/.test(location.search)) setTimeout(() => {
   // A bot plays full runs: it fires abilities on cooldown, saves stuns/shields for wind-ups and heals when low.
-  SND.muted = true; const q = new URLSearchParams(location.search), N = +q.get('n') || 40, out = [];
+  SND.muted = true; const q = new URLSearchParams(location.search); if (q.has('skill')) BOT = +q.get('skill'); const N = +q.get('n') || 40, out = [];
   const lazy = q.has('lazy');
+  let bossT = 0; const bossTs = [];
   function playBattle() {
-    cancelAnimationFrame(raf);
+    cancelAnimationFrame(raf); const isBoss = B.node.type === 'boss'; bossT = 0;
     for (let i = 0; i < 20000 && B && B.over !== 'done'; i++) {
       const threat = alive().some(e => e.cast), stoppable = alive().some(e => e.cast && !e.cast.unstop);
       for (const k of R.abil) { if (B.cds[k] > 0 || B.over) continue; const kind = AB[k][5];
@@ -1001,8 +1026,9 @@ if (/[?&]sim\b/.test(location.search)) setTimeout(() => {
         const u = UTIL[AB[k][2]], hp = R.hp / R.max;
         if (u ? (u.bot === 'threat' ? alive().some(e => e.cast && e.cast.dur - e.cast.el < (e.t.boss && u.bt != null ? u.bt : u.t) * .9) : u.bot === 'low' ? hp < .5 : u.bot === 'high' ? hp > .7 : u.bot === 'tap' ? hp > .5 && R.abil.some(o => o !== k && B.cds[o] > 2) : true)
           : kind === 'shield' ? threat : ['stun', 'stunall'].includes(kind) ? stoppable : kind === 'heal' ? R.hp < R.max * .6 : true) useAbility(k); }
-      step(.05);
+      step(.05); if (B && isBoss) bossT = B.t;
     }
+    if (isBoss) bossTs.push(bossT);
   }
   function run(cls, L, picks) {
     setup = { name: 'Sim', cls, L, picks: picks || defaultPicks(cls), gear: GPRE[q.get('gear')] || [] }; newRun(+q.get('map') || 1);
@@ -1018,12 +1044,12 @@ if (/[?&]sim\b/.test(location.search)) setTimeout(() => {
   const classes = (q.get('cls') || Object.keys(CLASSES).join(',')).split(','), levels = (q.get('lv') || '1,3,5,7,10').split(',').map(Number);
   const rows = [];
   const combos = q.has('combos');
-  for (const L of levels) { let w = 0, reach = 0, tot = 0; const per = {}, died = {}, lefts = [];
+  for (const L of levels) { bossTs.length = 0; let w = 0, reach = 0, tot = 0; const per = {}, died = {}, lefts = [];
     for (const cls of classes) {
       const pickSets = combos ? TIERS.filter(t => t <= L).reduce((acc, t) => acc.flatMap(a => Object.keys(AB).filter(k => AB[k][0] === cls && AB[k][1] === t).map(k => ({ ...a, [t]: k }))), [{}]) : [defaultPicks(cls)];
       for (const pk of pickSets) { let cw = 0; const cl = []; for (let i = 0; i < N; i++) { const r = run(cls, L, pk); tot++; if (r.won) { w++; cw++; } else { died[r.killer] = (died[r.killer] || 0) + 1; if (r.left) { lefts.push(r.left); cl.push(r.left); } } if (r.stop >= 5) reach++; }
         per[combos ? cls + '[' + TIERS.filter(t => t <= L).map(t => AB[pk[t]][5]).join('+') + ']' : cls] = Math.round(cw / N * 100) + (q.has('left') ? '(' + Math.round(cl.reduce((a, b) => a + b, 0) / Math.max(1, cl.length)) + '%)' : ''); } }
-    rows.push(`Lv ${L}: win ${Math.round(w / tot * 100)}% · reached boss ${Math.round(reach / tot * 100)}% · boss left avg ${lefts.length ? Math.round(lefts.reduce((a, b) => a + b, 0) / lefts.length) : '-'}% · deaths ${JSON.stringify(died)}
+    rows.push(`Lv ${L}: win ${Math.round(w / tot * 100)}% · reached boss ${Math.round(reach / tot * 100)}% · boss left avg ${lefts.length ? Math.round(lefts.reduce((a, b) => a + b, 0) / lefts.length) : '-'}% · boss fight ${Math.round(bossTs.reduce((a, b) => a + b, 0) / Math.max(1, bossTs.length))}s · deaths ${JSON.stringify(died)}
    ` + Object.entries(per).map(([k, v]) => k + ' ' + v).join(' · '));
   }
   cancelAnimationFrame(raf); B = null; view.innerHTML = '<pre id="simout" style="white-space:pre-wrap;font:14px monospace">' + rows.join('\n') + '</pre>';

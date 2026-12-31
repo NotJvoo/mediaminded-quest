@@ -45,3 +45,7 @@ bat_*, rat_*, slime_*, mimic_*
   The mimic's "open" strip joins its closed, opening and transform animations.
 worm_*, fireball_*   "Fire Worm" by LuizMelo - https://luizmelo.itch.io/fire-worm (CC0)
 wizard_*             "Evil Wizard" by LuizMelo - https://luizmelo.itch.io/evil-wizard (CC0)
+
+Act III (The Dead Air Peaks)
+lead_*, hound_*, caller_*, yeti_*, banshee_*, wyrm_*, phone_*, spike_*, gem_*, block_*, pass.webp
+  Made for MediaMinded Quest. 3D source in art/act3.
