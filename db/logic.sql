@@ -1592,7 +1592,7 @@ begin
 end $f$;
 -- The owner's numbers for a stretch of time, counted in Eastern time: today, yesterday, week (last 7 days), month, all.
 -- Each player counts toward the guild they're in now, so a guild's total is the sum of its players.
--- A limited-time quest pays its whole group for one turn-in, so it's counted apart (q_group, one per hero paid) and left out of q_in, q_done and q_back.
+-- Quests are counted by the quest, not by who got paid: each one is 1 for every guild it was for, and 1 in the company's total, however many heroes shared it.
 create or replace function quest.numbers(p_range text) returns jsonb language sql stable as $f$
   with r as (
     select case p_range when 'yesterday' then d - interval '1 day' when 'week' then d - interval '6 days' when 'month' then date_trunc('month', d)
@@ -1603,18 +1603,26 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
   bt as (select t.player_id, count(*) filter (where t.status <> 'withdrawn') as b_in, count(*) filter (where t.status = 'approved') as b_paid,
                 count(*) filter (where t.status = 'rejected') as b_back, count(*) filter (where t.status = 'pending') as b_wait
            from quest.bounty_turnins t, r where t.submitted_at >= r.t0 and t.submitted_at < r.t1 group by 1),
-  ev as (select e.player_id, count(*) filter (where e.kind = 'submit' and k.limited is not true) as q_in, count(*) filter (where e.kind = 'reject' and k.limited is not true) as q_back,
+  ev as (select e.player_id, count(*) filter (where e.kind = 'submit') as q_in, count(*) filter (where e.kind = 'reject') as q_back,
                 count(*) filter (where e.kind = 'b_bonus') as b_bonus
-           from quest.events e cross join r left join quest.quests k on k.id = e.quest_id where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
-  xl as (select x.player_id, count(*) filter (where x.quest_id is not null and k.limited is not true) as q_done, count(*) filter (where k.limited) as q_group, count(*) filter (where x.reason like 'King''s order:%') as r_done, coalesce(sum(x.amount), 0) as xp,
+           from quest.events e, r where e.player_id is not null and e.kind in ('submit', 'reject', 'b_bonus') and e.created_at >= r.t0 and e.created_at < r.t1 group by 1),
+  xl as (select x.player_id, count(distinct x.quest_id) as q_done, count(*) filter (where x.reason like 'King''s order:%') as r_done, coalesce(sum(x.amount), 0) as xp,
                 coalesce(sum(x.gold) filter (where x.quest_id is not null or x.bounty_id is not null or x.reason like 'Bounty Board:%' or x.reason like 'Daily streak:%' or x.reason like 'King''s order:%' or x.reason like 'King''s call:%'), 0) as gold
-           from quest.xp_log x cross join r left join quest.quests k on k.id = x.quest_id where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
+           from quest.xp_log x, r where x.created_at >= r.t0 and x.created_at < r.t1 group by 1),
   pl as (select p.id, p.name, p.role, p.active, p.guild_id,
                 coalesce(bt.b_in, 0) b_in, coalesce(bt.b_paid, 0) b_paid, coalesce(bt.b_back, 0) b_back, coalesce(bt.b_wait, 0) b_wait,
-                coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(xl.q_group, 0) q_group, coalesce(xl.r_done, 0) r_done, coalesce(ev.q_back, 0) q_back,
+                coalesce(ev.b_bonus, 0) b_bonus, coalesce(ev.q_in, 0) q_in, coalesce(xl.q_done, 0) q_done, coalesce(xl.r_done, 0) r_done, coalesce(ev.q_back, 0) q_back,
                 coalesce(xl.xp, 0) xp, coalesce(xl.gold, 0) gold, quest.streak(p.id) as streak
            from quest.players p left join bt on bt.player_id = p.id left join ev on ev.player_id = p.id left join xl on xl.player_id = p.id
           where p.role <> 'admin' and (p.active or bt.player_id is not null or ev.player_id is not null or xl.player_id is not null)),
+  -- every posted quest: when it was made, when it was finished (if it was), and the guilds it was for. A limited-time quest is for each guild in its group;
+  -- one open to the whole org is its own guild's until another guild's hero finishes it. Deleted quests are gone from both counts.
+  gq as (select k.id, k.created_at as made_at, case when s.status = 'complete' then coalesce(s.reviewed_at, s.updated_at) end as done_at,
+                case when k.limited and (cardinality(k.lim_guilds) > 0 or pt.gs is not null) then k.lim_guilds || coalesce(pt.gs, '{}')
+                     when k.org_wide and s.status = 'complete' then array[coalesce(h.guild_id, k.guild_id)] else array[k.guild_id] end as gs
+           from quest.quests k left join quest.quest_state s on s.quest_id = k.id left join quest.players h on h.id = coalesce(s.claimed_by, s.submitted_by)
+           left join lateral (select array_agg(distinct p.guild_id) as gs from quest.quest_party qp join quest.players p on p.id = qp.player_id where qp.quest_id = k.id) pt on true
+          where not k.pending),
   -- every quest turned in, by whom, and what became of that turn-in: the first approval or send-back after it
   ti as (select e.id, e.created_at as at, e.player_id, p.name, p.guild_id, e.quest_id, coalesce(k.title, regexp_replace(e.text, '^.*? turned in ', '')) as title, k.xp, coalesce(k.limited, false) as limited,
                 case when o.kind = 'complete' and (select u.kind from quest.events u where u.quest_id = e.quest_id and u.kind in ('complete', 'takeback') and u.id > o.id order by u.id limit 1) = 'takeback' then 'takeback' else o.kind end as outcome, o.created_at as reviewed_at, s.status as now_status
@@ -1656,6 +1664,7 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
            from quest.rescues q cross join r left join quest.players p on p.id = q.posted_by left join quest.players c on c.id = q.claimed_by
           where q.created_at >= r.t0 and q.created_at < r.t1 order by q.created_at desc limit 2000)
   select jsonb_build_object('range', r.name, 'from', r.t0, 'to', least(r.t1, now()),
+    'q_made', (select count(*) from gq where gq.made_at >= r.t0 and gq.made_at < r.t1), 'q_fixed', (select count(*) from gq where gq.done_at >= r.t0 and gq.done_at < r.t1),
     'orders', coalesce((select jsonb_agg(to_jsonb(ko) order by ko.at desc) from ko), '[]'::jsonb),
     'spins', coalesce((select jsonb_agg(to_jsonb(fs) order by jsonb_array_length(fs.at) desc, fs.name) from fs), '[]'::jsonb),
     'runs', coalesce((select jsonb_agg(to_jsonb(ex) order by jsonb_array_length(ex.runs) desc, ex.name) from ex), '[]'::jsonb),
@@ -1664,7 +1673,8 @@ create or replace function quest.numbers(p_range text) returns jsonb language sq
         'title', ti.title, 'xp', ti.xp, 'limited', ti.limited, 'reviewed_at', ti.reviewed_at,
         'result', case ti.outcome when 'complete' then 'approved' when 'reject' then 'back' when 'takeback' then 'undone' else case when ti.now_status = 'submitted' then 'waiting' else 'gone' end end) order by ti.at desc) from ti), '[]'::jsonb),
     'guilds', coalesce((select jsonb_agg(jsonb_build_object('id', g.id, 'name', g.name,
-        'q_made', (select count(*) from quest.quests k where k.guild_id = g.id and not k.limited and not k.pending and k.created_at >= r.t0 and k.created_at < r.t1),   -- what q_done is out of; deleted quests are in neither
+        'q_made', (select count(*) from gq where g.id = any(gq.gs) and gq.made_at >= r.t0 and gq.made_at < r.t1),
+        'q_fixed', (select count(*) from gq where g.id = any(gq.gs) and gq.done_at >= r.t0 and gq.done_at < r.t1),
         'players', coalesce((select jsonb_agg(to_jsonb(pl) - 'guild_id' order by pl.b_paid desc, pl.q_done desc, pl.name) from pl where pl.guild_id = g.id), '[]'::jsonb))
         order by g.id) from quest.guilds g), '[]'::jsonb))
     from r
