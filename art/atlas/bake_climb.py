@@ -56,7 +56,7 @@ if __name__ == '__main__':
     only = sys.argv[2] if len(sys.argv) > 2 else ''; have = sorted(f[:-4] for f in os.listdir(src) if f.endswith('.png') and not f.endswith('_z.png') and f.startswith(only)); jobs = []
     for n in have:
         if n[:5] == 'climb' and len(n) == 6: jobs.append((n, int(n[5]), (1500, 1050), dst))
-        elif n[:2] == 'ev': jobs.append((n, int(n[2]), (1280, 720), os.path.join(dst, '..', 'events'), {'1': .84, '2': .98, '3': .96}[n[2]], 80))
+        elif n[:2] == 'ev': jobs.append((n, int(n[2]), (1280, 720), os.path.join(dst, '..', 'events'), {'1': .84, '2': .98, '3': .96}[n[2]] * (.8 if n.endswith(('_boss', '_fell')) and n[2] != '1' else 1), 80))
         elif n.startswith('tok_'): token(n[4:])
     from multiprocessing import Pool
     with Pool(min(4, max(1, len(jobs)))) as p:

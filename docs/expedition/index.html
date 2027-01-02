@@ -88,8 +88,6 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 .card .r{font:800 12px Cinzel,serif;color:var(--rc);letter-spacing:.05em}
 .card b{font:800 19px Cinzel,serif;color:var(--yel)}
 .card p{margin:0;font-size:15px;color:#e8d6ad}
-.ev{max-width:640px;margin:0 auto;text-align:center}
-.ev p{font-size:18px}
 .opts{display:grid;gap:10px;margin-top:16px}
 /* a moment on the path */
 .moment{width:min(100%,max(300px,(100vh - 310px)*16/9));max-width:1080px;margin:0 auto}
@@ -108,9 +106,15 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 @media(max-width:760px){.say{width:100%;margin-top:10px;font-size:18px;padding:11px 14px}.moment .opts{width:100%}.frame h2,.purse{padding:3px 10px}}
 .opts .btn{white-space:normal;line-height:1.25}
 .result{font-size:18px;color:var(--gold2);margin:14px 0}
-.end h2{font-size:clamp(34px,7vw,58px);color:var(--yel);text-shadow:0 0 6px #000,0 0 26px #ff9d00,0 3px 0 #000}
-.end.lose h2{color:#ff8a70;text-shadow:0 0 6px #000,0 0 26px #b02a10,0 3px 0 #000}
-.end ul{text-align:left;max-width:560px;margin:14px auto;color:#e8d6ad}
+.end .frame h2{font-size:clamp(20px,4.4vw,42px);text-shadow:0 2px 0 #000,0 0 22px #ff9d00aa}.end.lose .frame h2{color:#ff8a70;text-shadow:0 2px 0 #000,0 0 22px #b02a10}
+.end .say p{margin:0}.end .say p+p{margin-top:5px;font-size:17px}.end .say #bank{color:#d9c290;font-size:16px}.end .have{margin:10px 0 0;text-align:center;color:#cdb68a;font-size:15px}
+.end .tips{width:94%;margin:16px auto 0}.tips h3{margin:0 0 6px;font:700 17px Cinzel,serif;color:var(--gold2)}.tips ul{margin:0;padding-left:20px;color:#e8d6ad}
+.end .frame{isolation:isolate}.end .frame h2,.end .purse{z-index:2}
+.end.lose .frame::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 55% 45%,#0000 45%,#1a0206b8);animation:seen 1.2s both}
+.hspr i.fall{background-position-x:var(--to);animation:fall var(--d) steps(var(--n)) both}@keyframes fall{from{background-position-x:0}}
+.frame .down{left:22%;top:87%}.frame .down::before{display:none}.frame .foe{filter:drop-shadow(0 3px 5px #000a)}
+.hpbar.bleft{position:absolute;right:2.2%;bottom:13%;width:36%;margin:0;z-index:2}.hpbar.bleft i{background:linear-gradient(#d0442c,#7a1a10)}
+.rays{position:absolute;left:57%;top:46%;width:150%;aspect-ratio:1;translate:-50% -50%;background:repeating-conic-gradient(#ffdf7a30 0 9deg,#0000 9deg 20deg);-webkit-mask:radial-gradient(#000,#0000 62%);mask:radial-gradient(#000,#0000 62%);mix-blend-mode:screen;animation:spin 60s linear infinite}@keyframes spin{to{rotate:360deg}}
 .picks{display:grid;gap:8px;margin-top:8px}
 .pk{display:flex;gap:10px;align-items:center;font-size:15px}
 .pk .ai{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--c);border:2px solid #000;flex:none}
@@ -486,13 +490,15 @@ function showEvent(n, ev) {
 function showMoment(ev, was, now, msg, gold, chose) {
   const k = 'h_' + R.cls, right = ART[k].fr ? '' : 'flip', left = ART[k].fr ? 'flip' : '', still = calm(), ghost = ev.k === 'wraith' ? `<div class="ahero ghost ${msg ? chose ? 'off' : 'merge' : ''}"><div>${sprTag(k, 205, left)}</div></div>` : '';
   view.innerHTML = `${hud()}<div class="moment"><div class="frame ${msg ? 'told' : ''}"><img alt="" decoding="sync" src="${evArt(ev.k, was)}">${now && now !== was ? `<img alt="" class="now ${ev.k === 'treasure' ? 'wait' : ''}" decoding="sync" src="${evArt(ev.k, now)}">` : ''}
-    ${still ? '' : `<div class="amb a${R.mapN}" aria-hidden="true">${Array.from({ length: R.mapN === 3 ? 34 : 18 }, () => { const s = rnd(2, 6), t = rnd(7, 15); return `<i style="left:${rnd(0, 100).toFixed(1)}%;width:${s.toFixed(1)}px;height:${s.toFixed(1)}px;animation-duration:${t.toFixed(1)}s;animation-delay:-${rnd(0, t).toFixed(1)}s"></i>`; }).join('')}</div>`}
+    ${still ? '' : drift()}
     <div class="ahero me"><div>${sprTag(k, 205, right)}</div></div>${ghost}
-    ${gold > 0 && !still ? `<div class="coins ${ev.k === 'treasure' ? 'wait' : ''}" aria-hidden="true">${Array.from({ length: 22 }, () => `<i style="--x:${rnd(-210, 210).toFixed(0)}px;--y:${rnd(-250, -90).toFixed(0)}px;animation-delay:${rnd(0, .35).toFixed(2)}s"></i>`).join('')}</div>` : ''}${gold ? `<b class="purse ${gold < 0 ? 'less' : ''} ${ev.k === 'treasure' ? 'wait' : ''}">${gold > 0 ? '+' : '\u2212'}${Math.abs(gold)} gold</b>` : ''}
+    ${gold > 0 && !still ? `<div class="coins ${ev.k === 'treasure' ? 'wait' : ''}" aria-hidden="true">${toss()}</div>` : ''}${gold ? `<b class="purse ${gold < 0 ? 'less' : ''} ${ev.k === 'treasure' ? 'wait' : ''}">${gold > 0 ? '+' : '\u2212'}${Math.abs(gold)} gold</b>` : ''}
     <h2>${esc(ev.title)}</h2></div><p class="say" ${msg ? 'role="status"' : ''}>${esc(msg || ev.text)}</p>
     <div class="opts">${msg ? '<button class="btn" type="button" data-tomap>Continue</button>' : ev.opts.map((o, i) => `<button class="btn ${i ? 'dark' : ''}" type="button" data-opt="${i}" ${o.need && R.gold < o.need ? 'disabled' : ''}>${esc(o.l)}${o.need && R.gold < o.need ? ' (not enough gold)' : ''}</button>`).join('')}</div></div>`;
   fitMoment(); view.querySelector('.opts button:not(:disabled)')?.focus({ preventScroll: true });
 }
+const drift = () => `<div class="amb a${R.mapN}" aria-hidden="true">${Array.from({ length: R.mapN === 3 ? 34 : 18 }, () => { const s = rnd(2, 6), t = rnd(7, 15); return `<i style="left:${rnd(0, 100).toFixed(1)}%;width:${s.toFixed(1)}px;height:${s.toFixed(1)}px;animation-duration:${t.toFixed(1)}s;animation-delay:-${rnd(0, t).toFixed(1)}s"></i>`; }).join('')}</div>`;
+const toss = () => Array.from({ length: 22 }, () => `<i style="--x:${rnd(-210, 210).toFixed(0)}px;--y:${rnd(-250, -90).toFixed(0)}px;animation-delay:${rnd(0, .35).toFixed(2)}s"></i>`).join('');
 const fitMoment = () => { const f = view.querySelector('.frame'); if (f) f.style.setProperty('--k', (f.clientWidth / 1000).toFixed(3)); }; addEventListener('resize', fitMoment);
 
 // ---------- battle ----------
@@ -501,7 +507,7 @@ const W = 800, H = 380;
 let cv, cx, raf = 0, last = 0, speed = 1, paused = false;
 function startBattle(n) {
   const d = n.row + 1, sc = (x, k) => x * (1 + k * (d - 1));
-  R.hp = R.max;
+  R.hp = R.max; warm('end', n.type === 'boss' ? ['won', 'boss'] : ['fell']);
   const mk = (key, slot) => spawn(key, slot[0], slot[1], d);
   let foes;
   if (n.test) foes = n.test.map((k, i) => mk(k, [[590, 325], [700, 345], [520, 300]][i]));
@@ -896,9 +902,20 @@ async function lookAtGate() { if (!barred() || document.hidden || !document.getE
 setInterval(lookAtGate, 30000); addEventListener('focus', lookAtGate); document.addEventListener('visibilitychange', lookAtGate);
 
 // ---------- end of run ----------
+// Where each hero's fall ends and how far across the frame the body lies. The rogue and the monk fade away after this, so they stop here.
+const FALL = { warrior: [11, 62], paladin: [12, 70], rogue: [11, 108], priest: [15, 34], druid: [18, 68], shaman: [14, 71], monk: [5, 17], ranger: [9, 32], mage: [6, 88], warlock: [6, 86] };
+function fallen(k, h) {
+  const A = ART[k], cls = k.slice(2), b = A.bb, z = h / (b[3] - b[1]), n = A.anims.death, [last, mid] = FALL[cls], f = v => Math.round(v * 100) / 100;
+  return `<div class="hspr" aria-hidden="true" style="width:0;height:${f(h)}px"><i class="fall" style="left:${f(-mid * z)}px;top:${f(-b[1] * z)}px;width:${f(A.fw * z)}px;height:${f(A.fh * z)}px;background-image:url(art/hero_${cls}_death.png);background-size:${f(A.fw * n * z)}px ${f(A.fh * z)}px;--n:${last};--d:${f(last / 11)}s;--to:${f(-A.fw * last * z)}px"></i></div>`;
+}
+// Whoever beat you, still standing there, as big next to you as in the fight.
+function foeTag(key, x, y) {
+  const t = MON[key], A = ART[t.art], H = ART['h_' + R.cls], h = (A.bb[3] - A.bb[1]) * t.sc * 205 / ((H.bb[3] - H.bb[1]) * heroScale(R.cls));
+  return `<div class="ahero foe" style="left:${x}%;top:${y}%"><div${t.fly ? ' style="bottom:5%"' : ''}>${sprTag(t.art, Math.min(h, 340), A.fr ? 'flip' : '')}</div></div>`;
+}
 function endRun(won, killer) {
   xEnd(won ? 'won' : 'lost');
-  cancelAnimationFrame(raf); R.slamHits = B ? B.slamHits : 0; R.lashHits = B ? B.lashHits : 0; R.hurt = B && B.a3 ? B.a3.hurt : null; R.killer = B ? B.node.type : 'event'; const bf = B && B.foes.find(e => e.t.boss); R.bossLeft = bf ? Math.max(1, Math.round(bf.hp / bf.max * 100)) : null; B = null;
+  cancelAnimationFrame(raf); R.slamHits = B ? B.slamHits : 0; R.lashHits = B ? B.lashHits : 0; R.hurt = B && B.a3 ? B.a3.hurt : null; R.killer = B ? B.node.type : 'event'; const left = B ? B.foes.filter(e => !e.dead && !e.t.boss).map(e => e.key) : []; const bf = B && B.foes.find(e => e.t.boss); R.bossLeft = bf ? Math.max(1, Math.round(bf.hp / bf.max * 100)) : null; B = null;
   const C = CLASSES[R.cls], hasAnswer = R.abil.some(k => ['stun', 'stunall', 'shield'].includes(AB[k][5]));
   const tips = [];
   if (!won) {
@@ -913,13 +930,19 @@ function endRun(won, killer) {
     if (R.L < 10) tips.push(`At level ${Math.min(R.L + 4, 10)} your ${C.n} would have <b>+${heroBase(R.cls, Math.min(R.L + 4, 10)).max - heroBase(R.cls, R.L).max} HP</b> and hit harder. In the full game, that comes from doing quests.`);
     tips.push(R.mapN === 3 ? 'The Peaks grow with your hero, so up here it’s how you play that counts.' : 'Gear from the Shop and boss loot will add even more power.');
   }
-  view.innerHTML = `<div class="ev panel end ${won ? '' : 'lose'}" style="text-align:center"><h2>${won ? esc(bossShort()) + ' falls!' : 'Defeated'}</h2>
-    <p class="result">${won ? esc(MP().name) + ' is cleared. The guild cheers your name.' : R.bossLeft ? `${esc(bossShort())} was down to <b>${R.bossLeft}%</b> health.` : `You fell to ${esc(killer)} at stop ${R.row + 1} of 5.`}</p>
-    ${!won && R.bossLeft ? `<div class="hpbar" style="max-width:420px;margin:0 auto 10px" role="img" aria-label="Boss health ${R.bossLeft}%"><i style="width:${R.bossLeft}%;background:linear-gradient(#d0442c,#7a1a10)"></i><span>${R.bossLeft}% left</span></div>` : ''}
-    <p>Fights won: <b>${R.won}</b> · Gold found: <b>${R.gold}g</b></p>
-    ${tips.length ? `<ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
-    <p id="bank" style="color:#cdb68a;font-size:15px">${won ? 'Banking your gold…' : `Gold is only kept when you defeat ${esc(bossShort())}, so this run’s gold is lost. Win the boss fight to bank it.`}</p>
-    ${barred() ? '' : `<div class="opts" style="max-width:420px;margin:16px auto 0"><button class="btn" type="button" data-again>Run it again${tok() ? ' · 1 token' : ''}</button><button class="btn dark" type="button" data-setup>World atlas</button></div>${tok() ? `<p style="margin:10px 0 0;color:#cdb68a;font-size:15px">You have ${nToks(tok().have)} left.</p>` : ''}`}</div>${barred() ? `<div class="panel gate" id="gate" style="margin-top:16px">${barred()}</div>` : ''}`;
+  // How it ended, as a picture: the boss knocked out, the boss standing over you, or whoever else beat you.
+  const k = 'h_' + R.cls, still = calm(), st = won ? 'won' : R.bossLeft ? 'boss' : 'fell';
+  view.innerHTML = `<div class="moment end ${won ? '' : 'lose'}"><div class="frame ${st}"><img alt="" decoding="sync" src="${evArt('end', st)}">${won && !still ? '<div class="rays" aria-hidden="true"></div>' : ''}${still ? '' : drift()}
+    ${st === 'fell' ? left.slice(0, 3).map((f, i, a) => foeTag(f, [[72], [62, 82], [57, 73, 89]][a.length - 1][i], [80, 76, 80][i])).join('') : ''}
+    <div class="ahero me ${won ? '' : 'down'}"><div>${won ? sprTag(k, 205, ART[k].fr ? '' : 'flip') : fallen(k, 205)}</div></div>
+    ${won && R.gold && !still ? `<div class="coins" aria-hidden="true">${toss()}</div>` : ''}${R.gold ? `<b class="purse ${won ? '' : 'less'}">${won ? '+' : '\u2212'}${R.gold} gold</b>` : ''}
+    <h2>${won ? esc(bossShort()) + ' falls!' : 'Defeated'}</h2>${R.bossLeft && !won ? `<div class="hpbar bleft" role="img" aria-label="${esc(bossShort())} had ${R.bossLeft}% health left"><i style="width:${R.bossLeft}%"></i><span>${R.bossLeft}% left</span></div>` : ''}</div>
+    <div class="say"><p class="result">${won ? esc(MP().name) + ' is cleared. The guild cheers your name.' : R.bossLeft ? `${esc(bossShort())} was down to <b>${R.bossLeft}%</b> health.` : `You fell to ${esc(killer)} at stop ${R.row + 1} of 5.`}</p>
+      <p>Fights won: <b>${R.won}</b> · Gold found: <b>${R.gold}g</b></p>
+      <p id="bank">${won ? 'Banking your gold…' : `Gold is only kept when you defeat ${esc(bossShort())}, so this run’s gold is lost. Win the boss fight to bank it.`}</p></div>
+    ${barred() ? '' : `<div class="opts"><button class="btn" type="button" data-again>Run it again${tok() ? ' · 1 token' : ''}</button><button class="btn dark" type="button" data-setup>World atlas</button></div>${tok() ? `<p class="have">You have ${nToks(tok().have)} left.</p>` : ''}`}
+    ${tips.length ? `<div class="panel tips"><h3>For next time</h3><ul>${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>` : ''}</div>${barred() ? `<div class="panel gate" id="gate" style="margin-top:16px">${barred()}</div>` : ''}`;
+  fitMoment();
   view.querySelector(barred() ? '.gate .btn' : '[data-again]').focus({ preventScroll: true });
   if (won) bankGold();
 }
@@ -932,7 +955,7 @@ async function bankGold() {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return say(esc(d.error || 'Couldn’t save your gold. Check your connection.'), '#ff8a70');
     ME.exp = ME.exp || {}; const k = MP().win, next = R.mapN + 1, was = isOpen(next); ME.exp[k] = (ME.exp[k] || 0) + 1; const first = !was && isOpen(next);
-    say(`<b>+${d.gold} gold</b> added to your hero!${first ? '<br><b style="color:#9fe6ff">${actNo(next)} unlocked: ${esc(actName(next))}!</b> Go back to the atlas and watch the clouds part.' : ''}`, '#f3cf6e');
+    say(`<b>+${d.gold} gold</b> added to your hero!${first ? `<br><b style="color:#9fe6ff">${actNo(next)} unlocked: ${esc(actName(next))}!</b> Go back to the atlas and watch the clouds part.` : ''}`, '#f3cf6e');
     try { if (window.parent !== window) window.parent.postMessage('mmq-refresh', location.origin); } catch (e) {}
   } catch (e) { say('Couldn’t save your gold. Check your connection.', '#ff8a70'); }
 }

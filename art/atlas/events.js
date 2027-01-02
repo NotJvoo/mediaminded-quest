@@ -1,6 +1,7 @@
-// The moments on an Expedition's path: the chest and the five events, each set in the act you're in. Jobs are ev<act>_<scene>_<state>, for example ev1_clerk_pinned.
+import bosses from './bosses.js';
+// The moments on an Expedition's path: the chest, the five events and how the run ended, each set in the act you're in. Jobs are ev<act>_<scene>_<state>, for example ev1_clerk_pinned.
 // Every state of a scene is seen from the same spot, so the page can fade from "before" to "after". Needs the helpers from scene.js and climb.js.
-export const SCENES = { treasure: ['shut', 'open'], cursed: ['shut', 'gold', 'moth'], clerk: ['pinned', 'free'], goblin: ['offer', 'pay', 'gone'], fountain: ['calm', 'wish'], wraith: ['gate', 'merged'] };
+export const SCENES = { treasure: ['shut', 'open'], cursed: ['shut', 'gold', 'moth'], clerk: ['pinned', 'free'], goblin: ['offer', 'pay', 'gone'], fountain: ['calm', 'wish'], wraith: ['gate', 'merged'], end: ['won', 'boss', 'fell'] };
 export default function events(T) {
 const { THREE, V, C, P, M, ss, mix, rnd, vn, fbm, put, local, build, cyl, box, ball, taper, lump, smooth, glow, mat, metal, shot, lantern, q, snow, ice, iceD, booth, lit } = T;
 const torus = (r, t, a = 12, b = 60) => new THREE.TorusGeometry(r, t, a, b), flat = (r, t, a, b) => torus(r, t, a, b).rotateX(1.5708), limb = (p, r0, r1, m, n = 24) => put(taper(p.map(v => V(...v)), r0, r1, n, 14), m), orb = (r, m, x, y, z, s = 1, n = 4) => put(smooth(ball(r, n)), m, x, y, z, 0, 0, 0, s), lathe = (p, m, x = 0, y = 0, z = 0, s = 1) => put(new THREE.LatheGeometry(p.map(v => new THREE.Vector2(...v)), 56), m, x, y, z, 0, 0, 0, s);
@@ -98,8 +99,24 @@ function chest(w1, w2, me, open, fill, goo) {
 }
 const dais = act => { const s = act === 2 ? [M.marble, M.marble2] : act === 3 ? [mat('#8492ac', .7), mat('#66728c', .8)] : [mat('#857b6a', .85), mat('#6b6152', .9)]; put(cyl(1.5, 1.62, .16, 11), s[1], 0, -.03, 0); put(cyl(1.25, 1.32, .15, 11), s[0], 0, .13, 0, 0, .3); };
 
+const BOSS = bosses(T, { orb, limb, flat, torus, white, dk });
+// your purse, split open: a lost run's gold stays behind
+function spill(x, z) {
+  const b = mat('#8a5a2c', .8), y = T.yAt(x, z); local(x, y, z, [.1, .5, 1.25], 1.5, () => { lathe([[0, 0], [.17, .01], [.25, .12], [.24, .28], [.14, .42], [.09, .47], [.15, .56]], P({ color: C('#8a5a2c'), roughness: .85, side: 2 })); put(flat(.1, .022, 8, 30), M.gold, 0, .47, 0); put(box(.16, .17, .01), mat('#6f4522', .9), .02, .14, .245, -.1, 0, .2); }); orb(.02, b, x, y, z);
+  for (let i = 0; i < 46; i++) { const d = rnd(.5, 2.3) ** 1.15, a = rnd(-.55, .5), X = x - Math.cos(a) * d * .75, Z = z + Math.sin(a) * d * .8; coin(X, T.yAt(X, Z) + .02, Z, rnd(-.12, .12), rnd(-.12, .12), .085); } for (let i = 0; i < 16; i++) coin(x - .72 + rnd(-.16, .16), y + .03 + rnd(.1), z + rnd(-.14, .14), rnd(-.5, .5), rnd(-.5, .5), .085);
+}
+const banner = (x, z) => local(x, T.yAt(x, z) - .1, z, [0, -.2, -.05], 1, () => {
+  put(cyl(.045, .055, 3.3, 12), M.bark2); orb(.1, M.gold, 0, 3.34, 0); limb([[-.66, 3.06, 0], [0, 3.08, 0], [.66, 3.06, 0]], .035, .035, M.gold); const g = new THREE.PlaneGeometry(1.15, 1.7, 40, 60), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), d = (.85 - Y) / 1.7; p.setZ(i, Math.sin(X * 7 + Y * 2.5) * .07 * d + .06); if (Y < -.84) p.setY(i, Y - .28 * (1 - Math.abs(X) / .575)); } g.computeVertexNormals(); put(g, P({ color: C('#9c1b22'), roughness: .8, side: 2 }), 0, 2.18, 0);
+  const e = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * .6283 + 1.5708, r = i % 2 ? .12 : .28; e[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } put(new THREE.ExtrudeGeometry(e, { depth: .03, bevelEnabled: false }), M.gold, 0, 2.2, .1); for (const s of [-1, 1]) put(box(.03, 1.6, .012), M.gold, s * .5, 1.38, .1); });
+const signpost = (x, z) => local(x, T.yAt(x, z) - .1, z, [0, -.25, .1], 1.25, () => { put(cyl(.06, .075, 1.75, 10), M.bark); for (const [y, s, a, m] of [[1.3, 1, .06, M.plank], [.92, -1, -.1, M.bark2]]) local(s * .16, y, .07, [0, 0, a], 1, () => { const g = new THREE.Shape(); g.moveTo(-.45 * s, -.13); g.lineTo(.38 * s, -.13); g.lineTo(.56 * s, 0); g.lineTo(.38 * s, .13); g.lineTo(-.45 * s, .13); put(new THREE.ExtrudeGeometry(g, { depth: .05, bevelEnabled: false }), P({ color: m.color, roughness: .85, side: 2 })); }); });
+
 // ---------- the moments ----------
 const DO = {
+  end(act, st) {
+    if (st === 'won') { local([0, 1.15, 1.1, .75][act], 0, -.35, -.2, [0, 1.1, 1.12, 1.05][act], () => BOSS[act](true)); banner(3.05, -1.5); heap(2.75, .75, .6, .4, 130, T.yAt(2.75, .75)); for (let i = 0; i < 24; i++) { const x = rnd(-1.6, 3.4), z = rnd(1.5, 2.1); coin(x, T.yAt(x, z) + .015, z, rnd(-.08, .08), rnd(-.08, .08)); } }
+    else if (st === 'boss') { local([0, 1.35, 1.25, 1.05][act], 0, -.9, -.32, [0, 1.05, 1.1, .94][act], () => BOSS[act](false)); spill(.9, 1.35); }
+    else { spill(.55, 1.3); signpost(3.1, -.9); }
+  },
   treasure(act, st) { local(.75, 0, -.1, -.28, 1.12, () => { dais(act); local(0, .28, 0, 0, 1.06, () => chest(mat('#6b3a1c', .5, { clearcoat: .5 }), mat('#82491f', .5, { clearcoat: .4 }), metal('#eab04a', .22), st === 'open', st === 'open' ? 'gold' : '')); if (st === 'open') { for (let i = 0; i < 26; i++) { const a = rnd(0, 3.14), d = rnd(.95, 1.9); coin(Math.cos(a) * d, d < 1.25 ? .29 : d < 1.5 ? .14 : .01, Math.sin(a) * d, rnd(-.05, .05), rnd(-.05, .05)); } } }); },
   cursed(act, st) {
     local(.75, .0, 0, -.28, 1.22, () => { const op = st !== 'shut'; chest(mat('#33203f', .45, { clearcoat: .6 }), mat('#462c56', .45, { clearcoat: .5 }), metal('#8b7f9c', .3), op, st === 'gold' ? 'gold' : st === 'moth' ? 'dust' : '', st !== 'gold');
@@ -148,9 +165,10 @@ const DO = {
     else { heap(X, .55, .62, .42, 150, T.yAt(X, .5)); for (let i = 0; i < 9; i++) loose(X + rnd(-1.7, 1.7), T.yAt(0, 1) + .05, rnd(.2, 1.9), -1.57 + rnd(-.12, .12), 0, rnd(3)); for (let i = 0; i < 5; i++) loose(X + rnd(-1.3, 1.3), rnd(1.3, 2.8), rnd(-.4, .4), rnd(-1, .4), rnd(-.8, .8), rnd(3)); }
   },
 };
+const dim = ([a, b, c, d], k) => [a, b, c * k, d];   // a lost run is darker
 return async j => {
   const [, act, scene, state] = j.match(/^ev(\d)_(\w+?)_(\w+)$/); T.setSeed(70 + +act); land(+act); T.setSeed(7); DO[scene](+act, state);
   const c = new THREE.PerspectiveCamera(q('ef', 30), 16 / 9, .5, 200); c.position.set(0, q('ey', 2.15), q('ez', 8.8)); c.lookAt(0, q('et', 1.28), 0); c.updateMatrixWorld(); c.updateProjectionMatrix();
-  const w = q('eres', 1440); await shot(j, build(), c, w, Math.round(w * 9 / 16), q('en', 110), MOOD[act], true);
+  const w = q('eres', 1440); await shot(j, build(), c, w, Math.round(w * 9 / 16), q('en', 110), scene === 'end' && state !== 'won' ? { ...MOOD[act], sun: dim(MOOD[act].sun, .5), fill: dim(MOOD[act].fill, 1.2) } : MOOD[act], true);
 };
 }

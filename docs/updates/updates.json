@@ -33,6 +33,8 @@
       "The raid no longer sends your party home the moment the gate closes. If you're already inside, you finish your fight and have 30 more minutes to start your second attempt.",
       "The screen where you pick your path on an expedition has new 3D artwork. Each act is a real climb to its boss now, with stops built into the land, lit trails, and a name on every stop you can go to.",
       "Events and treasure chests on an expedition are 3D scenes now instead of text. You'll meet the clerk, the goblin and the rest face to face, in whichever act you're in, and the scene changes with what you choose.",
+      "The end of an expedition is a 3D scene too. Win and the boss is out cold at your feet. Lose and whoever beat you is still standing there.",
+      "Fixed the garbled message when you unlock a new act.",
       "Pages left open in a background tab now check for news about once a minute.",
       "For the owner: Reports shows how many quests each guild has completed out of every quest made for it. Each quest counts once, even when a whole group shared it."
     ]
