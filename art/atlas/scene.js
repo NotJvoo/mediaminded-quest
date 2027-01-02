@@ -1,7 +1,7 @@
 // The Expedition's world atlas: lands rising as miniatures out of an old parchment map, path traced with three.js.
 import * as THREE from 'three/webgpu';
 import { WebGPUPathTracer, TRANSMISSIVE_BACKGROUND_ENVIRONMENT } from 'three-gpu-pathtracer/webgpu';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const Q = new URLSearchParams(location.search), q = (k, d) => Q.has(k) ? +Q.get(k) : d, jobs = (Q.get('job') || 'world').split(',');
 const log = m => fetch('/log', { method: 'POST', body: m });
 addEventListener('error', e => log('ERR ' + e.message)); addEventListener('unhandledrejection', e => log('REJ ' + (e.reason?.stack || e.reason)));
@@ -38,7 +38,7 @@ function terrain(x, z) {   // height, which land, and how far inside it
   const r = 1 - Math.abs(2 * fbm(x * .55 + 12, z * .55 + 3, 5) - 1);
   return [ss(-.02, .16, d) * .6 + ss(.12, .6, d) * 2.4 * Math.pow(r, 2.4), 'd', d];
 }
-const yAt = (x, z) => terrain(x, z)[0];
+let lay = terrain; const yAt = (x, z) => lay(x, z)[0];   // climb.js lays its own ground
 
 // ---------- a bag of parts, merged per material ----------
 let bag = new Map(); const M4 = () => new THREE.Matrix4();
@@ -200,15 +200,16 @@ function tentacle(x, z, h, lean, s = 1) {
   const r0 = .4 * s, c = new THREE.CatmullRomCurve3(pts); put(taper(pts, r0, .035, 130, 16, .8), M.tent);
   for (let i = 4; i < 30; i++) { const t = i / 31, o = c.getPointAt(t), r = mix(r0, .035, Math.pow(t, .8)); for (const u of [-.4, .4]) put(new THREE.TorusGeometry(r * .24, r * .1, 8, 14), M.suck, o.x + Math.sin(u) * r * .96, o.y, o.z + Math.cos(u) * r * .96, 0, u, 0); }
 }
-function archive() {
-  // the drowned library
-  local(DOME[0], .4, DOME[1], 0, 1, () => {
+// the drowned library
+function library() {
     for (let i = 0; i < 3; i++) put(cyl(2.15 - i * .16, 2.2 - i * .16, .13, 64), i % 2 ? M.marble2 : M.marble, 0, i * .13, 0); put(cyl(1.25, 1.3, 1.5, 48), M.marble2, 0, .39, 0);
     for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283; if (i !== 12) local(Math.cos(a) * 1.6, .39, Math.sin(a) * 1.6, -a, 1, () => column(1.15, i === 1 || i === 8)); }
     put(cyl(1.85, 1.85, .16, 64), M.marble, 0, 1.86, 0); put(cyl(1.5, 1.6, .22, 64), M.marble2, 0, 2.02, 0); put(new THREE.SphereGeometry(1.42, 56, 26, 0, 6.2832, 0, 1.5708), M.dome, 0, 2.22, 0);
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, p = []; for (let k = 0; k <= 10; k++) { const b = k / 10 * 1.45; p.push(V(Math.cos(a) * Math.cos(b) * 1.44, 2.22 + Math.sin(b) * 1.44, Math.sin(a) * Math.cos(b) * 1.44)); } put(taper(p, .035, .025, 14, 7), M.gold); }
     put(cyl(.26, .3, .34, 20), M.marble, 0, 3.6, 0); put(new THREE.ConeGeometry(.3, .55, 20), M.gold, 0, 4.2, 0); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + .35; put(box(.26, .62, .1), M.green, Math.cos(a) * 1.28, .75, Math.sin(a) * 1.28, 0, -a + 1.57, 0); } put(new THREE.TorusGeometry(1.5, .045, 8, 64).rotateX(1.57), M.green, 0, 2.24, 0);
-  });
+}
+function archive() {
+  local(DOME[0], .4, DOME[1], 0, 1, library);
   for (const [x, z, h, l, s] of [[-2.7, .7, 3.6, -1.1, 1.15], [2.75, .6, 3.4, 1.2, 1.1], [-1.9, 2.3, 2.1, -.8, .75], [2.1, 2.4, 2.3, .9, .8], [-2.3, -1.4, 4.2, -.9, 1.05], [2.4, -1.5, 4.0, 1, 1], [.2, 3.3, 1.5, .7, .55]]) { tentacle(DOME[0] + x, DOME[1] + z, h, l, s); taken.push([DOME[0] + x, DOME[1] + z, 1.2]); }
   taken.push([DOME[0], DOME[1], 5]); const wet = (h, f) => f > .2 && h < .6, Y = (x, z) => Math.max(-.12, yAt(x, z) - .05);
   local(3.2, .12, 4.2, [-.06, .5, .05], 1.15, openBook); taken.push([3.2, 4.2, 2.6]); local(9.2, .1, 4.6, [.05, -.45, -.06], .95, openBook); taken.push([9.2, 4.6, 2.2]);
@@ -228,13 +229,16 @@ function beyond() {
   });
 }
 // ---------- Act III: The Dead Air Peaks, once its clouds are gone ----------
-function peaks() {
-  seed = 91; const [px, pz, ph, pr] = PEAKS[0], ice = mat('#8fd0f4', .12, { clearcoat: 1 }), iceD = mat('#3f86c8', .14, { clearcoat: 1 }), hide = mat('#3f6fb4', .35, { clearcoat: .6 }), belly = mat('#cfe6f4', .4), eye = glow('#3fe0ff', 14), booth = mat('#b51a22', .3, { clearcoat: .7 }), snow = mat('#f4f9ff', .9), lit = glow('#ff9a2e', 2.2), wing = mat('#7fb0e0', .4, { side: 2 });
-  // Hrimvoss, coiled around the tallest peak
+const ice = mat('#8fd0f4', .12, { clearcoat: 1 }), iceD = mat('#3f86c8', .14, { clearcoat: 1 }), hide = mat('#3f6fb4', .35, { clearcoat: .6 }), belly = mat('#cfe6f4', .4), eye = glow('#3fe0ff', 14), booth = mat('#b51a22', .3, { clearcoat: .7 }), snow = mat('#f4f9ff', .9), lit = glow('#ff9a2e', 2.2), wing = mat('#7fb0e0', .4, { side: 2 });
+// Hrimvoss, coiled around a peak ph tall and pr wide at (px, pz)
+function coil(px, pz, ph, pr) {
   const pts = [], turns = 1.62; for (let i = 0; i <= 46; i++) { const t = i / 46, a = -2.3 + t * turns * 6.283, y = mix(1.15, 5.0, t), r = pr * Math.max(.05, 1 - Math.pow(Math.max(0, (y - .3) / ph), .8)) * .92 + .34; pts.push(V(px + Math.cos(a) * r, y, pz + Math.sin(a) * r)); }
   const e = pts[pts.length - 1], tip = V(px + 1.15, 5.9, pz + 1.55); pts.push(e.clone().lerp(tip, .55).add(V(0, .25, .15)), tip); const wide = t => t < .5 ? mix(.05, .36, t * 2) : mix(.36, .24, (t - .5) * 2), g = taper(pts, 1, 1, 260, 14); { const c = new THREE.CatmullRomCurve3(pts), p = g.attributes.position, k = 15; for (let i = 0; i <= 260; i++) { const o = c.getPointAt(i / 260), w = wide(i / 260); for (let j = 0; j < k; j++) { const d = i * k + j; p.setXYZ(d, o.x + (p.getX(d) - o.x) * w, o.y + (p.getY(d) - o.y) * w, o.z + (p.getZ(d) - o.z) * w); } } put(g, hide); for (let i = 16; i < 252; i += 5) { const o = c.getPointAt(i / 260), w = wide(i / 260), out = V(o.x - px, 0, o.z - pz).normalize().multiplyScalar(.55).add(V(0, 1, 0)).normalize(), q = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), out)); put(new THREE.ConeGeometry(w * .3, w * 1.25, 5), i % 10 ? ice : iceD, o.x + out.x * w * 1.35, o.y + out.y * w * 1.35, o.z + out.z * w * 1.35, q.x, q.y, q.z); } }
   local(tip.x, tip.y, tip.z, [0, .95, .3], 1.4, () => { put(smooth(lump(.34, 4, .06)), hide, 0, 0, 0, 0, 0, 0, [1.1, .8, .9]); put(taper([V(0, .04, 0), V(-.45, 0, 0), V(-.88, -.05, 0)], .27, .15, 20, 12), hide); put(taper([V(0, -.14, 0), V(-.4, -.28, 0), V(-.78, -.34, 0)], .17, .08, 16, 10), belly); for (const s of [-1, 1]) { put(ball(.075, 2), eye, -.26, .15, s * .22); put(taper([V(.15, .15, s * .16), V(.5, .45, s * .34), V(.75, .95, s * .3)], .12, .02, 18, 8), ice); put(taper([V(.2, .02, s * .24), V(.55, .1, s * .5), V(.8, .3, s * .56)], .08, .015, 14, 7), ice); for (let i = 0; i < 4; i++) put(new THREE.ConeGeometry(.03, .14, 5), snow, -.4 - i * .13, -.13, s * (.16 - i * .015), Math.PI); } });
   for (const s of [-1, 1]) local(px + s * .55, 4.15, pz + .75, [-.25, s > 0 ? -.35 : Math.PI + .35, 0], 1.25, () => { const w = V(.7, 1.05, 0), tips = [V(.35, 2.0, 0), V(1.5, 1.8, .1), V(2.1, .95, .15), V(1.75, .05, .1)]; put(taper([V(0, 0, 0), V(.3, .6, 0), w], .1, .06, 14, 8), hide); for (const t of tips) put(taper([w, w.clone().lerp(t, .5).add(V(.05, .06, 0)), t], .045, .012, 12, 6), hide); const v = []; for (let q = 0; q < 3; q++) for (let i = 0; i < 8; i++) { const f = u => tips[q].clone().lerp(tips[q + 1], u).lerp(w, Math.sin(u * 3.14) * .26); const a = f(i / 8), b = f((i + 1) / 8); v.push(w, a, b); } for (let i = 0; i < 8; i++) v.push(V(0, 0, 0).lerp(w, i / 8), tips[3], V(0, 0, 0).lerp(w, (i + 1) / 8)); const m = new THREE.BufferGeometry().setFromPoints(v); m.computeVertexNormals(); put(m, wing); });
+}
+function peaks() {
+  seed = 91; coil(...PEAKS[0]);
   // telephone poles marching down to the shore, their wires iced over
   const poles = [[-12.3, -5.6], [-10.5, -5.0], [-8.6, -4.75], [-6.7, -4.7], [-4.9, -4.95], [-3.1, -5.6]].map(([x, z], i) => { const y = yAt(x, z) - .05, lean = [.05, -.06, .03, -.1, .07, -.03][i]; local(x, y, z, [0, .12, lean], 1, () => { put(cyl(.045, .065, 1.75, 8), M.bark2); for (const [h, w] of [[1.58, .85], [1.34, .62]]) { put(box(w, .06, .07), M.bark2, 0, h, 0); put(box(w, .03, .09), snow, 0, h + .06, 0); for (const k of [-1, 1]) put(cyl(.025, .03, .09, 7), iceD, k * w * .44, h + .06, 0); } put(new THREE.ConeGeometry(.085, .1, 8), snow, 0, 1.8, 0); }); return [-1, 1].map(k => V(x + k * .37, y + 1.68, z)); });
   for (let i = 0; i < 5; i++) for (const k of [0, 1]) { if (i === 3 && k) continue; const a = poles[i][k], b = poles[i + 1][k]; put(taper([a, a.clone().lerp(b, .5).add(V(0, -.3, 0)), b], .014, .014, 20, 5), M.dark2); for (let j = 1; j < 9; j++) { const t = j / 9, p = a.clone().lerp(b, t); put(new THREE.ConeGeometry(.016, rnd(.08, .22), 4), ice, p.x, p.y - 1.2 * t * (1 - t) - .08, p.z, Math.PI); } }
@@ -293,5 +297,6 @@ async function shot(name, scene, w, h, n, off) {
     if (jobs.includes('locked')) { bank('b', 1.15, 34, 1.06, .85, 1.3, 31); s.add(...build().children); await shot('locked', s, ...size); }   // Act II still under clouds
   }
   if (jobs.includes('puff')) { seed = 77; puffs([[0, 0, 0, 1.5, 1.5], [1.9, -.1, .2, 1.05, 1.3], [-2, -.1, .1, .95, 1.3]]); await shot('puff', build(), res, Math.round(res / AR), n, [.36, .36, .28, .28]); }
+  const climbs = jobs.filter(j => /^(climb\d|tok_)/.test(j)); if (climbs.length) await (await import('./climb.js')).default({ THREE, mergeVertices, WebGPUPathTracer, TRANSMISSIVE_BACKGROUND_ENVIRONMENT, V, C, P, M, ss, mix, rnd, hash, vn, fbm, put, local, build, cyl, box, ball, taper, lump, smooth, glow, mat, metal, tree, shroom, papers, column, book, openBook, cabinet, shelf, tentacle, library, coil, ice, iceD, booth, snow, lit, log, q, setSeed: v => { seed = v; }, setLay: f => { lay = f; }, yAt }, climbs);
   await log('DONE'); await fetch('/done');
 })();

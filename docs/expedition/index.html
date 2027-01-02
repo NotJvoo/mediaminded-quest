@@ -47,15 +47,18 @@ label.f{display:grid;gap:4px;font-size:14px;font-weight:600}
 .bn{font-size:13px;padding:2px 9px;border-radius:12px;border:1px solid var(--rc);color:var(--rc);background:#140c06;cursor:help}
 /* map */
 .mapwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,260px);gap:16px;align-items:start}
-svg.map{width:100%;height:auto;display:block;background:radial-gradient(ellipse at 50% 30%,#2b1d10,#150d07 75%);border:2px solid var(--gold);border-radius:12px}
-.node{cursor:default}
-.node.avail{cursor:pointer}
-.node.avail circle.ring{animation:pulse 1.4s ease-in-out infinite}
-@keyframes pulse{50%{stroke-width:7;stroke:#fff3c0}}
-.legend{display:grid;gap:6px;font-size:14px;color:#d9c49a}
-.legend div{display:flex;gap:8px;align-items:center}
-.legend i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:2px solid #000}
-.legend i svg{width:13px;height:13px;fill:#fff}
+.scene{position:relative;aspect-ratio:10/7;overflow:hidden;border-radius:12px;background:#141a33;box-shadow:0 0 0 2px var(--gold),0 0 0 4px #000,0 14px 34px #000b}.scene img{width:100%;height:100%;display:block;object-fit:cover}.scene::after{content:"";position:absolute;inset:0;border-radius:12px;box-shadow:inset 0 0 0 1px #ffe9a055,inset 0 0 60px #0008}
+svg.map{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+.node{cursor:default}.node .mk{filter:brightness(1.02) drop-shadow(0 1px 2px #000a)}
+.node.avail{cursor:pointer;outline:none}.node.avail .mk{filter:brightness(1.12) drop-shadow(0 0 5px #ffd24acc);animation:bobm 2.2s ease-in-out infinite}.node.avail:hover .mk,.node.avail:focus-visible .mk{filter:brightness(1.3) drop-shadow(0 0 9px #ffe07a)}@keyframes bobm{50%{transform:translateY(-3.5px)}}
+.node .ring{fill:#ffd24a38;stroke:#ffe07a;stroke-width:2.4;animation:pulse 1.5s ease-in-out infinite}.node:focus-visible .ring{stroke:#fff;stroke-width:4}.node .here{fill:#7fd65a33;stroke:#9cf07a;stroke-width:2}.node .beam{mix-blend-mode:screen;animation:beam 1.5s ease-in-out infinite}
+@keyframes pulse{50%{stroke-width:4.4;stroke:#fff3c0}}@keyframes beam{50%{opacity:.55}}
+.tr{fill:none;stroke:#ffcf4a;stroke-opacity:.8;stroke-width:5;stroke-linecap:round;mix-blend-mode:screen}.tr.go{stroke:#fff6d0;stroke-opacity:1;stroke-width:3;stroke-dasharray:2 10;animation:trail 1s linear infinite}@keyframes trail{to{stroke-dashoffset:-12}}
+.pl{pointer-events:none}.pl rect{fill:#1c110aee;stroke:var(--gold);stroke-width:1}.pl text{font:800 10px Cinzel,serif;fill:#fff3d0}.pl.boss rect{fill:#2b0d0aee;stroke:#e0603c}.pl.boss text{fill:#ffd0c2}
+.amb{position:absolute;inset:0}.amb i{position:absolute;border-radius:50%;animation:up linear infinite}.amb.a1 i{background:#ffb03a;box-shadow:0 0 7px 2px #ff6a1499}.amb.a2 i{background:#b8fff088;box-shadow:0 0 6px #6affd0}.amb.a3 i{background:#fff;opacity:.8;animation-name:snow}
+@keyframes up{0%{top:104%;transform:translateX(0);opacity:0}15%{opacity:.9}50%{transform:translateX(18px)}100%{top:10%;transform:translateX(-8px);opacity:0}}@keyframes snow{0%{top:-3%;transform:translateX(30px)}50%{transform:translateX(-6px)}100%{top:103%;transform:translateX(-46px)}}
+.legend{display:grid;gap:7px;font-size:14px;color:#d9c49a}.legend div{display:flex;gap:10px;align-items:center}.legend div>img{width:34px;height:30px;object-fit:contain;flex:none}
+@media(max-width:760px){.pl rect{transform:scale(1.55)}.pl text{font-size:16px;transform:translateY(1.5px)}}
 /* battle */
 .stage{position:relative;border:2px solid var(--gold);border-radius:12px;overflow:hidden;box-shadow:0 0 0 2px #000,0 10px 30px #000a;background:#120c07}
 canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
@@ -131,9 +134,9 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 .acts button{display:grid;gap:1px;justify-items:start;text-align:left;padding:8px 12px;min-height:50px;border-radius:8px;cursor:pointer;background:linear-gradient(#3a2414,#20140b);border:1px solid #6b4a2b;color:#d9c49a;font-size:14px;line-height:1.15}.acts b{font:800 12px Cinzel,serif;letter-spacing:.1em;color:var(--gold2)}
 .acts button:hover{border-color:var(--gold)}.acts button[aria-pressed=true]{border-color:var(--yel);box-shadow:0 0 0 1px var(--yel);color:#fff3d0}.acts .shut,.acts .shut b{color:#a39574}
 /* the run: stops pinned on a close-up of the act */
-.runmap{position:relative}.runmap .ahero::before{left:-15px;top:-5px;width:30px;height:10px}svg.map.pic{background-size:100% 100%;filter:none}
+.runmap{position:relative}.runmap .ahero::before{left:-17px;top:-5px;width:34px;height:10px}
 .credits{margin-top:40px;font-size:13px;color:#8a7656;text-align:center}.credits a{color:#a08a64}
-@media(max-width:860px){.plq{padding:3px 8px 4px;border-radius:5px}.plq small{font-size:9px}.plq b{font-size:11px}.plq i{display:none}.aworld .ahero>div{transform:translateX(-50%) scale(.55);transform-origin:50% 100%}.aworld .ahero::before{transform:scale(.55)}.runmap .ahero>div{transform:translateX(-50%) scale(.75);transform-origin:50% 100%}.dos{position:static;width:auto;max-height:none;margin-top:12px;animation-delay:.1s}.acts{grid-template-columns:1fr 1fr}}
+@media(max-width:860px){.plq{padding:3px 8px 4px;border-radius:5px}.plq small{font-size:9px}.plq b{font-size:11px}.plq i{display:none}.aworld .ahero>div{transform:translateX(-50%) scale(.55);transform-origin:50% 100%}.aworld .ahero::before{transform:scale(.55)}.runmap .ahero>div{transform:translateX(-50%) scale(.62);transform-origin:50% 100%}.dos{position:static;width:auto;max-height:none;margin-top:12px;animation-delay:.1s}.acts{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){.mapwrap{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr)}.ab{min-height:56px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -358,7 +361,14 @@ async function newRun(mapN) {
   if (!testRun()) { starting = true; const ok = await xStart(); starting = false; if (!ok) return; }
   showMap();
 }
+// Where the ledges and trails are on each act's picture (600 x 420), printed by art/atlas/climb.js: at = a stop, mid = halfway along a trail, r = half a ledge's width.
+const CLIMB = {
+  1: { r: 23.2, at: {"0-0":[224.5,382.8],"0-1":[373.4,386.8],"1-0":[144.9,330.3],"1-1":[306.2,324.3],"1-2":[452.1,329],"2-0":[172.9,272],"2-1":[293.1,276.4],"2-2":[429.7,273.1],"3-0":[240.8,225.2],"3-1":[362.1,223.4],boss:[300,171]}, mid: {"0-0>1-0":[180.1,357.4],"0-0>1-1":[270,353.9],"0-1>1-1":[334.9,355.4],"0-1>1-2":[417.7,358.4],"1-0>2-0":[163.2,300.2],"1-0>2-1":[220.4,300.6],"1-1>2-0":[235,298.8],"1-1>2-1":[303.1,299.2],"1-1>2-2":[368.1,296.1],"1-2>2-1":[368.2,303.5],"1-2>2-2":[444.2,299.6],"2-0>3-0":[205.7,246.7],"2-1>3-0":[268.9,248.9],"2-1>3-1":[326.2,247.8],"2-2>3-1":[397.1,246.3],"3-0>boss":[274,197.9],"3-1>boss":[327.6,197.2]} },
+  2: { r: 21.3, at: {"0-0":[230.8,381.9],"0-1":[367.2,385.6],"1-0":[157.1,334.6],"1-1":[305.7,329],"1-2":[440.2,333.3],"2-0":[182,283.9],"2-1":[293.6,288.1],"2-2":[420.4,285],"3-0":[244.8,244.1],"3-1":[357.9,242.3],boss:[300,200.5]}, mid: {"0-0>1-0":[189.9,359.1],"0-0>1-1":[272.5,355.8],"0-1>1-1":[332.1,357.3],"0-1>1-2":[408.1,360],"1-0>2-0":[173.5,308.6],"1-0>2-1":[226.4,308.9],"1-1>2-0":[239.9,307.3],"1-1>2-1":[302.9,307.6],"1-1>2-2":[363.1,304.6],"1-2>2-1":[363.1,311.6],"1-2>2-2":[433.4,308],"2-0>3-0":[212.2,262.4],"2-1>3-0":[271.1,264.4],"2-1>3-1":[324.4,263.4],"2-2>3-1":[390.4,261.9],"3-0>boss":[275.7,222.4],"3-1>boss":[325.8,221.7]} },
+  3: { r: 17.2, at: {"0-0":[244,382.9],"0-1":[354.3,385.9],"1-0":[182.3,335.2],"1-1":[304.7,330.6],"1-2":[415.6,334.2],"2-0":[200.9,282.7],"2-1":[294.6,286.2],"2-2":[401.1,283.6],"3-0":[253,239.8],"3-1":[349.4,238.3],boss:[300,192.1]}, mid: {"0-0>1-0":[210.1,359.8],"0-0>1-1":[277.5,357.1],"0-1>1-1":[326.2,358.3],"0-1>1-2":[388.2,360.6],"1-0>2-0":[194.7,308.4],"1-0>2-1":[238.7,308.7],"1-1>2-0":[249.9,307.4],"1-1>2-1":[302.4,307.6],"1-1>2-2":[352.5,305.2],"1-2>2-1":[352.5,311],"1-2>2-2":[411,307.9],"2-0>3-0":[225.7,259.9],"2-1>3-0":[275.5,261.7],"2-1>3-1":[320.7,260.7],"2-2>3-1":[376.5,259.6],"3-0>boss":[279.1,216.1],"3-1>boss":[322.2,215.4]} },
+};
 function makeMap() {
+  const at = CLIMB[R.mapN].at;
   const rows = [
     [['fight', 'fight']],
     [['fight', 'event', 'chest', 'fight', 'event']],
@@ -370,9 +380,9 @@ function makeMap() {
     let types = shuffle(rows[ri][0]).slice(0, n);
     if (ri === 2 && !types.includes('elite')) types[0] = 'elite';
     if (ri === 3 && !types.some(t => t === 'fight' || t === 'elite')) types[0] = 'fight';
-    map.push(types.map((t, i) => ({ id: ri + '-' + i, row: ri, i, type: t, x: 300 + (i - (n - 1) / 2) * 170 + rnd(-18, 18), y: 370 - ri * 78, next: [], done: false })));
+    map.push(types.map((t, i) => ({ id: ri + '-' + i, row: ri, i, type: t, x: at[ri + '-' + i][0], y: at[ri + '-' + i][1], next: [], done: false })));
   });
-  map.push([{ id: 'boss', row: 4, i: 0, type: 'boss', x: 300, y: 44, next: [], done: false }]);
+  map.push([{ id: 'boss', row: 4, i: 0, type: 'boss', x: at.boss[0], y: at.boss[1], next: [], done: false }]);
   for (let ri = 0; ri < 4; ri++) {
     const a = map[ri], b = map[ri + 1];
     a.forEach(n => { const p = (n.i + .5) / a.length;
@@ -398,26 +408,28 @@ function hud(battle) {
 function showMap(msg) {
   B = null;
   const avail = R.at === null ? R.map[0].map(n => n.id) : nodeById(R.at).next;
-  const lines = R.map.flat().flatMap(n => n.next.map(id => { const m = nodeById(id); const lit = (n.done || n.id === R.at) && (avail.includes(m.id) || m.done);
-    return `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="#150b05" stroke-opacity=".55" stroke-width="${lit ? 8 : 6}" stroke-linecap="round"/><line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="${lit ? '#ffe07a' : '#f0e2bf'}" stroke-opacity="${lit ? 1 : .8}" stroke-width="${lit ? 4 : 2.5}" stroke-linecap="round" stroke-dasharray="${lit ? '' : '3 8'}"/>`; })).join('');
-  const nodes = R.map.flat().map(n => { const [ic, col, label] = NODE[n.type], av = avail.includes(n.id), cur = n.id === R.at, big = n.type === 'boss' ? 1.6 : 1;
-    const r = 24 * big;
-    return `<g class="node ${av ? 'avail' : ''}" ${av ? `data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(label)}"` : ''} opacity="${n.done && !cur ? .75 : 1}">
-      <ellipse cx="${n.x + 3}" cy="${n.y + r * .75}" rx="${r * 1.15}" ry="${r * .62}" fill="#000" opacity=".4"/>
-      <circle class="ring" cx="${n.x}" cy="${n.y}" r="${r + 4}" fill="none" stroke="${av ? '#ffd84f' : cur ? '#7fd65a' : '#1a0d06'}" stroke-width="4"/>
-      <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="${av || cur || n.done ? col : `color-mix(in srgb,${col} 62%,#20140b)`}" stroke="#000" stroke-width="3"/>
-      <g transform="translate(${n.x - 12 * big},${n.y - 12 * big}) scale(${big})" fill="#fff"><path fill-rule="evenodd" d="${ICONS[ic]}"/></g>
-      ${n.done ? `<text x="${n.x}" y="${n.y + r + 18}" text-anchor="middle" fill="#b6ff8e" stroke="#000" stroke-width="3" paint-order="stroke" font-family="Cinzel" font-weight="800" font-size="15">✓</text>` : ''}
-      ${n.type === 'boss' ? `<text x="${n.x + r + 12}" y="${n.y + 5}" fill="#ffd0c2" stroke="#000" stroke-width="4" paint-order="stroke" font-family="Cinzel" font-weight="800" font-size="17">${esc(bossShort())}</text>` : ''}</g>`; }).join('');
+  const L = CLIMB[R.mapN], row = R.at === null ? -1 : nodeById(R.at).row, trail = (n, m) => `M${n.x} ${n.y}Q${[0, 1].map(k => { const c = L.mid[n.id + '>' + m.id] || [(n.x + m.x) / 2, (n.y + m.y) / 2]; return (2 * c[k] - (k ? n.y + m.y : n.x + m.x) / 2).toFixed(1); }).join(' ')} ${m.x} ${m.y}`;
+  // the way you came is a band of light; the ways you can go run with sparks
+  const lines = R.map.flat().flatMap(n => n.next.map(id => { const m = nodeById(id), came = n.done && (m.done || m.id === R.at), go = n.id === R.at && avail.includes(m.id); return came || go ? `<path class="tr" d="${trail(n, m)}"/>${go ? `<path class="tr go" d="${trail(n, m)}"/>` : ''}` : ''; })).join('');
+  const plate = (x, y, t, cls = '') => { const w = t.length * 6.3 + 16; return `<g class="pl ${cls}" transform="translate(${x},${y})"><rect x="${-w / 2}" y="-8.5" width="${w}" height="17" rx="5"/><text y="3.6" text-anchor="middle">${esc(t)}</text></g>`; };
+  const nodes = R.map.slice().reverse().flat().map(n => { const label = NODE[n.type][2], av = avail.includes(n.id), cur = n.id === R.at, boss = n.type === 'boss', gone = !av && !cur && n.row <= row, k = (L.r + 6) / 26, r = L.r * (boss ? 1.5 : 1), ry = r * .42, h = (boss ? 74 : 45) * k, w = h * (boss ? 1.25 : 1.2);
+    return `<g class="node ${av ? 'avail' : ''}" ${av ? `data-node="${n.id}" tabindex="0" role="button" aria-label="${esc(label)}"` : ''}>
+      ${av ? `<path class="beam" d="M${n.x - r} ${n.y}L${n.x - r * .8} ${n.y - h * 1.5}H${n.x + r * .8}L${n.x + r} ${n.y}A${r} ${ry} 0 0 1 ${n.x - r} ${n.y}Z" fill="url(#beam)"/><ellipse class="ring" cx="${n.x}" cy="${n.y}" rx="${r}" ry="${ry}"/>` : ''}${cur ? `<ellipse class="here" cx="${n.x}" cy="${n.y}" rx="${r}" ry="${ry}"/>` : ''}
+      ${cur || gone || n.done ? '' : `<ellipse cx="${n.x}" cy="${n.y + 1}" rx="${r * .62}" ry="${ry * .6}" fill="#000" opacity=".5"/><image class="mk" href="art/climb/${n.type}.webp" x="${n.x - w / 2}" y="${n.y + ry * .45 - h}" width="${w}" height="${h}" preserveAspectRatio="xMidYMax meet"/>`}
+      ${n.done && !cur ? `<g transform="translate(${n.x},${n.y - 2})"><circle r="9" fill="#2f8a2a" stroke="#d8ffb8" stroke-width="1.5"/><path d="M-3.4 .2l2.5 2.7 4.6-5.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g>` : ''}
+      ${av ? `<rect x="${n.x - 40}" y="${n.y - h - 18}" width="80" height="${h + ry + 24}" fill="#0000"/>` : ''}</g>`; }).join('');
+  // names go above the markers, on top of everything, so your hero never covers one
+  const names = R.map.flat().map(n => { const boss = n.type === 'boss', y = n.y - (boss ? 74 : 45) * (L.r + 6) / 26 - 5; return boss ? plate(n.x, y, bossShort(), 'boss') : avail.includes(n.id) ? plate(n.x, y, { elite: 'Elite', event: 'Event' }[n.type] || NODE[n.type][2]) : ''; }).join('');
+  const amb = calm() ? '' : `<div class="amb a${R.mapN}" aria-hidden="true">${Array.from({ length: R.mapN === 3 ? 46 : 26 }, () => { const s = rnd(2, 5), t = rnd(7, 16); return `<i style="left:${rnd(0, 100).toFixed(1)}%;width:${s.toFixed(1)}px;height:${s.toFixed(1)}px;animation-duration:${t.toFixed(1)}s;animation-delay:-${rnd(0, t).toFixed(1)}s"></i>`; }).join('')}</div>`;
   view.innerHTML = `${hud()}<h1 class="h1" style="font-size:clamp(24px,4vw,34px)">Act ${MP().act} · ${esc(MP().name)}</h1>${msg ? `<p class="tip" style="margin:0 0 10px">${msg}</p>` : ''}<p class="sub">Choose your path. Glowing stops are where you can go next. ${R.at === null ? 'Everyone starts with a fight.' : 'Your hero heals fully after every fight.'}</p>
-    <div class="mapwrap"><div class="runmap"><svg class="map pic" viewBox="0 0 600 420" role="group" aria-label="Expedition map" style="background-image:linear-gradient(#1a0d0633,#1a0d0633),url(art/atlas/act${R.mapN}.webp)">${lines}${nodes}</svg>${runHero()}</div>
-    <div class="panel legend"><b class="cz" style="color:var(--gold2)">Legend</b>${Object.entries(NODE).map(([k, [ic, col, label]]) => `<div><i style="background:${col}">${icon(ic)}</i>${esc(label)}</div>`).join('')}
+    <div class="mapwrap"><div class="runmap"><div class="scene"><img alt="" src="art/climb/climb${R.mapN}.webp">${amb}</div><svg class="map" viewBox="0 0 600 420" role="group" aria-label="Expedition map"><defs><linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0" stop-opacity="0"/><stop offset="1" stop-color="#ffd24a" stop-opacity=".6"/></linearGradient></defs>${lines}${nodes}${names}</svg>${runHero()}</div>
+    <div class="panel legend"><b class="cz" style="color:var(--gold2)">On the way</b>${Object.entries(NODE).map(([k, [, , label]]) => `<div><img alt="" src="art/climb/${k}.webp">${esc(label)}</div>`).join('')}
       <hr style="border:0;border-top:1px solid #5c4027;width:100%"><b class="cz" style="color:var(--gold2)">Your abilities</b>
       ${R.abil.map(k => { const a = AB[k]; return `<div class="pk"><span class="ai" style="--c:${CLASSES[R.cls].c}">${icon(a[3])}</span><span><b style="color:var(--gold2)">${esc(a[2])}</b><br><small style="color:#cdb68a">${KIND_TXT[a[5]]}</small></span></div>`; }).join('')}
       <button class="btn dark sm" type="button" data-quit style="margin-top:6px">Abandon run</button></div></div>`;
 }
-// Your hero stands at the stop you're on, or at the edge of the map before the first one.
-function runHero() { const n = R.at === null ? null : nodeById(R.at), [x, y] = n ? [n.x - 40, n.y + 18] : [300, 412]; return `<div class="ahero" style="left:${x / 6}%;top:${y / 4.2}%"><div>${sprTag('h_' + R.cls, 46, ART['h_' + R.cls].fr ? '' : 'flip')}</div></div>`; }
+// Your hero stands on the ledge you're on, or at the foot of the climb before the first one.
+function runHero() { const n = R.at === null ? null : nodeById(R.at), [x, y] = n ? [n.x, n.y + 4] : [298, 408]; return `<div class="ahero" style="left:${x / 6}%;top:${y / 4.2}%"><div>${sprTag('h_' + R.cls, 54, ART['h_' + R.cls].fr ? '' : 'flip')}</div></div>`; }
 function enterNode(id) {
   const n = nodeById(id); R.at = id; R.row = n.row;
   if (n.type === 'fight' || n.type === 'elite' || n.type === 'boss') startBattle(n);
@@ -968,6 +980,7 @@ async function part(key, here, seen) {
 // Fly to an act (0 = back to the whole world) and open its page.
 function goAct(k) {
   const av = document.getElementById('av'), aw = document.getElementById('aw'); if (!av) return; const small = matchMedia('(max-width:860px)').matches, was = av.dataset.k; av.dataset.k = k || '';
+  if (MAPS[k]) new Image().src = `art/climb/climb${k}.webp`;   // so the path screen is ready when the run starts
   view.querySelectorAll('.dos,.aback').forEach(e => e.remove()); view.querySelectorAll('.acts button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.act === k)); view.querySelectorAll('.patch').forEach(i => { const on = +i.dataset.p === k; if (on && !i.getAttribute('src')) i.src = `art/atlas/act${k}.webp`; i.classList.toggle('on', on); });
   const set = (x, y, s) => { aw.style.setProperty('--tx', x * 100 + '%'); aw.style.setProperty('--ty', y * 100 + '%'); aw.style.setProperty('--s', s); }; av.classList.toggle('zoom', !!k);
   if (!k) { set(0, 0, 1); if (was) view.querySelector(`.aland[data-act="${was}"]`)?.focus({ preventScroll: true }); return; }

@@ -7,3 +7,12 @@
 3. `python bake.py` writes the WebP files
 
 `world` is the map with Act II open, `world3` has Act III open too, `locked` has only Act I open, and `act1`/`act2`/`act3` are sharper close-ups that line up with it exactly. Each run prints where things land on the picture; copy those numbers into `ATLAS` in `docs/expedition/index.html` if the camera or the lands move.
+
+## The climb (the screen where you pick your path)
+
+`climb.js` is the picture behind each act's path and the five 3D markers on it (fight, elite, treasure, event, boss). The stops are always in the same places, so the ledges, trails and lanterns are part of the land.
+
+1. `LIMIT=200 node render.mjs "job=tok_chest,climb3,climb1,climb2,tok_fight,tok_elite,tok_event,tok_boss&n=130&res=1500&grid=560&max=55&tres=600&tn=200"`
+   Bigger than that and Act I is too large for an 8 GB card and comes out blank. The first job also warms the card up, so put a small one first.
+2. `python bake_climb.py` adds the sky, haze and glow and writes `docs/expedition/art/climb/`
+3. Each run prints where the stops land. If the layout or the camera changed, copy those lines into `CLIMB` in `docs/expedition/index.html`.
