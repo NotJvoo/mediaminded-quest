@@ -91,6 +91,21 @@ canvas{display:block;width:100%;aspect-ratio:800/380;touch-action:manipulation}
 .ev{max-width:640px;margin:0 auto;text-align:center}
 .ev p{font-size:18px}
 .opts{display:grid;gap:10px;margin-top:16px}
+/* a moment on the path */
+.moment{width:min(100%,max(300px,(100vh - 310px)*16/9));max-width:1080px;margin:0 auto}
+.frame{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:12px;background:#15101c;box-shadow:0 0 0 2px var(--gold),0 0 0 4px #000,0 14px 34px #000b}
+.frame>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.frame>img.now{animation:seen .55s ease-out both}.frame>img.wait{animation-delay:.7s}@keyframes seen{from{opacity:0}}
+.frame::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:12px;box-shadow:inset 0 0 0 1px #ffe9a055,inset 0 0 70px #000a}
+.frame h2{position:absolute;left:2.2%;top:3.6%;margin:0;padding:5px 18px 6px;font:800 clamp(15px,2.9vw,28px)/1.2 Cinzel,serif;color:var(--yel);background:linear-gradient(#2b1a0ef2,#150c06f2);border:1px solid var(--gold);border-radius:7px;text-shadow:0 2px 0 #000;box-shadow:0 4px 14px #0009}
+.frame .ahero{left:25%;top:81%;filter:drop-shadow(0 3px 5px #000a)}.frame .ahero>div{transform:translateX(-50%) scale(var(--k,1));transform-origin:50% 100%}.frame .ahero::before{left:calc(-62px*var(--k,1));top:calc(-13px*var(--k,1));width:calc(124px*var(--k,1));height:calc(26px*var(--k,1));filter:blur(4px)}
+.frame .ghost{left:60.5%;top:79%;opacity:.82;filter:grayscale(1) brightness(1.5) sepia(1) hue-rotate(165deg) saturate(3.2) drop-shadow(0 0 12px #6fd0ff);animation:hover 3.2s ease-in-out infinite;transition:none}.frame .ghost::before{display:none}@keyframes hover{50%{transform:translateY(-10px)}}
+.frame .ghost.merge{animation:merge .8s ease-in both}@keyframes merge{80%{left:27%;opacity:.9}100%{left:25%;opacity:0}}.frame .ghost.off{animation:wander 2.6s ease-in both}@keyframes wander{20%{transform:translateY(-8px)}100%{left:108%;opacity:.3}}
+.coins{position:absolute;left:59%;top:62%;z-index:1}.coins i{position:absolute;width:calc(20px*var(--k,1) + 4px);height:calc(20px*var(--k,1) + 4px);border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#f0b432 55%,#a86a10);box-shadow:0 0 0 1px #7a4a08;opacity:0;animation:toss 1.25s cubic-bezier(.2,.7,.5,1) both}.coins.wait i{animation-name:toss;translate:0 0;animation-duration:1.9s}
+@keyframes toss{0%{opacity:0;transform:none}12%{opacity:1}55%{opacity:1;transform:translate(calc(var(--x)*var(--k,1)),calc(var(--y)*var(--k,1))) rotateY(540deg)}100%{opacity:0;transform:translate(calc(var(--x)*1.25*var(--k,1)),calc(70px*var(--k,1))) rotateY(1080deg)}}
+.purse{position:absolute;right:2.2%;top:3.6%;padding:5px 16px;font:800 clamp(15px,2.9vw,28px)/1.2 Cinzel,serif;color:#fff3c0;background:#3a2506f2;border:1px solid var(--yel);border-radius:7px;text-shadow:0 2px 0 #000;animation:purse .6s .25s cubic-bezier(.2,1.6,.4,1) both}.purse.wait{animation-delay:.9s}.purse.less{color:#ffc4b0;border-color:#c0563a;background:#351109f2}@keyframes purse{from{opacity:0;transform:scale(.4)}}
+.say{position:relative;width:94%;margin:-34px auto 0;padding:13px 22px 14px;text-align:center;font-size:20px;line-height:1.35;color:#fdf0cf;background:linear-gradient(#2a1a0ef5,#170d07f8);border:1px solid var(--gold);border-radius:10px;box-shadow:0 8px 22px #000a;text-wrap:balance}
+.moment .opts{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));width:94%;margin:14px auto 0}.moment .opts .btn:only-child{justify-self:center;min-width:240px}
+@media(max-width:760px){.say{width:100%;margin-top:10px;font-size:18px;padding:11px 14px}.moment .opts{width:100%}.frame h2,.purse{padding:3px 10px}}
 .opts .btn{white-space:normal;line-height:1.25}
 .result{font-size:18px;color:var(--gold2);margin:14px 0}
 .end h2{font-size:clamp(34px,7vw,58px);color:var(--yel);text-shadow:0 0 6px #000,0 0 26px #ff9d00,0 3px 0 #000}
@@ -408,6 +423,7 @@ function hud(battle) {
 function showMap(msg) {
   B = null;
   const avail = R.at === null ? R.map[0].map(n => n.id) : nodeById(R.at).next;
+  avail.map(nodeById).forEach(n => { if (n.type === 'event') warm(nextEvent(n).k, n.ev.art); else if (n.type === 'chest') warm('treasure', ['shut', 'open']); });
   const L = CLIMB[R.mapN], row = R.at === null ? -1 : nodeById(R.at).row, trail = (n, m) => `M${n.x} ${n.y}Q${[0, 1].map(k => { const c = L.mid[n.id + '>' + m.id] || [(n.x + m.x) / 2, (n.y + m.y) / 2]; return (2 * c[k] - (k ? n.y + m.y : n.x + m.x) / 2).toFixed(1); }).join(' ')} ${m.x} ${m.y}`;
   // the way you came is a band of light; the ways you can go run with sparks
   const lines = R.map.flat().flatMap(n => n.next.map(id => { const m = nodeById(id), came = n.done && (m.done || m.id === R.at), go = n.id === R.at && avail.includes(m.id); return came || go ? `<path class="tr" d="${trail(n, m)}"/>${go ? `<path class="tr go" d="${trail(n, m)}"/>` : ''}` : ''; })).join('');
@@ -434,43 +450,50 @@ function enterNode(id) {
   const n = nodeById(id); R.at = id; R.row = n.row;
   if (n.type === 'fight' || n.type === 'elite' || n.type === 'boss') startBattle(n);
   else if (n.type === 'chest' && Math.random() < MP().mimic) { n.mimic = true; startBattle(n); }
-  else if (n.type === 'chest') { n.done = true; showResult('Treasure!', `You pry open the chest and find <b>${gain(rnd(18, 34) * MP().gold, '{g}')} gold</b>.`); }
-  else showEvent(n, pick(EVENTS.filter(e => !R.log.includes(e.title))) || EVENTS[0]);
+  else if (n.type === 'chest') { n.done = true; const g = R.gold, t = gain(rnd(18, 34) * MP().gold, 'You pry open the chest and find {g} gold.'); showMoment({ k: 'treasure', title: 'Treasure!' }, 'shut', 'open', t, R.gold - g); }
+  else showEvent(n, nextEvent(n));
 }
-function showResult(title, html) {
-  view.innerHTML = `${hud()}<div class="ev panel"><h2 class="cz" style="color:var(--gold2);font-size:28px">${title}</h2><p class="result">${html}</p><button class="btn" type="button" data-tomap>Continue</button></div>`;
-  view.querySelector('button').focus();
-}
-
 // ---------- events ----------
-const gain = (n, msg) => { const g = Math.round(n); R.gold += g; snd('coin'); return msg.replace('{g}', g); };
+let got = 0;   // what the last choice paid out
+const gain = (n, msg) => { const g = got = Math.round(n); R.gold += g; snd('coin'); return msg.replace('{g}', g); };
 const EVENTS = [
-  { title: 'The Cursed Chest', text: 'A chest oozes purple light. A sticky note on it reads “DO NOT OPEN (seriously)”.', opts: [
-    { l: 'Open it anyway (50/50: 60 gold or nothing)', f: () => Math.random() < .5 ? gain(60, 'Jackpot! It was only lightly cursed. +{g} gold.') : 'A single moth flies out. That’s it. That’s the curse.' },
-    { l: 'Respect the sticky note', f: () => 'Wise. Probably.' } ] },
-  { title: 'The Trapped Clerk', text: 'A clerk is pinned under a collapsed filing cabinet, clutching a stack of unanswered tickets.', opts: [
-    { l: 'Lift the cabinet (+25 gold)', f: () => gain(25, 'The grateful clerk hands you {g} gold from the petty cash drawer.') },
-    { l: 'Mark it as “won’t fix”', f: () => 'You walk on. The tickets judge you silently.' } ] },
-  { title: 'The Shady Goblin', text: '“Psst. Wanna double your gold? Totally legit. Definitely not from the lost and found.”', opts: [
-    { l: 'Bet 20 gold (60% chance to win 50)', need: 20, f: () => { R.gold -= 20; return Math.random() < .6 ? gain(50, 'Against all odds, the goblin pays out. +{g} gold.') : 'The goblin grabs the gold and vanishes into the bog. Classic.'; } },
-    { l: 'Keep your coin purse', f: () => 'The goblin mutters something about “narcs” and scurries off.' } ] },
-  { title: 'The Wishing Fountain', text: 'A fountain bubbles with something that is either magic or a coolant leak.', opts: [
-    { l: 'Toss in 5 gold and make a wish', need: 5, f: () => { R.gold -= 5; return Math.random() < .4 ? gain(40, 'The fountain burps up {g} gold. Wish granted!') : 'Your coin sinks. Somewhere, a server reboots.'; } },
-    { l: 'Walk on', f: () => 'Probably coolant anyway.' } ] },
-  { title: 'The Duplicate Wraith', text: 'A ghostly copy of yourself blocks the path. “I think I’m the original,” it says.', opts: [
-    { l: 'Merge the duplicates (+30 gold)', f: () => gain(30, 'You merge the duplicates. {g} gold falls out of the paperwork.') },
-    { l: 'Let it take your next meeting', f: () => 'It happily wanders off to a calendar invite. Respect.' } ] },
+  { k: 'cursed', art: ['shut', 'gold', 'moth'], title: 'The Cursed Chest', text: 'A chest oozes purple light. A sticky note on it reads “DO NOT OPEN (seriously)”.', opts: [
+    { l: 'Open it anyway (50/50: 60 gold or nothing)', f: () => Math.random() < .5 ? ['gold', gain(60, 'Jackpot! It was only lightly cursed. +{g} gold.')] : ['moth', 'A single moth flies out. That’s it. That’s the curse.'] },
+    { l: 'Respect the sticky note', f: () => ['shut', 'Wise. Probably.'] } ] },
+  { k: 'clerk', art: ['pinned', 'free'], title: 'The Trapped Clerk', text: 'A clerk is pinned under a collapsed filing cabinet, clutching a stack of unanswered tickets.', opts: [
+    { l: 'Lift the cabinet (+25 gold)', f: () => ['free', gain(25, 'The grateful clerk hands you {g} gold from the petty cash drawer.')] },
+    { l: 'Mark it as “won’t fix”', f: () => ['pinned', 'You walk on. The tickets judge you silently.'] } ] },
+  { k: 'goblin', art: ['offer', 'pay', 'gone'], title: 'The Shady Goblin', text: '“Psst. Wanna double your gold? Totally legit. Definitely not from the lost and found.”', opts: [
+    { l: 'Bet 20 gold (60% chance to win 50)', need: 20, f: () => { R.gold -= 20; return Math.random() < .6 ? ['pay', gain(50, 'Against all odds, the goblin pays out. +{g} gold.')] : ['gone', `The goblin grabs the gold and vanishes into the ${['bog', 'stacks', 'snow'][R.mapN - 1]}. Classic.`]; } },
+    { l: 'Keep your coin purse', f: () => ['gone', 'The goblin mutters something about “narcs” and scurries off.'] } ] },
+  { k: 'fountain', art: ['calm', 'wish'], title: 'The Wishing Fountain', text: 'A fountain bubbles with something that is either magic or a coolant leak.', opts: [
+    { l: 'Toss in 5 gold and make a wish', need: 5, f: () => { R.gold -= 5; return Math.random() < .4 ? ['wish', gain(40, 'The fountain burps up {g} gold. Wish granted!')] : ['calm', 'Your coin sinks. Somewhere, a server reboots.']; } },
+    { l: 'Walk on', f: () => ['calm', 'Probably coolant anyway.'] } ] },
+  { k: 'wraith', art: ['gate', 'merged'], title: 'The Duplicate Wraith', text: 'A ghostly copy of yourself blocks the path. “I think I’m the original,” it says.', opts: [
+    { l: 'Merge the duplicates (+30 gold)', f: () => ['merged', gain(30, 'You merge the duplicates. {g} gold falls out of the paperwork.')] },
+    { l: 'Let it take your next meeting', f: () => ['gate', 'It happily wanders off to a calendar invite. Respect.'] } ] },
 ];
+// Each stop's event is picked when it comes within reach, so its pictures are there before you are.
+const nextEvent = n => n.ev && !R.log.includes(n.ev.title) ? n.ev : n.ev = pick(EVENTS.filter(e => !R.log.includes(e.title))) || EVENTS[0];
+const evArt = (k, st) => `art/events/ev${R.mapN}_${k}_${st}.webp`, warm = (k, sts) => sts.forEach(st => new Image().src = evArt(k, st));
 function showEvent(n, ev) {
-  R.log.push(ev.title);
-  view.innerHTML = `${hud()}<div class="ev panel"><h2 class="cz" style="color:var(--gold2);font-size:28px">${esc(ev.title)}</h2><p>${esc(ev.text)}</p>
-    <div class="opts">${ev.opts.map((o, i) => `<button class="btn ${i ? 'dark' : ''}" type="button" data-opt="${i}" ${o.need && R.gold < o.need ? 'disabled' : ''}>${esc(o.l)}${o.need && R.gold < o.need ? ' (not enough gold)' : ''}</button>`).join('')}</div></div>`;
+  R.log.push(ev.title); warm(ev.k, ev.art.slice(1)); showMoment(ev, ev.art[0]);
   view.querySelectorAll('[data-opt]').forEach(b => b.onclick = () => {
-    const res = ev.opts[+b.dataset.opt].f(); n.done = true;
-    showResult(esc(ev.title), esc(res));
+    const g = R.gold; got = 0; const [st, msg] = ev.opts[+b.dataset.opt].f(); n.done = true; showMoment(ev, ev.art[0], st, msg, got || R.gold - g, +b.dataset.opt);
   });
-  view.querySelector('[data-opt]:not(:disabled)')?.focus();
 }
+// A moment on the path: a 3D picture of it in this act's land (art/atlas/events.js), with your hero standing there. Once you've chosen, the picture changes to how it turned out.
+function showMoment(ev, was, now, msg, gold, chose) {
+  const k = 'h_' + R.cls, right = ART[k].fr ? '' : 'flip', left = ART[k].fr ? 'flip' : '', still = calm(), ghost = ev.k === 'wraith' ? `<div class="ahero ghost ${msg ? chose ? 'off' : 'merge' : ''}"><div>${sprTag(k, 205, left)}</div></div>` : '';
+  view.innerHTML = `${hud()}<div class="moment"><div class="frame ${msg ? 'told' : ''}"><img alt="" decoding="sync" src="${evArt(ev.k, was)}">${now && now !== was ? `<img alt="" class="now ${ev.k === 'treasure' ? 'wait' : ''}" decoding="sync" src="${evArt(ev.k, now)}">` : ''}
+    ${still ? '' : `<div class="amb a${R.mapN}" aria-hidden="true">${Array.from({ length: R.mapN === 3 ? 34 : 18 }, () => { const s = rnd(2, 6), t = rnd(7, 15); return `<i style="left:${rnd(0, 100).toFixed(1)}%;width:${s.toFixed(1)}px;height:${s.toFixed(1)}px;animation-duration:${t.toFixed(1)}s;animation-delay:-${rnd(0, t).toFixed(1)}s"></i>`; }).join('')}</div>`}
+    <div class="ahero me"><div>${sprTag(k, 205, right)}</div></div>${ghost}
+    ${gold > 0 && !still ? `<div class="coins ${ev.k === 'treasure' ? 'wait' : ''}" aria-hidden="true">${Array.from({ length: 22 }, () => `<i style="--x:${rnd(-210, 210).toFixed(0)}px;--y:${rnd(-250, -90).toFixed(0)}px;animation-delay:${rnd(0, .35).toFixed(2)}s"></i>`).join('')}</div>` : ''}${gold ? `<b class="purse ${gold < 0 ? 'less' : ''} ${ev.k === 'treasure' ? 'wait' : ''}">${gold > 0 ? '+' : '\u2212'}${Math.abs(gold)} gold</b>` : ''}
+    <h2>${esc(ev.title)}</h2></div><p class="say" ${msg ? 'role="status"' : ''}>${esc(msg || ev.text)}</p>
+    <div class="opts">${msg ? '<button class="btn" type="button" data-tomap>Continue</button>' : ev.opts.map((o, i) => `<button class="btn ${i ? 'dark' : ''}" type="button" data-opt="${i}" ${o.need && R.gold < o.need ? 'disabled' : ''}>${esc(o.l)}${o.need && R.gold < o.need ? ' (not enough gold)' : ''}</button>`).join('')}</div></div>`;
+  fitMoment(); view.querySelector('.opts button:not(:disabled)')?.focus({ preventScroll: true });
+}
+const fitMoment = () => { const f = view.querySelector('.frame'); if (f) f.style.setProperty('--k', (f.clientWidth / 1000).toFixed(3)); }; addEventListener('resize', fitMoment);
 
 // ---------- battle ----------
 function heal(x) { R.hp = Math.min(R.max, R.hp + x); }

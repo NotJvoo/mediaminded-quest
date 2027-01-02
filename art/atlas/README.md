@@ -16,3 +16,10 @@
    Bigger than that and Act I is too large for an 8 GB card and comes out blank. The first job also warms the card up, so put a small one first.
 2. `python bake_climb.py` adds the sky, haze and glow and writes `docs/expedition/art/climb/`
 3. Each run prints where the stops land. If the layout or the camera changed, copy those lines into `CLIMB` in `docs/expedition/index.html`.
+
+## The moments on the path (events and treasure)
+
+`events.js` builds each event in each act's land, once per state. All states of a scene share one camera, so the page can fade from one to the next.
+
+1. `LIMIT=290 node render.mjs "job=tok_chest,ev1_clerk_pinned,ev1_clerk_free,...&tres=100&tn=3&eres=1280&en=90&eg=420&max=25"` with about 14 scenes per run, roughly 10 seconds each (`SCENES` lists them all)
+2. `python bake_climb.py . ev` writes `docs/expedition/art/events/`

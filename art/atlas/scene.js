@@ -297,6 +297,6 @@ async function shot(name, scene, w, h, n, off) {
     if (jobs.includes('locked')) { bank('b', 1.15, 34, 1.06, .85, 1.3, 31); s.add(...build().children); await shot('locked', s, ...size); }   // Act II still under clouds
   }
   if (jobs.includes('puff')) { seed = 77; puffs([[0, 0, 0, 1.5, 1.5], [1.9, -.1, .2, 1.05, 1.3], [-2, -.1, .1, .95, 1.3]]); await shot('puff', build(), res, Math.round(res / AR), n, [.36, .36, .28, .28]); }
-  const climbs = jobs.filter(j => /^(climb\d|tok_)/.test(j)); if (climbs.length) await (await import('./climb.js')).default({ THREE, mergeVertices, WebGPUPathTracer, TRANSMISSIVE_BACKGROUND_ENVIRONMENT, V, C, P, M, ss, mix, rnd, hash, vn, fbm, put, local, build, cyl, box, ball, taper, lump, smooth, glow, mat, metal, tree, shroom, papers, column, book, openBook, cabinet, shelf, tentacle, library, coil, ice, iceD, booth, snow, lit, log, q, setSeed: v => { seed = v; }, setLay: f => { lay = f; }, yAt }, climbs);
+  const climbs = jobs.filter(j => /^(climb\d|tok_|ev\d)/.test(j)); if (climbs.length) await (await import('./climb.js')).default({ THREE, mergeVertices, WebGPUPathTracer, TRANSMISSIVE_BACKGROUND_ENVIRONMENT, V, C, P, M, ss, mix, rnd, hash, vn, fbm, put, local, build, cyl, box, ball, taper, lump, smooth, glow, mat, metal, tree, shroom, papers, column, book, openBook, cabinet, shelf, tentacle, library, coil, ice, iceD, booth, snow, lit, log, q, setSeed: v => { seed = v; }, setLay: f => { lay = f; }, yAt }, climbs);
   await log('DONE'); await fetch('/done');
 })();

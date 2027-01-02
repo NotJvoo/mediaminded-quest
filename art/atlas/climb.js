@@ -69,7 +69,7 @@ const along = (L, step, fn) => L.L.forEach((l, li) => { const n = Math.round(Mat
 const lampSpots = L => L.S.flatMap((s, i) => (s.id === 'boss' ? [-1, 1] : [i % 2 ? 1 : -1]).map(k => [s.x + k * (s.r + .16), s.y, s.z + .42]));
 const warm = (c, lamps, x, z, hue, k = .9) => { for (const [lx, , lz] of lamps) { const d = Math.hypot(x - lx, z - lz); if (d < 1.9) c.lerp(hue, k * Math.pow(1 - d / 1.9, 2)); } };
 const LAMP = glow('#ffb04a', 9);
-const lantern = (x, y, z, post, cap) => local(x, y - .05, z, rnd(6), 1, () => { put(cyl(.035, .05, .86, 7), post); put(box(.26, .04, .05), post, .1, .82, 0); put(cyl(.075, .085, .17, 8), LAMP, .2, .58, 0); put(new THREE.ConeGeometry(.13, .1, 8), cap, .2, .8, 0); put(cyl(.1, .1, .025, 8), post, .2, .56, 0); });
+const lantern = (x, y, z, post, cap, s = 1) => local(x, y - .05, z, rnd(6), s, () => { put(cyl(.035, .05, .86, 7), post); put(box(.26, .04, .05), post, .1, .82, 0); put(cyl(.075, .085, .17, 8), LAMP, .2, .58, 0); put(new THREE.ConeGeometry(.13, .1, 8), cap, .2, .8, 0); put(cyl(.1, .1, .025, 8), post, .2, .56, 0); });
 
 // ---------- Act I: through the bog and up the volcano ----------
 function bog(L) {
@@ -168,7 +168,8 @@ function skull(bone, eye, boss) {
 }
 
 const res = q('res', 1100), n = q('n', 40);
-for (const j of jobs) {
+let moment; for (const j of jobs) {
+  if (j.startsWith('ev')) { moment ??= (await import('./events.js')).default({ ...T, shot, lantern }); await moment(j); continue; }
   const t0 = performance.now(); T.setSeed(j.startsWith('climb') ? 40 + +j[5] : 5); taken.length = 0;
   if (j.startsWith('tok_')) { TOK[j.slice(4)](); const c = new THREE.PerspectiveCamera(20, 1, .1, 50), big = j === 'tok_boss'; c.position.set(0, big ? 4.0 : 3.6, big ? 10.6 : 8.2); c.lookAt(0, big ? 1.28 : .88, 0); c.updateMatrixWorld(); c.updateProjectionMatrix(); await shot(j, build(), c, q('tres', 560), q('tres', 560), q('tn', 160), MOOD.tok); continue; }
   const act = +j[5], L = layout(act), c = cam(act); await log(j + ' ' + JSON.stringify({ at: Object.fromEntries(L.S.map(s => [s.id, scr(c, s)])), mid: Object.fromEntries(L.L.map(l => [l.a.id + '>' + l.b.id, scr(c, l.at(.5))])), r: +(scr(c, { ...L.S[0], x: L.S[0].x + L.S[0].r })[0] - scr(c, L.S[0])[0]).toFixed(1) }));
